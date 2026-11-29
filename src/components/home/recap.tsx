@@ -72,13 +72,14 @@ export function RecapHero({
       <div className="container-page">
         <div className="grid gap-6 lg:grid-cols-12 lg:items-end lg:gap-10">
           <div className="lg:col-span-7">
-            <p className="enter-fade inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 font-ui text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-paper/80 backdrop-blur">
-              <span className="size-1.5 rounded-full bg-ember" aria-hidden />
-              INSPIRE {edition.year} · {dateLabel}
+            {/* Dateline, set like the masthead of a journal */}
+            <p className="enter-fade flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-y border-white/15 py-2.5 font-ui text-[0.66rem] font-semibold uppercase tracking-[0.22em] text-paper/75">
+              <span>INSPIRE {edition.year} · {dateLabel}</span>
+              <span className="text-cyan">Concluded</span>
             </p>
-            <h1 id="recap-title" className="mt-4 text-[clamp(2.6rem,11vw,6.5rem)] font-bold leading-[0.92] tracking-[-0.035em] sm:mt-6">
+            <h1 id="recap-title" className="mt-5 text-[clamp(2.75rem,12vw,7rem)] font-normal leading-[0.95] tracking-[-0.03em] sm:mt-8">
               <span className="enter-rise block">That&apos;s a wrap.</span>
-              <span className="enter-rise block font-accent text-[0.62em] italic leading-[1.05] text-afterglow [animation-delay:120ms]">
+              <span className="enter-rise block text-[0.58em] font-light italic leading-[1.05] tracking-[-0.01em] text-gold-300 [animation-delay:120ms]">
                 Thank you for an inspiring day.
               </span>
             </h1>
@@ -89,32 +90,37 @@ export function RecapHero({
             <div className="enter-up mt-5 flex flex-wrap gap-2.5 [animation-delay:300ms] sm:mt-8 sm:gap-3">
               <Link
                 href="/presenters#winners"
-                className="tap shine group inline-flex min-h-12 items-center gap-2 rounded-full bg-gradient-to-r from-gold-300 to-ember px-4 font-ui text-[0.9rem] font-semibold text-midnight sm:min-h-14 sm:px-7"
+                className="tap shine group inline-flex min-h-12 items-center gap-2 rounded-[4px] bg-gold hover:bg-gold-300 px-4 font-ui text-[0.9rem] font-semibold text-midnight sm:min-h-14 sm:px-7"
               >
                 <Trophy aria-hidden className="size-4" /> Meet the winners
                 <ArrowRight aria-hidden className="hidden size-4 transition-transform group-hover:translate-x-1 min-[400px]:block" />
               </Link>
               <Link
                 href="/portal/after"
-                className="tap inline-flex min-h-12 items-center gap-2 rounded-full border border-white/25 bg-white/[0.04] px-4 font-ui text-[0.9rem] font-medium text-paper hover:border-white/60 sm:min-h-14 sm:px-7"
+                className="tap inline-flex min-h-12 items-center gap-2 rounded-[4px] border border-white/25 bg-white/[0.04] px-4 font-ui text-[0.9rem] font-medium text-paper hover:border-white/60 sm:min-h-14 sm:px-7"
               >
-                <MessageSquareHeart aria-hidden className="size-4 text-ember-300" /> Feedback
+                <MessageSquareHeart aria-hidden className="size-4 text-gold-300" /> Feedback
               </Link>
             </div>
           </div>
 
           {stats.length > 0 && (
-            <ul className="enter-up grid grid-cols-6 gap-2 [animation-delay:380ms] sm:gap-3 lg:col-span-5">
+            /* The day in numbers, set as a ledger: hairline rules, serif figures. */
+            <ul className="enter-up grid grid-cols-6 border-t border-white/15 [animation-delay:380ms] lg:col-span-5">
               {stats.slice(0, 6).map((s, i) => (
-                <li key={s.label} className={cn("min-w-0", stats.length % 3 === 0 || (stats.length === 5 && i >= 2) ? "col-span-2" : "col-span-3")}>
-                  <Link
-                    href={s.href}
-                    className="glass-tile tap flex h-full flex-col justify-between px-3 py-2.5 hover:bg-white/[0.1] sm:px-5 sm:py-4"
-                  >
-                    <span className="font-display text-[1.9rem] font-bold leading-none tracking-[-0.03em] text-paper sm:text-5xl">
+                <li
+                  key={s.label}
+                  className={cn(
+                    "min-w-0 border-b border-white/15",
+                    stats.length % 3 === 0 || (stats.length === 5 && i >= 2) ? "col-span-2" : "col-span-3",
+                    i > 0 && !(stats.length === 5 && i === 2) && "border-l",
+                  )}
+                >
+                  <Link href={s.href} className="group flex h-full flex-col px-3 py-3 transition-colors hover:bg-white/[0.04] sm:px-5 sm:py-5">
+                    <span className="font-display text-[2rem] font-light leading-none text-paper transition-colors group-hover:text-gold-300 sm:text-5xl">
                       <CountUp value={s.n} />
                     </span>
-                    <span className="mt-1 text-[0.72rem] font-medium text-paper/65 sm:text-sm">{s.label}</span>
+                    <span className="mt-1.5 font-ui text-[0.62rem] font-semibold uppercase tracking-[0.2em] text-paper/60 sm:text-[0.68rem]">{s.label}</span>
                   </Link>
                 </li>
               ))}
@@ -177,12 +183,12 @@ function WinnerTile({ p }: { p: Winner }) {
         <div className="relative mt-4 flex items-center gap-3">
           <Face name={p.fullName} url={p.photoUrl} className="size-16 ring-2 ring-[var(--m2)] sm:size-20" />
           <div className="min-w-0">
-            <h3 className="font-display text-xl font-semibold leading-tight tracking-[-0.02em]">{p.fullName}</h3>
+            <h3 className="font-display text-xl font-semibold leading-tight">{p.fullName}</h3>
             {p.institution && <p className="mt-0.5 line-clamp-2 text-xs text-paper/65 sm:text-sm">{p.institution}</p>}
           </div>
         </div>
         {p.presentationTitle && (
-          <p className="relative mt-3 line-clamp-3 font-accent text-[1.05rem] italic leading-snug text-paper/90">&ldquo;{p.presentationTitle}&rdquo;</p>
+          <p className="relative mt-3 line-clamp-3 font-display text-[1.05rem] italic leading-snug text-paper/90">&ldquo;{p.presentationTitle}&rdquo;</p>
         )}
         <span className="relative mt-auto inline-flex items-center gap-1 pt-3 text-xs font-semibold text-[rgb(var(--glow))]">
           Read their profile <ArrowUpRight aria-hidden className="size-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
@@ -199,11 +205,11 @@ export function ExploreBento({ presenters, speakers }: { presenters: StudentPres
   return (
     <section aria-labelledby="explore-title" className="bg-paper pb-10 sm:pb-24">
       <div className="container-page">
-        <Header id="explore-title" eyebrow="Explore" title={<>Relive the <em className="text-ember-700">day</em></>} />
+        <Header id="explore-title" eyebrow="Explore" title={<>Relive the <em className="text-electric-600">day</em></>} />
         <ul className="mt-4 grid grid-cols-2 gap-2.5 sm:mt-8 sm:gap-4 lg:grid-cols-4 lg:grid-rows-2">
           <li className="col-span-2 lg:row-span-2">
             <Link href="/presenters" className="bento-link group flex h-full min-h-[11rem] flex-col justify-between bg-midnight p-5 text-paper sm:p-7">
-              <div aria-hidden className="absolute -right-16 -top-16 size-56 rounded-full bg-ember/25 blur-3xl" />
+              <div aria-hidden className="absolute -right-16 -top-16 size-56 rounded-full bg-cyan/15 blur-3xl" />
               <div className="relative flex items-start justify-between">
                 <span className="grid size-11 place-items-center rounded-2xl bg-white/10 text-gold-300">
                   <Presentation aria-hidden className="size-5" />
@@ -223,7 +229,7 @@ export function ExploreBento({ presenters, speakers }: { presenters: StudentPres
                     )}
                   </div>
                 )}
-                <h3 className="font-display text-2xl font-bold tracking-[-0.03em] sm:text-4xl">Student presenters</h3>
+                <h3 className="font-display text-2xl font-normal sm:text-4xl">Student presenters</h3>
                 <p className="mt-1 text-sm text-paper/70 sm:text-base">Every talk and poster from the day, with the winners first.</p>
               </div>
             </Link>
@@ -254,7 +260,7 @@ function Tile({ href, icon, tone, title, body, children }: { href: string; icon:
           <span className={cn("icon-chip rounded-2xl", tone)}>{icon}</span>
           <ArrowUpRight aria-hidden className="size-4 text-slate transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
         </div>
-        <h3 className="mt-auto pt-3 font-display text-lg font-bold leading-tight tracking-[-0.02em] text-ink sm:text-xl">{title}</h3>
+        <h3 className="mt-auto pt-3 font-display text-lg font-normal leading-tight text-ink sm:text-xl">{title}</h3>
         <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-slate-700 sm:text-sm">{body}</p>
         {children}
       </Link>
@@ -266,8 +272,8 @@ function Header({ id, eyebrow, title, link }: { id: string; eyebrow: ReactNode; 
   return (
     <div className="flex items-end justify-between gap-3">
       <div>
-        <p className="eyebrow inline-flex items-center gap-1.5 text-ember-700">{eyebrow}</p>
-        <h2 id={id} className="mt-1.5 text-[1.85rem] font-bold leading-[1.02] tracking-[-0.035em] text-ink sm:text-5xl">
+        <p className="eyebrow inline-flex items-center gap-1.5 text-electric-600">{eyebrow}</p>
+        <h2 id={id} className="mt-1.5 text-[1.85rem] font-normal leading-[1.02] text-ink sm:text-5xl">
           {title}
         </h2>
       </div>
@@ -288,7 +294,7 @@ export function Face({ name, url, className }: { name: string; url: string | nul
         // eslint-disable-next-line @next/next/no-img-element
         <img src={url} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
       ) : (
-        <span aria-hidden className="grid size-full place-items-center font-display text-sm font-bold text-paper">
+        <span aria-hidden className="grid size-full place-items-center font-display text-sm font-normal text-paper">
           {initials(name)}
         </span>
       )}

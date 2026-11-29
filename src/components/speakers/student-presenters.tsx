@@ -67,8 +67,8 @@ export function StudentPresenters({ presenters }: { presenters: StudentPresenter
       <div aria-hidden className="grid-lines-light pointer-events-none absolute inset-x-0 top-0 h-80 opacity-60 [mask-image:linear-gradient(to_bottom,black,transparent)]" />
       <div className="container-page relative">
         <PrizeWinners presenters={presenters} onOpen={setOpen} />
-        <h2 className="mb-3 font-display text-[1.6rem] font-bold leading-tight tracking-[-0.03em] text-ink sm:mb-5 sm:text-4xl">
-          Everyone who <em className="text-ember-700">presented</em>
+        <h2 className="mb-3 font-display text-[1.6rem] font-normal leading-tight text-ink sm:mb-5 sm:text-4xl">
+          Everyone who <em className="text-electric-600">presented</em>
         </h2>
         {kinds.length > 1 && (
           <div role="tablist" aria-label="Presenters" className="mx-auto flex w-full max-w-md rounded-full border border-navy/10 bg-white p-1 shadow-sm md:mx-0">

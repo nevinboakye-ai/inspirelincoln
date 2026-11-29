@@ -88,9 +88,9 @@ export function SpeakerDirectory({ speakers }: { speakers: Speaker[] }) {
                 <Link href={`/speakers/${s.slug}`} className="group flex items-center gap-3 px-3 py-2.5 active:bg-paper">
                   <SpeakerPortrait name={s.fullName} url={s.portraitUrl} sizes="56px" className="size-14 shrink-0 rounded-2xl" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-display text-[1.05rem] font-semibold leading-tight tracking-[-0.01em] text-ink">{s.fullName}</span>
+                    <span className="block truncate font-display text-[1.05rem] font-semibold leading-tight text-ink">{s.fullName}</span>
                     <span className="mt-0.5 line-clamp-2 text-xs leading-snug text-slate-700">{[s.position, s.institution].filter(Boolean).join(", ")}</span>
-                    {s.specialty && <span className="mt-0.5 block truncate text-[0.62rem] font-semibold uppercase tracking-[0.14em] text-ember-700">{s.specialty}</span>}
+                    {s.specialty && <span className="mt-0.5 block truncate text-[0.62rem] font-semibold uppercase tracking-[0.14em] text-electric-600">{s.specialty}</span>}
                   </span>
                   <ChevronRight aria-hidden className="size-4 shrink-0 text-slate" />
                 </Link>
@@ -103,10 +103,10 @@ export function SpeakerDirectory({ speakers }: { speakers: Speaker[] }) {
                 <m.li key={s.id} layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
                   <Link href={`/speakers/${s.slug}`} className="group block">
                     <SpeakerPortrait name={s.fullName} url={s.portraitUrl} className="aspect-[4/5] rounded-3xl" />
-                    <p className="mt-3 font-display text-lg font-semibold leading-tight tracking-[-0.02em] text-ink group-hover:text-ember-700">{s.fullName}</p>
+                    <p className="mt-3 font-display text-lg font-semibold leading-tight text-ink group-hover:text-electric-600">{s.fullName}</p>
                     {s.credentials && <p className="text-sm text-slate">{s.credentials}</p>}
                     <p className="mt-1 line-clamp-2 text-sm text-slate-700">{[s.position, s.institution].filter(Boolean).join(", ")}</p>
-                    {s.specialty && <p className="mt-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-ember-700">{s.specialty}</p>}
+                    {s.specialty && <p className="mt-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-electric-600">{s.specialty}</p>}
                   </Link>
                 </m.li>
               ))}

@@ -28,7 +28,7 @@ export function Logo({
       />
       {!compact && (
         <span className="flex flex-col leading-none">
-          <span className="whitespace-nowrap font-display text-[1.15rem] font-semibold tracking-[-0.01em] sm:text-[1.3rem] lg:text-[1.15rem] xl:text-[1.3rem]">Inspire Lincoln 2026</span>
+          <span className="whitespace-nowrap font-display text-[1.15rem] font-semibold sm:text-[1.3rem] lg:text-[1.15rem] xl:text-[1.3rem]">Inspire Lincoln 2026</span>
           <span className="mt-1 whitespace-nowrap font-ui text-[0.46rem] font-semibold uppercase tracking-[0.16em] opacity-70 sm:text-[0.52rem] sm:tracking-[0.14em] lg:text-[0.45rem] xl:text-[0.52rem]">
             National Medical Research Conference
           </span>

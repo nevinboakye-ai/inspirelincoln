@@ -165,7 +165,7 @@ function FeatureCard({ p, onOpen, index }: { p: Winner; onOpen: () => void; inde
               <KindIcon aria-hidden className="size-3.5" />
               {PRIZE_NAME[p.kind]}
             </p>
-            <p className="award-text mt-1 font-display text-[1.7rem] font-bold leading-none tracking-[-0.03em] sm:text-4xl">{AWARD_LABEL[p.award].label}</p>
+            <p className="award-text mt-1 font-display text-[1.7rem] font-normal leading-none sm:text-4xl">{AWARD_LABEL[p.award].label}</p>
           </div>
           <Medal award={p.award} />
         </div>
@@ -176,7 +176,7 @@ function FeatureCard({ p, onOpen, index }: { p: Winner; onOpen: () => void; inde
             <Laurel side="right" className="absolute -right-[30px] top-1/2 h-32 w-[70px] -translate-y-1/2 text-[rgb(var(--glow))] sm:-right-[38px] sm:h-40 sm:w-[87px]" />
             <Photo p={p} className="size-24 sm:size-32 transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:scale-[1.04] motion-reduce:transition-none" />
           </div>
-          <h3 className="mt-4 font-display text-[1.5rem] font-bold leading-tight tracking-[-0.02em] text-paper sm:mt-6 sm:text-[1.75rem]">{p.fullName}</h3>
+          <h3 className="mt-4 font-display text-[1.5rem] font-normal leading-tight text-paper sm:mt-6 sm:text-[1.75rem]">{p.fullName}</h3>
           {(p.institution || p.yearOfStudy) && <p className="mt-1 text-sm text-paper/70">{[p.institution, p.yearOfStudy].filter(Boolean).join(", ")}</p>}
           {p.presentationTitle && <p className="mt-3 line-clamp-4 max-w-md font-display text-lg italic leading-snug text-paper/90 sm:mt-4 sm:line-clamp-none">&ldquo;{p.presentationTitle}&rdquo;</p>}
         </div>
@@ -249,10 +249,10 @@ export function PrizeWinners({ presenters, onOpen }: { presenters: StudentPresen
   return (
     <section id="winners" aria-labelledby="prize-winners" className="relative mb-8 scroll-mt-[calc(var(--header-h)+12px)] sm:mb-16">
       <m.div initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.7, ease: EASE }} className="max-w-2xl">
-        <p className="eyebrow inline-flex items-center gap-2 text-ember-700">
+        <p className="eyebrow inline-flex items-center gap-2 text-electric-600">
           <Trophy aria-hidden className="size-4" /> Prize winners
         </p>
-        <h2 id="prize-winners" className="mt-1.5 font-display text-[1.85rem] font-bold leading-[1.02] tracking-[-0.035em] text-ink sm:text-5xl">
+        <h2 id="prize-winners" className="mt-1.5 font-display text-[1.85rem] font-normal leading-[1.02] text-ink sm:text-5xl">
           Celebrating this year&apos;s <em className="text-gold-600">best research</em>
         </h2>
         <p className="mt-2 text-sm text-slate-700 sm:text-base">Chosen by our judging panel from every talk and poster presented on the day.</p>

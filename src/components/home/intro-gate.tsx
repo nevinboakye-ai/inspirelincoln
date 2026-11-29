@@ -67,13 +67,13 @@ export function IntroGate({ edition, winners = [] }: { edition: Edition; winners
         <div className="gate-panel afterglow noise relative isolate flex min-h-full flex-col">
           {/* Atmosphere: the campus drawn faintly, warm light, and motes rising like confetti */}
           <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-            <div className="animate-drift absolute -inset-[15%] bg-[radial-gradient(ellipse_45%_40%_at_50%_36%,rgba(239,123,85,0.22),transparent_70%)]" />
+            <div className="animate-drift absolute -inset-[15%] bg-[radial-gradient(ellipse_45%_40%_at_50%_36%,rgba(58,95,148,0.5),transparent_70%)]" />
             <div className="gate-map absolute inset-0 bg-[url('/map/campus-outline.svg')] bg-cover bg-center [mask-image:radial-gradient(ellipse_70%_65%_at_50%_45%,black_20%,transparent_75%)]" />
             <div className="quarter-lattice absolute inset-0 opacity-40 [mask-image:radial-gradient(ellipse_at_50%_40%,black,transparent_70%)]" />
             {MOTES.map(([left, size, dur, delay], n) => (
               <span
                 key={n}
-                className={`gate-mote absolute bottom-[-2%] rounded-full ${n % 3 === 0 ? "bg-ember-300" : n % 3 === 1 ? "bg-gold-300" : "bg-cyan"}`}
+                className={`gate-mote absolute bottom-[-2%] rounded-full ${n % 3 === 1 ? "bg-gold-300" : "bg-cyan"}`}
                 style={{ left: `${left}%`, width: size + 1, height: size + 1, animationDuration: `${dur}s`, animationDelay: `-${delay}s` }}
               />
             ))}
@@ -82,9 +82,9 @@ export function IntroGate({ edition, winners = [] }: { edition: Edition; winners
           <div className="container-page flex flex-1 flex-col items-center justify-center py-6 text-center sm:py-10">
             {/* The conference mark, assembled one quarter at a time inside turning rings */}
             <div className="gate-crest relative mx-auto grid aspect-square w-[min(16vw,60px)] place-items-center sm:w-[80px]">
-              <div aria-hidden className="gate-ring absolute -inset-[18%] rounded-full border border-gold-300/25" />
-              <div aria-hidden className="gate-ring-slow absolute -inset-[40%] rounded-full border border-dashed border-ember-300/20" />
-              <div aria-hidden className="gate-glow absolute inset-[-6%] rounded-full bg-ember/20 blur-2xl" />
+              <div aria-hidden className="gate-ring absolute -inset-[18%] rounded-full border border-white/10" />
+              <div aria-hidden className="gate-ring-slow absolute -inset-[40%] rounded-full border border-dashed border-white/[0.09]" />
+              <div aria-hidden className="gate-glow absolute inset-[-6%] rounded-full bg-cyan/15 blur-2xl" />
               <div className="gate-crest-img relative aspect-[127/154] w-[78%]">
                 {quarters.map((clip, n) => (
                   <div key={clip} aria-hidden className="enter-pop absolute inset-0" style={{ clipPath: clip, animationDelay: `${120 + n * 120}ms` }}>
@@ -94,18 +94,17 @@ export function IntroGate({ edition, winners = [] }: { edition: Edition; winners
               </div>
             </div>
 
-            <p className="gate-eyebrow enter-up mt-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 font-ui text-[0.6rem] font-semibold uppercase tracking-[0.2em] text-paper/80 backdrop-blur [animation-delay:600ms] sm:mt-8 sm:text-[0.68rem]">
-              <span aria-hidden className="size-1.5 rounded-full bg-ember" />
+            <p className="gate-eyebrow enter-up eyebrow mt-5 text-[0.62rem] text-gold [animation-delay:600ms] sm:mt-7 sm:text-[0.7rem]">
               That&apos;s a wrap · {date}
             </p>
-            <h2 id="gate-title" className="mt-3 whitespace-nowrap font-display text-[min(13vw,3.6rem)] font-bold leading-[0.92] tracking-[-0.04em] sm:text-[5.5rem] lg:text-[6.5rem]">
+            <h2 id="gate-title" className="mt-1.5 whitespace-nowrap font-display text-[min(12vw,3.4rem)] font-normal leading-none tracking-[-0.01em] sm:mt-2 sm:text-[5.5rem] lg:text-[6.5rem]">
               <span className="block overflow-hidden pb-[0.06em]">
                 <span className="enter-rise block [animation-delay:680ms]">
-                  INSPIRE <span className="text-afterglow">{edition.year}</span>
+                  INSPIRE <span className="text-gold">{edition.year}</span>
                 </span>
               </span>
             </h2>
-            <p className="enter-up mt-1 font-accent text-[clamp(1.15rem,5.6vw,2.1rem)] italic leading-tight text-gold-300 [animation-delay:780ms] sm:mt-2">
+            <p className="enter-up mt-1 font-display text-[clamp(1.05rem,5.2vw,1.9rem)] font-light italic leading-tight text-gold-300 [animation-delay:780ms] sm:mt-2">
               Thank you for an inspiring day.
             </p>
             <p id="gate-desc" className="enter-up mt-2 max-w-sm text-[0.75rem] text-paper/70 [animation-delay:900ms] sm:text-[0.85rem]">
@@ -118,7 +117,7 @@ export function IntroGate({ edition, winners = [] }: { edition: Edition; winners
                 pathLength={1}
                 className="gate-beat"
                 d="M0 30 h150 l8 -6 l8 6 h16 l6 8 l9 -32 l10 40 l7 -16 h22 q12 -12 24 0 h340"
-                stroke="rgb(230 201 127 / 0.5)"
+                stroke="rgb(201 216 236 / 0.55)"
                 strokeWidth="1.5"
                 strokeLinejoin="round"
                 vectorEffect="non-scaling-stroke"
@@ -127,7 +126,7 @@ export function IntroGate({ edition, winners = [] }: { edition: Edition; winners
                 pathLength={1}
                 className="gate-tracer"
                 d="M0 30 h150 l8 -6 l8 6 h16 l6 8 l9 -32 l10 40 l7 -16 h22 q12 -12 24 0 h340"
-                stroke="#f6a98a"
+                stroke="#e6c97f"
                 strokeWidth="2.25"
                 strokeLinejoin="round"
                 vectorEffect="non-scaling-stroke"
@@ -139,7 +138,7 @@ export function IntroGate({ edition, winners = [] }: { edition: Edition; winners
               <Link
                 href="/presenters#winners"
                 data-gate="winners"
-                className="shine group flex min-h-[3.5rem] items-center gap-3 rounded-full bg-gradient-to-r from-gold-300 to-ember py-2 pl-2 pr-5 text-left text-midnight transition-[transform,box-shadow] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:shadow-[0_24px_60px_-24px_rgba(239,123,85,0.8)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-300 sm:min-h-16"
+                className="shine group flex min-h-[3.5rem] items-center gap-3 rounded-[4px] bg-gold hover:bg-gold-300 py-2 pl-2 pr-5 text-left text-midnight transition-[transform,box-shadow] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:shadow-[0_24px_60px_-24px_rgba(212,175,90,0.7)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-300 sm:min-h-16"
               >
                 {faces.length > 0 ? (
                   <span aria-hidden className="flex shrink-0 -space-x-2.5">
@@ -160,7 +159,7 @@ export function IntroGate({ edition, winners = [] }: { edition: Edition; winners
                   </span>
                 )}
                 <span className="min-w-0 flex-1">
-                  <span className="block font-display text-[1.05rem] font-bold leading-tight tracking-[-0.02em] sm:text-lg">Meet the winners</span>
+                  <span className="block font-display text-[1.05rem] font-normal leading-tight sm:text-lg">Meet the winners</span>
                   <span className="block text-[0.7rem] font-medium text-midnight/75 sm:text-[0.75rem]">
                     {faces.length ? `${winners.length} prize-winning talks and posters` : "The prize-winning talks and posters"}
                   </span>
@@ -173,14 +172,14 @@ export function IntroGate({ edition, winners = [] }: { edition: Edition; winners
                   type="button"
                   data-gate="enter"
                   autoFocus
-                  className="group flex min-h-12 items-center justify-center gap-2 rounded-full border border-white/25 bg-white/[0.06] px-4 font-ui text-sm font-semibold text-paper backdrop-blur-sm transition-[transform,border-color,background-color] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:border-white/60 hover:bg-white/[0.1] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-300 sm:min-h-14"
+                  className="group flex min-h-12 items-center justify-center gap-2 rounded-[4px] border border-white/25 bg-white/[0.06] px-4 font-ui text-sm font-semibold text-paper backdrop-blur-sm transition-[transform,border-color,background-color] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:border-white/60 hover:bg-white/[0.1] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-300 sm:min-h-14"
                 >
                   Visit the website
                 </button>
                 <Link
                   href="/login"
                   data-gate="signin"
-                  className="gate-guest group flex min-h-12 items-center justify-center gap-2 rounded-full border border-white/25 bg-white/[0.06] px-4 font-ui text-sm font-semibold text-paper backdrop-blur-sm transition-[transform,border-color,background-color] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:border-white/60 hover:bg-white/[0.1] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-300 sm:min-h-14"
+                  className="gate-guest group flex min-h-12 items-center justify-center gap-2 rounded-[4px] border border-white/25 bg-white/[0.06] px-4 font-ui text-sm font-semibold text-paper backdrop-blur-sm transition-[transform,border-color,background-color] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:border-white/60 hover:bg-white/[0.1] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-300 sm:min-h-14"
                 >
                   <LogIn aria-hidden className="size-4 text-gold-300" /> Log in
                 </Link>
@@ -188,7 +187,7 @@ export function IntroGate({ edition, winners = [] }: { edition: Edition; winners
                 <Link
                   href="/portal"
                   data-gate="hub"
-                  className="gate-member-only group flex min-h-12 items-center justify-center gap-2 rounded-full border border-white/25 bg-white/[0.06] px-4 font-ui text-sm font-semibold text-paper backdrop-blur-sm transition-[transform,border-color,background-color] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:border-white/60 hover:bg-white/[0.1] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-300 sm:min-h-14"
+                  className="gate-member-only group flex min-h-12 items-center justify-center gap-2 rounded-[4px] border border-white/25 bg-white/[0.06] px-4 font-ui text-sm font-semibold text-paper backdrop-blur-sm transition-[transform,border-color,background-color] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:border-white/60 hover:bg-white/[0.1] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-300 sm:min-h-14"
                 >
                   <LayoutDashboard aria-hidden className="size-4 text-gold-300" /> My Hub
                 </Link>

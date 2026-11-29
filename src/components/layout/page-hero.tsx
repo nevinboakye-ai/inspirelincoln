@@ -39,13 +39,14 @@ export function PageHero({
         {visual}
       </div>
       <div className="container-page relative">
-        <p className="enter-up inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 font-ui text-[0.66rem] font-semibold uppercase tracking-[0.18em] text-paper/80 backdrop-blur">
-          <span aria-hidden className="size-1.5 rounded-full bg-ember" />
+        <span aria-hidden className="enter-draw block h-px bg-white/15" />
+        <p className="enter-up eyebrow flex items-center gap-3 pt-3 text-cyan [animation-delay:60ms] sm:gap-4 sm:pt-4">
+          <span aria-hidden className="font-display text-base normal-case italic tracking-normal text-paper/60">INSPIRE</span>
           {eyebrow}
         </p>
         <h1
           className={cn(
-            "mt-3 max-w-5xl text-[clamp(2.1rem,9vw,2.6rem)] font-bold leading-[0.98] tracking-[-0.035em] sm:mt-6",
+            "mt-3 max-w-5xl text-[clamp(2.1rem,9vw,2.6rem)] font-normal leading-[1.02] tracking-[-0.02em] sm:mt-6",
             size === "lg" ? "sm:text-display-xl" : roomy ? "sm:text-display-lg" : "sm:text-display-md",
           )}
         >

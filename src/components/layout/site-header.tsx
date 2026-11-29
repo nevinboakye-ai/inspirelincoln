@@ -157,7 +157,7 @@ export function SiteHeader({
                       <li key={item.href} className="mr-1 xl:mr-2">
                         <Link
                           href={item.href}
-                          className="tap inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-gold-300/25 to-ember/25 px-3 text-[0.78rem] font-semibold text-gold-300 ring-1 ring-gold/40 hover:ring-gold xl:text-[0.85rem]"
+                          className="tap inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-gold/10 px-3 text-[0.78rem] font-semibold text-gold-300 ring-1 ring-gold/40 hover:ring-gold xl:text-[0.85rem]"
                         >
                           <Trophy aria-hidden className="size-3.5" /> {item.label}
                         </Link>
@@ -210,7 +210,7 @@ export function SiteHeader({
               )}
               <Link
                 href={member ? "/portal" : "/login"}
-                className="hidden min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full bg-paper px-4 font-ui text-sm font-semibold text-midnight transition-colors hover:bg-white sm:flex xl:px-5"
+                className="hidden min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[4px] bg-paper px-4 font-ui text-sm font-semibold text-midnight transition-colors hover:bg-white sm:flex xl:px-5"
               >
                 {member ? (
                   <>
@@ -287,7 +287,7 @@ function BottomBar({ pathname }: { pathname: string }) {
                     <m.span
                       layoutId="bottom-tab"
                       aria-hidden
-                      className="absolute inset-0 rounded-full bg-gradient-to-br from-gold-300/35 to-ember/30 ring-1 ring-gold/40"
+                      className="absolute inset-0 rounded-full bg-gold/20 ring-1 ring-gold/40"
                       transition={{ type: "spring", stiffness: 500, damping: 38 }}
                     />
                   )}
@@ -374,7 +374,7 @@ function MobileMenu({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.25 }}
-          className="afterglow fixed inset-0 z-[60] flex flex-col overflow-y-auto text-paper lg:hidden"
+          className="fixed inset-0 z-[60] bg-midnight flex flex-col overflow-y-auto text-paper lg:hidden"
         >
           <div className="container-page flex h-[var(--header-h)] shrink-0 items-center justify-between">
             <Link href="/" onClick={onClose} aria-label="INSPIRE home">
@@ -406,9 +406,9 @@ function MobileMenu({
                       onClick={onClose}
                       aria-current={on ? "page" : undefined}
                       className={cn(
-                        "tap flex aspect-[1/0.9] flex-col justify-between rounded-2xl p-3 font-ui text-sm font-semibold",
+                        "tap flex aspect-[1/0.9] flex-col justify-between rounded-[6px] p-3 font-display text-[1.05rem] leading-tight",
                         l.hot
-                          ? "bg-gradient-to-br from-gold-300 to-ember text-midnight"
+                          ? "bg-gold text-midnight"
                           : on
                             ? "bg-paper text-midnight"
                             : "border border-white/10 bg-white/[0.06] text-paper",
@@ -453,7 +453,7 @@ function MobileMenu({
             <Link
               href={member ? "/portal" : "/login"}
               onClick={onClose}
-              className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-gold-300 to-ember font-ui font-semibold text-midnight"
+              className="flex min-h-12 items-center justify-center gap-2 rounded-[4px] bg-gold hover:bg-gold-300 font-ui font-semibold text-midnight"
             >
               {member ? (
                 <>

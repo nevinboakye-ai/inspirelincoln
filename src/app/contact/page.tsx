@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function ContactPage() {
   return (
     <>
-      <PageHero size="compact" eyebrow="Contact" title={<>Let&apos;s <em className="text-afterglow">talk</em></>} intro="Whether you have a question about the conference, want to get involved or need an adjustment, the INSPIRE team is here to help." />
+      <PageHero size="compact" eyebrow="Contact" title={<>Let&apos;s <em className="text-gold-300">talk</em></>} intro="Whether you have a question about the conference, want to get involved or need an adjustment, the INSPIRE team is here to help." />
       <section className="bg-paper pb-10 pt-5 sm:py-16">
         <div className="container-page grid max-w-4xl gap-5 md:grid-cols-[1.4fr_1fr]">
           <div className="relative overflow-hidden afterglow rounded-3xl p-6 text-paper sm:p-10">

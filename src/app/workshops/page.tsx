@@ -17,10 +17,10 @@ export default async function WorkshopsPage() {
     <>
       <PageHero
         size="compact"
-        eyebrow="Workshops · INSPIRE 2026"
+        eyebrow="2026 Workshops"
         title={
           <>
-            {workshops.length ? `${workshops.length} workshops.` : "Workshops."} <em className="text-afterglow">Real skills.</em>
+            {workshops.length ? `${workshops.length} workshops.` : "Workshops."} <em className="text-gold-300">Real skills.</em>
           </>
         }
         intro="Small-group, clinician-led sessions where delegates practised, questioned and discussed. See what each one covered."

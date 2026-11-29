@@ -22,7 +22,7 @@ export default async function SponsorsPage() {
       <PageHero
         size="compact"
         eyebrow="Sponsors"
-        title={<>With thanks to our <em className="text-afterglow">sponsors</em></>}
+        title={<>With thanks to our <em className="text-gold-300">sponsors</em></>}
         intro="INSPIRE is run by students, for students. These organisations help us keep the conference free to attend and give our delegates something to take home."
         visual={
           // eslint-disable-next-line @next/next/no-img-element -- decorative
@@ -44,7 +44,7 @@ export default async function SponsorsPage() {
                     <SponsorLogo sponsor={s} size="lg" className="w-full rounded-none" />
                   </div>
                   <div className="flex flex-1 flex-col p-5 sm:p-7">
-                    <h3 className="font-display text-xl font-bold leading-tight tracking-[-0.02em] text-ink sm:text-2xl">{s.name}</h3>
+                    <h3 className="font-display text-xl font-normal leading-tight text-ink sm:text-2xl">{s.name}</h3>
                     {s.contribution && (
                       <p className="mt-3 flex items-start gap-2.5 rounded-lg bg-gold/10 px-3.5 py-2.5 text-[0.95rem] font-medium text-ink">
                         <Gift aria-hidden className="mt-0.5 size-4 shrink-0 text-gold-700" />
@@ -67,10 +67,10 @@ export default async function SponsorsPage() {
 
           <div className="afterglow mt-6 flex flex-col gap-4 rounded-3xl p-5 text-paper sm:mt-10 sm:flex-row sm:items-center sm:justify-between sm:p-9">
             <div>
-              <h2 className="font-display text-xl font-bold tracking-[-0.02em] sm:text-2xl">Would your organisation like to support INSPIRE?</h2>
+              <h2 className="font-display text-xl font-normal sm:text-2xl">Would your organisation like to support INSPIRE?</h2>
               <p className="mt-2 max-w-xl text-paper/75">We&apos;d love to hear from you. Prizes, resources and materials all make a real difference to our delegates.</p>
             </div>
-            <Link href="/contact" className="inline-flex min-h-12 shrink-0 items-center gap-2 self-start rounded-full bg-gradient-to-r from-gold-300 to-ember px-5 font-ui font-semibold text-midnight hover:bg-gold-300 sm:self-auto">
+            <Link href="/contact" className="inline-flex min-h-12 shrink-0 items-center gap-2 self-start rounded-[4px] bg-gold hover:bg-gold-300 px-5 font-ui font-semibold text-midnight hover:bg-gold-300 sm:self-auto">
               Get in touch <ArrowRight aria-hidden className="size-4" />
             </Link>
           </div>

@@ -1,7 +1,7 @@
 
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
-import { Bricolage_Grotesque, Instrument_Serif, Inter } from "next/font/google";
+import { Fraunces, Inter } from "next/font/google";
 import "./globals.css";
 
 import { Providers } from "@/components/layout/providers";
@@ -23,19 +23,12 @@ import {
   getSponsors,
 } from "@/lib/data/content";
 
-const display = Bricolage_Grotesque({
+const display = Fraunces({
   subsets: ["latin"],
-  variable: "--font-bricolage",
+  variable: "--font-fraunces",
   display: "swap",
-  axes: ["opsz", "wdth"],
-});
-
-const accent = Instrument_Serif({
-  subsets: ["latin"],
-  variable: "--font-instrument",
-  display: "swap",
-  weight: "400",
   style: ["normal", "italic"],
+  axes: ["SOFT", "WONK", "opsz"],
 });
 
 const body = Inter({
@@ -88,7 +81,7 @@ export default async function RootLayout({
   return (
     <html
       lang="en-GB"
-      className={`${display.variable} ${accent.variable} ${body.variable}`}
+      className={`${display.variable} ${body.variable}`}
     >
       <body>
         <a

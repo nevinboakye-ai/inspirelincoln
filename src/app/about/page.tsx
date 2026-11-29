@@ -34,8 +34,8 @@ export default async function AboutPage() {
   const story = (
     <div className="grid gap-5 lg:grid-cols-12 lg:gap-12">
       <div className="lg:col-span-4">
-        <h2 className="font-display text-[1.6rem] font-bold leading-tight tracking-[-0.03em] text-ink sm:text-4xl">
-          More than a decade of <em className="text-ember-700">student research</em>
+        <h2 className="font-display text-[1.6rem] font-normal leading-tight text-ink sm:text-4xl">
+          More than a decade of <em className="text-electric-600">student research</em>
         </h2>
         <div className="mt-4 flex items-center gap-3">
           <SocietyCrest tone="dark" className="h-12" />
@@ -55,8 +55,8 @@ export default async function AboutPage() {
       <div className="relative grid items-center gap-6 lg:grid-cols-12 lg:gap-12">
         <div className="lg:col-span-5">
           <p className="eyebrow text-gold-300">Mission, vision and values</p>
-          <h2 className="mt-2 font-display text-[1.6rem] font-bold leading-tight tracking-[-0.03em] sm:text-4xl">
-            What <em className="text-afterglow">guides us</em>
+          <h2 className="mt-2 font-display text-[1.6rem] font-normal leading-tight sm:text-4xl">
+            What <em className="text-gold-300">guides us</em>
           </h2>
         </div>
         <div className="w-full max-w-lg lg:col-span-6 lg:col-start-7 lg:justify-self-end">
@@ -74,7 +74,7 @@ export default async function AboutPage() {
           <li key={p.id} className="bento flex flex-col p-4 sm:p-6">
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
-                <h3 className="font-display text-lg font-bold leading-tight tracking-[-0.02em] text-ink sm:text-2xl">{d?.fullName ?? p.name}</h3>
+                <h3 className="font-display text-lg font-normal leading-tight text-ink sm:text-2xl">{d?.fullName ?? p.name}</h3>
                 {d && <p className="mt-0.5 text-sm text-slate-700">{d.university}</p>}
                 {/host/i.test(p.relationship) && <p className="mt-1.5 font-ui text-xs font-semibold uppercase tracking-[0.14em] text-gold-700">{p.relationship}</p>}
               </div>
@@ -88,7 +88,7 @@ export default async function AboutPage() {
             {d && <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-slate-700 sm:line-clamp-none sm:text-[0.95rem]">{d.summary}</p>}
             <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-2 text-sm">
               <span className="flex items-center gap-1.5 text-slate-700">
-                <MapPin aria-hidden className="size-3.5 text-ember-700" /> {d?.place ?? p.relationship}
+                <MapPin aria-hidden className="size-3.5 text-electric-600" /> {d?.place ?? p.relationship}
               </span>
               {(d?.url ?? p.url) && (
                 <a href={d?.url ?? p.url ?? undefined} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 font-semibold text-navy underline-offset-4 hover:underline">
@@ -121,10 +121,10 @@ export default async function AboutPage() {
     <>
       <PageHero
         size="compact"
-        eyebrow="About INSPIRE"
+        eyebrow="About us"
         title={
           <>
-            Where curiosity becomes <em className="text-afterglow">contribution</em>
+            Where curiosity becomes <em className="text-gold-300">contribution</em>
           </>
         }
         intro="A national medical research conference and community, run by and for medical students who want to explore research and connect with the people shaping healthcare."

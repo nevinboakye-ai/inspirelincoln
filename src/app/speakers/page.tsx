@@ -18,10 +18,10 @@ export default async function SpeakersPage() {
     <>
       <PageHero
         size="compact"
-        eyebrow="Speakers · INSPIRE 2026"
+        eyebrow="2026 Speakers"
         title={
           <>
-            Clinicians, researchers <em className="text-afterglow">&amp; innovators</em>
+            Clinicians, researchers <em className="text-gold-300">&amp; innovators</em>
           </>
         }
         intro={speakers.length ? "The healthcare and research professionals who gave talks and led workshops at INSPIRE." : "This year's speakers will be announced soon."}
