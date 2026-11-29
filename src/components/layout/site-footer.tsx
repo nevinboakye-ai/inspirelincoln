@@ -13,11 +13,11 @@ const linkClass = "inline-flex min-h-10 items-center gap-1 text-paper/75 transit
 export function SiteFooter({ edition, siteOpen = true, sponsors = [] }: { edition: Edition; siteOpen?: boolean; sponsors?: Sponsor[] }) {
   const year = new Date().getFullYear();
   const links = siteOpen
-    ? [...FOOTER_LINKS.explore.filter((l) => l.href !== "/today"), { label: "Venue & FAQs", href: "/conference" }, { label: "About", href: "/about" }, { label: "Contact", href: "/contact" }]
+    ? [...FOOTER_LINKS.explore, { label: "About", href: "/about" }, { label: "Contact", href: "/contact" }]
     : [{ label: "Set up your account", href: "/auth/activate" }, { label: "Register", href: "/signup" }, { label: "Contact", href: "/contact" }];
   return (
-    <footer className="site-footer surface-midnight relative pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
-      <div aria-hidden className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-gold/60 to-transparent" />
+    <footer className="site-footer surface-midnight relative pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0">
+      <div aria-hidden className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-ember/70 to-transparent" />
       <div className="container-page py-6 sm:py-8">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
           <div className="flex items-center gap-4">
@@ -29,7 +29,7 @@ export function SiteFooter({ edition, siteOpen = true, sponsors = [] }: { editio
             </p>
           </div>
           <nav aria-label="Footer">
-            <ul className="flex flex-wrap gap-x-5 text-sm">
+            <ul className="grid grid-cols-2 gap-x-5 text-sm sm:flex sm:flex-wrap">
               {!siteOpen && (
                 <li>
                   <AuthLink className={linkClass} arrow={false} arrowClassName="size-3.5" />
@@ -56,6 +56,17 @@ export function SiteFooter({ edition, siteOpen = true, sponsors = [] }: { editio
             </ul>
           </nav>
         </div>
+
+        {siteOpen && (
+          <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-paper/55">
+            <span className="font-ui font-semibold uppercase tracking-[0.2em]">From the day</span>
+            {FOOTER_LINKS.archive.map((l) => (
+              <Link key={l.href} href={l.href} className="inline-flex min-h-8 items-center underline-offset-4 hover:text-paper hover:underline">
+                {l.label}
+              </Link>
+            ))}
+          </p>
+        )}
 
         {sponsors.length > 0 && (
           <div className="mt-5 flex flex-col gap-3 border-t border-white/10 pt-4 sm:flex-row sm:items-center sm:gap-5">

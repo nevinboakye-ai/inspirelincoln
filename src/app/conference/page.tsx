@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Accessibility, ArrowRight, Bus, CalendarDays, Car, ClipboardCheck, Clock, Coffee, ExternalLink, MapPin, Moon, Signpost, Train } from "lucide-react";
+import { Accessibility, ArrowRight, HelpCircle, Bus, CalendarDays, Car, ClipboardCheck, Clock, Coffee, ExternalLink, MapPin, Moon, Signpost, Train } from "lucide-react";
 import { PageHero } from "@/components/layout/page-hero";
-import { SectionHeading } from "@/components/ui/section-heading";
+import { Tabs } from "@/components/ui/tabs";
 import { Accordion } from "@/components/ui/accordion";
 import { IcsButton } from "@/components/conference/ics-button";
 import { EventJsonLd } from "@/components/seo/event-json-ld";
@@ -76,65 +76,19 @@ export default async function ConferencePage() {
   const venueLine = `${edition.venueName}, ${edition.venueInstitution}`;
 
 
-  return (
-    <>
-      <EventJsonLd edition={edition} />
-      <PageHero
-        eyebrow={`${edition.name} · ${dateLabel}`}
-        title={
-          <>
-            Venue, travel <span className="italic text-gold-300">and FAQs</span>
-          </>
-        }
-        intro="Everything you need to get to the Brayford Pool campus and make the most of the day."
-      >
-        <dl className="mt-12 grid max-w-4xl gap-px overflow-hidden rounded-lg border border-white/10 bg-white/10 sm:grid-cols-3">
-          {[
-            { icon: CalendarDays, label: "Date", value: dateLabel },
-            { icon: Clock, label: "Time", value: timeLabel },
-            { icon: MapPin, label: "Venue", value: venueLine },
-          ].map(({ icon: Icon, label, value }) => (
-            <div key={label} className="bg-midnight/80 p-5">
-              <dt className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-paper/65">
-                <Icon aria-hidden className="size-3.5 text-cyan" /> {label}
-              </dt>
-              <dd className="mt-2 font-medium">{value}</dd>
-            </div>
-          ))}
-        </dl>
-        <div className="mt-8 flex flex-wrap items-start gap-3">
-          <Link href="/map" className="inline-flex min-h-12 items-center gap-2 rounded-[3px] bg-cyan px-6 font-ui font-semibold text-midnight hover:bg-cyan-300">
-            Campus map <ArrowRight aria-hidden className="size-4" />
-          </Link>
-          <Link href="#faqs" className="inline-flex min-h-12 items-center rounded-[3px] border border-white/20 px-6 font-ui font-medium hover:border-white/40">
-            FAQs
-          </Link>
-          <IcsButton
-            dark
-            startIso={edition.startTime ? start.at.toISOString() : null}
-            endIso={edition.endTime ? eventEnd(edition).toISOString() : null}
-            title={`${edition.name}: ${edition.theme}`}
-            location={`${venueLine}, ${edition.venueAddress}`}
-            url={`${SITE_URL}/conference`}
-            uid={`edition-${edition.year}@inspirelincoln.uk`}
-          />
-        </div>
-      </PageHero>
-
-      {/* Venue, travel, accessibility */}
-      <section id="venue" aria-labelledby="venue-title" className="scroll-mt-24 bg-white py-24">
-        <div className="container-page">
-          <SectionHeading eyebrow="Venue & travel" title={<span id="venue-title">Getting to {edition.venueName}</span>} />
-          <div className="mt-12 grid gap-6 lg:grid-cols-12">
-            <div className="relative overflow-hidden rounded-xl bg-navy p-8 text-paper lg:col-span-5">
+  const venue_ = (
+    <div>
+          <h2 className="sr-only">Getting to {edition.venueName}</h2>
+          <div className="grid gap-3 sm:gap-6 lg:grid-cols-12">
+            <div className="afterglow relative overflow-hidden rounded-3xl p-5 text-paper sm:p-8 lg:col-span-5">
               <div aria-hidden className="grid-lines absolute inset-0 opacity-60" />
               <div className="relative">
                 <MapPin aria-hidden className="size-6 text-cyan" />
-                <p className="mt-6 font-display text-2xl font-semibold">{edition.venueName}</p>
+                <p className="mt-3 font-display text-2xl font-bold tracking-[-0.02em]">{edition.venueName}</p>
                 <p className="mt-1 text-paper/70">{edition.venueInstitution}</p>
                 <p className="mt-4 text-paper/80">{edition.venueAddress}</p>
                 {edition.venueNotes && <p className="mt-4 text-paper/70">{edition.venueNotes}</p>}
-                <div className="mt-8 flex flex-wrap gap-2">
+                <div className="mt-5 flex flex-wrap gap-2">
                   <Link href="/map" className="inline-flex min-h-11 items-center gap-2 rounded-[3px] bg-paper px-5 text-sm font-semibold text-navy hover:bg-white">
                     Campus map <ArrowRight aria-hidden className="size-4" />
                   </Link>
@@ -150,7 +104,7 @@ export default async function ConferencePage() {
                 </div>
               </div>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:col-span-7">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:col-span-7">
               <TravelCard icon={Train} title="By train">
                 Lincoln Central station is in the city centre, a short walk from the University of Lincoln&apos;s Brayford Pool
                 campus. Check routes with National Rail.
@@ -173,17 +127,14 @@ export default async function ConferencePage() {
           </div>
           <p className="mt-6 text-sm text-slate">Travel guidance is general. Please check live travel information before you set out.</p>
         </div>
-      </section>
-
-      <OnTheDay />
-
-      <section id="accessibility" aria-labelledby="access-title" className="bg-white py-24">
-        <div className="container-page grid gap-10 lg:grid-cols-12">
+  );
+  const access_ = (
+    <div className="grid gap-4 lg:grid-cols-12">
           <div className="lg:col-span-5">
-            <SectionHeading eyebrow="Accessibility" title={<span id="access-title">Everyone should be able to take part</span>} />
+            <h2 className="font-display text-[1.6rem] font-bold leading-tight tracking-[-0.03em] text-ink sm:text-4xl">Everyone should be able to <em className="text-ember-700">take part</em></h2>
           </div>
           <div className="lg:col-span-7">
-            <div className="flex gap-4 rounded-lg border border-navy/10 bg-paper p-6">
+            <div className="bento flex gap-4 p-5 sm:p-6">
               <Accessibility aria-hidden className="size-6 shrink-0 text-electric-600" />
               <div className="space-y-4 text-slate-700">
                 <p>
@@ -198,13 +149,12 @@ export default async function ConferencePage() {
             </div>
           </div>
         </div>
-      </section>
-
-      <section id="faqs" aria-labelledby="faq-title" className="bg-paper py-24">
-        <div className="container-page grid gap-10 lg:grid-cols-12">
+  );
+  const faqs_ = (
+    <div className="grid gap-4 lg:grid-cols-12">
           <div className="lg:col-span-4">
-            <SectionHeading eyebrow="FAQs" title={<span id="faq-title">Questions, answered</span>} />
-            <p className="mt-6 text-slate-700">
+            <h2 className="font-display text-[1.6rem] font-bold leading-tight tracking-[-0.03em] text-ink sm:text-4xl">Questions, <em className="text-ember-700">answered</em></h2>
+            <p className="mt-2 text-sm text-slate-700 sm:mt-4 sm:text-base">
               Can&apos;t find what you need?{" "}
               <Link href="/contact" className="font-medium text-electric-600 underline underline-offset-4">
                 Contact the team
@@ -216,14 +166,76 @@ export default async function ConferencePage() {
             {faqs.length ? <Accordion items={faqs.map((f) => ({ id: f.id, title: f.question, body: f.answer }))} /> : <p className="text-slate-700">FAQs will be published soon.</p>}
           </div>
         </div>
-      </section>
+  );
 
-      <section id="registration" aria-labelledby="registration-title" className="scroll-mt-24 bg-paper pb-32 pt-8">
+  return (
+    <>
+      <EventJsonLd edition={edition} />
+      <PageHero
+        size="compact"
+        eyebrow={`${edition.name} · ${dateLabel}`}
+        title={
+          <>
+            Venue, travel <em className="text-afterglow">&amp; FAQs</em>
+          </>
+        }
+        intro="Where INSPIRE took place, how the day ran, and answers to common questions."
+      >
+        <dl className="mt-4 grid max-w-4xl gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 sm:mt-8 sm:grid-cols-3">
+          {[
+            { icon: CalendarDays, label: "Date", value: dateLabel },
+            { icon: Clock, label: "Time", value: timeLabel },
+            { icon: MapPin, label: "Venue", value: venueLine },
+          ].map(({ icon: Icon, label, value }) => (
+            <div key={label} className="bg-midnight/80 px-4 py-3 sm:p-5">
+              <dt className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-paper/65">
+                <Icon aria-hidden className="size-3.5 text-cyan" /> {label}
+              </dt>
+              <dd className="mt-2 font-medium">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="mt-4 flex flex-wrap items-start gap-2 sm:mt-8 sm:gap-3">
+          <Link href="/map" className="inline-flex min-h-12 items-center gap-2 rounded-full bg-paper px-5 font-ui font-semibold text-midnight hover:bg-white">
+            Campus map <ArrowRight aria-hidden className="size-4" />
+          </Link>
+          {edition.status !== "concluded" && (
+            <IcsButton
+              dark
+              startIso={edition.startTime ? start.at.toISOString() : null}
+              endIso={edition.endTime ? eventEnd(edition).toISOString() : null}
+              title={`${edition.name}: ${edition.theme}`}
+              location={`${venueLine}, ${edition.venueAddress}`}
+              url={`${SITE_URL}/conference`}
+              uid={`edition-${edition.year}@inspirelincoln.uk`}
+            />
+          )}
+        </div>
+      </PageHero>
+
+
+
+
+
+
+      <section className="bg-paper pb-10 pt-3 sm:pb-20 sm:pt-8">
         <div className="container-page">
-          <Registration edition={edition} />
+          <Tabs
+            label="Venue and FAQs"
+            items={[
+              { id: "faqs", label: "FAQs", icon: <HelpCircle aria-hidden />, content: faqs_ },
+              { id: "venue", label: "Venue & travel", icon: <MapPin aria-hidden />, content: venue_ },
+              { id: "on-the-day", label: "On the day", icon: <Coffee aria-hidden />, content: <OnTheDay /> },
+              { id: "accessibility", label: "Accessibility", icon: <Accessibility aria-hidden />, content: access_ },
+            ]}
+          />
+          {edition.status !== "concluded" && (
+            <div id="registration" className="mt-8">
+              <Registration edition={edition} />
+            </div>
+          )}
         </div>
       </section>
-
     </>
   );
 }
@@ -243,11 +255,10 @@ const BOOKED_ROOMS = {
 
 function OnTheDay() {
   return (
-    <section id="on-the-day" aria-labelledby="day-title" className="scroll-mt-24 bg-paper py-24">
-      <div className="container-page">
-        <SectionHeading eyebrow="On the day" title={<span id="day-title">Food, registration and finding your way</span>} />
-        <div className="mt-12 grid gap-6 lg:grid-cols-12">
-          <div className="rounded-xl border border-navy/10 bg-white p-6 sm:p-8 lg:col-span-7">
+    <div>
+        <h2 className="sr-only">Food, registration and finding your way</h2>
+        <div className="grid gap-3 sm:gap-6 lg:grid-cols-12">
+          <div className="bento p-5 sm:p-8 lg:col-span-7">
             <div className="flex items-center gap-3">
               <Coffee aria-hidden className="size-5 text-electric-600" />
               <h3 className="font-display text-xl font-semibold text-ink">Food and drink</h3>
@@ -255,9 +266,9 @@ function OnTheDay() {
             <p className="mt-2 text-[0.95rem] text-slate-700">
               Everything is served in the Isaac Newton Building (INB), in front of the café. Let us know about any dietary needs when you register.
             </p>
-            <ol className="mt-6 divide-y divide-navy/10 border-y border-navy/10">
+            <ol className="mt-3 divide-y divide-navy/10 border-y border-navy/10">
               {CATERING.map((c) => (
-                <li key={c.time} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-4 py-4 sm:grid-cols-[9rem_minmax(0,1fr)]">
+                <li key={c.time} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3 py-3 sm:grid-cols-[9rem_minmax(0,1fr)]">
                   <span className="font-ui text-sm font-semibold tabular-nums text-electric-600">{c.time}</span>
                   <span>
                     <span className="block font-semibold text-ink">{c.title}</span>
@@ -267,7 +278,7 @@ function OnTheDay() {
               ))}
             </ol>
           </div>
-          <div className="grid gap-4 lg:col-span-5">
+          <div className="grid gap-3 sm:gap-4 lg:col-span-5">
             <DayCard icon={ClipboardCheck} title="Registration">
               The registration desk is in the Isaac Newton Building. Collect your badge there when you arrive, from 8:00.
             </DayCard>
@@ -285,7 +296,7 @@ function OnTheDay() {
             </DayCard>
           </div>
         </div>
-        <div className="mt-6 rounded-xl border border-navy/10 bg-white p-6 sm:p-8">
+        <div className="bento mt-3 p-5 sm:mt-6 sm:p-8">
           <h3 className="font-display text-lg font-semibold text-ink">Rooms we&apos;re using</h3>
           <div className="mt-4 grid gap-6 md:grid-cols-[auto_minmax(0,1fr)] md:gap-10">
             {Object.entries(BOOKED_ROOMS).map(([building, rooms]) => (
@@ -307,14 +318,13 @@ function OnTheDay() {
             ))}
           </div>
         </div>
-      </div>
-    </section>
+    </div>
   );
 }
 
 function DayCard({ icon: Icon, title, children }: { icon: typeof Train; title: string; children: React.ReactNode }) {
   return (
-    <div className="flex gap-4 rounded-lg border border-navy/10 bg-white p-6">
+    <div className="bento flex gap-3 p-4 sm:gap-4 sm:p-6">
       <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-electric-600" />
       <div>
         <h3 className="font-display text-lg font-semibold text-ink">{title}</h3>
@@ -326,10 +336,10 @@ function DayCard({ icon: Icon, title, children }: { icon: typeof Train; title: s
 
 function TravelCard({ icon: Icon, title, children }: { icon: typeof Train; title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-lg border border-navy/10 bg-paper p-6">
+    <div className="bento p-4 sm:p-6">
       <Icon aria-hidden className="size-5 text-electric-600" />
-      <h3 className="mt-4 font-display text-lg font-semibold text-ink">{title}</h3>
-      <p className="mt-2 text-[0.95rem] leading-relaxed text-slate-700">{children}</p>
+      <h3 className="mt-2 font-display text-base font-bold text-ink sm:mt-4 sm:text-lg">{title}</h3>
+      <p className="mt-1 text-[0.8rem] leading-relaxed text-slate-700 sm:mt-2 sm:text-[0.95rem]">{children}</p>
     </div>
   );
 }

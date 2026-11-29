@@ -18,23 +18,16 @@ export default async function PresentersPage() {
     <>
       <PageHero
         size="compact"
-        eyebrow="Presenters"
+        eyebrow="Presenters · INSPIRE 2026"
         title={
           <>
-            Our INSPIRE Lincoln 2026 <span className="italic text-gold-300">Student Presenters</span>
+            Presenters <em className="text-afterglow">&amp; winners</em>
           </>
         }
         intro={
           presenters.length
-            ? "Medical students who presented their own research, as talks and posters."
+            ? "Medical students who presented their own research as talks and posters, and the prizes the judges awarded."
             : "This year's presenters will be listed here soon."
-        }
-        visual={
-          <div aria-hidden className="absolute -right-10 bottom-0 hidden h-full w-1/2 lg:block">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <span key={i} className="absolute rounded-full border border-gold/20" style={{ width: 120 + i * 48, height: 120 + i * 48, right: 80 - i * 24, top: `${28 + i * 3}%` }} />
-            ))}
-          </div>
         }
       >
         {presenters.length > 0 && <PresenterStats presenters={presenters} />}

@@ -4,6 +4,7 @@ import { ArrowUpRight, Mic, Presentation, Sparkle, Trophy } from "lucide-react";
 import type { ReactNode } from "react";
 import { AWARD_LABEL, PRIZE_NAME, awardsFirst, type Award } from "@/lib/awards";
 import { cn } from "@/lib/cn";
+import { SnapRow } from "@/components/ui/snap-row";
 import type { StudentPresenter } from "@/lib/types";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -153,7 +154,7 @@ function FeatureCard({ p, onOpen, index }: { p: Winner; onOpen: () => void; inde
       transition={{ duration: 0.8, ease: EASE, delay: index * 0.12 }}
       className={cn("award-frame award-glow group relative h-full rounded-[1.75rem] p-[2px]", metalClass(p.award))}
     >
-      <div className="relative flex h-full flex-col overflow-hidden rounded-[calc(1.75rem-2px)] bg-midnight px-6 pb-6 pt-6 text-paper sm:px-8 sm:pb-8">
+      <div className="relative flex h-full flex-col overflow-hidden rounded-[calc(1.75rem-2px)] bg-midnight px-5 pb-5 pt-5 text-paper sm:px-8 sm:pb-8 sm:pt-6">
         <div aria-hidden className="absolute inset-x-0 -top-24 h-72 bg-[radial-gradient(closest-side,rgb(var(--glow)/0.35),transparent)]" />
         <div aria-hidden className="quarter-lattice absolute inset-0 opacity-50 [mask-image:linear-gradient(to_bottom,black,transparent_75%)]" />
         <Sparkles className="text-[rgb(var(--glow))]" />
@@ -164,20 +165,20 @@ function FeatureCard({ p, onOpen, index }: { p: Winner; onOpen: () => void; inde
               <KindIcon aria-hidden className="size-3.5" />
               {PRIZE_NAME[p.kind]}
             </p>
-            <p className="award-text mt-1 font-display text-3xl font-semibold leading-none sm:text-4xl">{AWARD_LABEL[p.award].label}</p>
+            <p className="award-text mt-1 font-display text-[1.7rem] font-bold leading-none tracking-[-0.03em] sm:text-4xl">{AWARD_LABEL[p.award].label}</p>
           </div>
           <Medal award={p.award} />
         </div>
 
-        <div className="relative mt-6 flex flex-col items-center text-center">
+        <div className="relative mt-4 flex flex-col items-center text-center sm:mt-6">
           <div className="relative">
-            <Laurel side="left" className="absolute -left-[38px] top-1/2 h-40 w-[87px] -translate-y-1/2 text-[rgb(var(--glow))]" />
-            <Laurel side="right" className="absolute -right-[38px] top-1/2 h-40 w-[87px] -translate-y-1/2 text-[rgb(var(--glow))]" />
-            <Photo p={p} className="size-32 transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:scale-[1.04] motion-reduce:transition-none" />
+            <Laurel side="left" className="absolute -left-[30px] top-1/2 h-32 w-[70px] -translate-y-1/2 text-[rgb(var(--glow))] sm:-left-[38px] sm:h-40 sm:w-[87px]" />
+            <Laurel side="right" className="absolute -right-[30px] top-1/2 h-32 w-[70px] -translate-y-1/2 text-[rgb(var(--glow))] sm:-right-[38px] sm:h-40 sm:w-[87px]" />
+            <Photo p={p} className="size-24 sm:size-32 transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:scale-[1.04] motion-reduce:transition-none" />
           </div>
-          <h3 className="mt-6 font-display text-[1.75rem] font-medium leading-tight text-paper">{p.fullName}</h3>
+          <h3 className="mt-4 font-display text-[1.5rem] font-bold leading-tight tracking-[-0.02em] text-paper sm:mt-6 sm:text-[1.75rem]">{p.fullName}</h3>
           {(p.institution || p.yearOfStudy) && <p className="mt-1 text-sm text-paper/70">{[p.institution, p.yearOfStudy].filter(Boolean).join(", ")}</p>}
-          {p.presentationTitle && <p className="mt-4 max-w-md font-display text-lg italic leading-snug text-paper/90">&ldquo;{p.presentationTitle}&rdquo;</p>}
+          {p.presentationTitle && <p className="mt-3 line-clamp-4 max-w-md font-display text-lg italic leading-snug text-paper/90 sm:mt-4 sm:line-clamp-none">&ldquo;{p.presentationTitle}&rdquo;</p>}
         </div>
 
         {p.citation && (
@@ -187,7 +188,7 @@ function FeatureCard({ p, onOpen, index }: { p: Winner; onOpen: () => void; inde
           </figure>
         )}
 
-        <div className="relative mt-auto pt-6">
+        <div className="relative mt-auto pt-4 sm:pt-6">
           <button
             type="button"
             onClick={onOpen}
@@ -246,34 +247,48 @@ export function PrizeWinners({ presenters, onOpen }: { presenters: StudentPresen
   const winners = won.filter((p) => p.award === "winner");
   const honours = won.filter((p) => p.award !== "winner");
   return (
-    <section aria-labelledby="prize-winners" className="relative mb-10 sm:mb-16">
+    <section id="winners" aria-labelledby="prize-winners" className="relative mb-8 scroll-mt-[calc(var(--header-h)+12px)] sm:mb-16">
       <m.div initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.7, ease: EASE }} className="max-w-2xl">
-        <p className="eyebrow inline-flex items-center gap-2 text-gold-700">
+        <p className="eyebrow inline-flex items-center gap-2 text-ember-700">
           <Trophy aria-hidden className="size-4" /> Prize winners
         </p>
-        <h2 id="prize-winners" className="mt-2 font-display text-3xl font-medium leading-tight text-ink sm:text-4xl">
-          Celebrating this year&apos;s <span className="italic text-gold-600">best research</span>
+        <h2 id="prize-winners" className="mt-1.5 font-display text-[1.85rem] font-bold leading-[1.02] tracking-[-0.035em] text-ink sm:text-5xl">
+          Celebrating this year&apos;s <em className="text-gold-600">best research</em>
         </h2>
-        <p className="mt-2 text-slate-700">Chosen by our judging panel from every talk and poster presented on the day.</p>
+        <p className="mt-2 text-sm text-slate-700 sm:text-base">Chosen by our judging panel from every talk and poster presented on the day.</p>
       </m.div>
-      {winners.length > 0 && (
-        <ul className={cn("mt-6 grid gap-5 sm:mt-8", winners.length > 1 && "lg:grid-cols-2")}>
-          {winners.map((p, i) => (
-            <li key={`${p.kind}-${p.id}`} className={cn(winners.length === 1 && "mx-auto w-full max-w-xl")}>
-              <FeatureCard p={p} index={i} onOpen={() => onOpen(p)} />
-            </li>
-          ))}
-        </ul>
-      )}
-      {honours.length > 0 && (
-        <ul className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {honours.map((p, i) => (
-            <li key={`${p.kind}-${p.id}`}>
-              <HonourCard p={p} index={i} onOpen={() => onOpen(p)} />
-            </li>
-          ))}
-        </ul>
-      )}
+
+      {/* Phones: every prize in one sideways row, so the winners fit on one screen. */}
+      <SnapRow label="Prize winners" className="mt-4 md:hidden" itemClassName="w-[86%]">
+        {won.map((p, i) =>
+          p.award === "winner" ? (
+            <FeatureCard key={`${p.kind}-${p.id}`} p={p} index={0} onOpen={() => onOpen(p)} />
+          ) : (
+            <HonourCard key={`${p.kind}-${p.id}`} p={p} index={i} onOpen={() => onOpen(p)} />
+          ),
+        )}
+      </SnapRow>
+
+      <div className="hidden md:block">
+        {winners.length > 0 && (
+          <ul className={cn("mt-8 grid gap-5", winners.length > 1 && "grid-cols-2", winners.length > 2 && "xl:grid-cols-4")}>
+            {winners.map((p, i) => (
+              <li key={`${p.kind}-${p.id}`} className={cn(winners.length === 1 && "mx-auto w-full max-w-xl")}>
+                <FeatureCard p={p} index={i} onOpen={() => onOpen(p)} />
+              </li>
+            ))}
+          </ul>
+        )}
+        {honours.length > 0 && (
+          <ul className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {honours.map((p, i) => (
+              <li key={`${p.kind}-${p.id}`}>
+                <HonourCard p={p} index={i} onOpen={() => onOpen(p)} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }

@@ -22,24 +22,16 @@ export default async function ProgrammePage() {
   return (
     <>
       <PageHero
+        size="compact"
         eyebrow={`${edition.name} · Programme`}
         title={
           <>
-            Plan your day at <span className="text-cyan">INSPIRE</span>
+            The day, <em className="text-afterglow">as it ran</em>
           </>
         }
-        intro={`${formatEventDate(edition.date)} at ${edition.venueName}. Browse every session, filter by what interests you and save sessions to your personal agenda.`}
-        visual={
-          <svg aria-hidden viewBox="0 0 800 400" preserveAspectRatio="none" className="absolute bottom-0 right-0 h-[65%] w-2/3 opacity-40">
-            {Array.from({ length: 9 }, (_, i) => (
-              <rect key={i} x={120 + i * 72} y={60 + ((i * 37) % 140)} width={14 + ((i * 23) % 40)} height={6} rx={3} fill={["#C9D8EC", "#3A5F94", "#9FB4D4"][i % 3]} opacity={0.7}>
-                <animate attributeName="width" values={`${20 + i * 3};${80 + i * 6};${20 + i * 3}`} dur={`${6 + i}s`} repeatCount="indefinite" />
-              </rect>
-            ))}
-          </svg>
-        }
+        intro={`Every session from ${formatEventDate(edition.date)} at ${edition.venueName}, kept here as a record of the day.`}
       />
-      <section className="bg-paper pb-24">
+      <section className="bg-paper pb-12 sm:pb-24">
         <div className="container-page">
           {provisional && (
             <Notice title="Provisional programme" tone="warning" className="mt-8">
