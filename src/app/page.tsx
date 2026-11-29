@@ -1,4 +1,6 @@
 import { EventJsonLd } from "@/components/seo/event-json-ld";
+import { IntroGate } from "@/components/home/intro-gate";
+import { awardsFirst } from "@/lib/awards";
 import { ExploreBento, RecapHero, WinnersShowcase } from "@/components/home/recap";
 import { getConferenceBundle, getStudentPresenters } from "@/lib/data/content";
 import { formatEventDate } from "@/lib/time";
@@ -14,6 +16,7 @@ export default async function HomePage() {
   const [{ edition, workshops, speakers }, presenters] = await Promise.all([getConferenceBundle(), getStudentPresenters()]);
   return (
     <>
+      <IntroGate edition={edition} winners={awardsFirst(presenters.filter((p) => p.award === "winner"))} />
       <EventJsonLd edition={edition} />
       <RecapHero
         edition={edition}
