@@ -448,7 +448,11 @@ export const seedCommittee: CommitteeMember[] = [
   { id: "c-haneen", name: "Haneen", role: "Operations Secretary", institution: null, bio: null, photoUrl: "/committee/haneen.webp", links: [] },
 ];
 
-/** Only verified milestones are listed. Earlier history is added once verified. */
+/**
+ * Only verified milestones are listed, newest first. Each earlier entry is
+ * backed by a public source (listed in the comment above it). Years with no
+ * public record yet (2014 to 2017, 2021, 2024 and 2025) are left out.
+ */
 export const seedTimeline: TimelineEvent[] = [
   {
     id: "t-2026",
@@ -456,6 +460,54 @@ export const seedTimeline: TimelineEvent[] = [
     title: "INSPIRE comes to Lincoln",
     description:
       "The 2026 conference, Digital Health: From Innovation to Evidence, is hosted at Lincoln Medical School in collaboration with the participating medical school community.",
+  },
+  // https://app.medall.org/event-listings/inspire-conference-2023
+  {
+    id: "t-2023",
+    year: "2023",
+    title: "Four universities, one conference",
+    description:
+      "The INSPIRE Conference on 18 November 2023 was run by a collaboration of the Universities of Leicester, Nottingham, Lincoln and East Anglia. It was free for medical students of every year group, with oral and poster presentations, workshops, keynote speakers and prizes, followed by a three-course dinner at the Grand Hotel.",
+  },
+  // https://stayhappening.com/e/national-medical-research-conference-2022-E2ISUXREDA1
+  {
+    id: "t-2022",
+    year: "2022",
+    title: "Back in Norwich",
+    description:
+      "UEA INSPIRE organised the National Medical Research Conference on 12 November 2022 at the School of Health Sciences, University of East Anglia, on the Norwich Research Park.",
+  },
+  // https://allevents.in/nottingham/inspire-national-medical-research-conference-2020/200020188352712
+  {
+    id: "t-2020",
+    year: "2020",
+    title: "Nottingham hosts",
+    description:
+      "The INSPIRE National Medical Research Conference 2020 was hosted by the University of Nottingham on 7 November 2020.",
+  },
+  // http://lumrs.co.uk/inspire_conference/ and https://www.youtube.com/watch?v=yNeHGi6LQD0
+  {
+    id: "t-2019",
+    year: "2019",
+    title: "Medical Technology of Tomorrow",
+    description:
+      "Leicester Medical School hosted the 7th INSPIRE National Medical Research Conference on 9 November 2019, on the theme Medical Technology of Tomorrow. Keynotes came from Professor Khalida Ismail (King's College London), Professor Mamas Mamas (Keele University) and Professor Liam Grover (University of Birmingham). The conference was by then drawing more than 200 delegates each year.",
+  },
+  // https://inspirenorwich.wordpress.com/inspire-nmrc-2018/
+  {
+    id: "t-2018",
+    year: "2018",
+    title: "A national conference",
+    description:
+      "The 6th annual conference, renamed the INSPIRE National Medical Research Conference, was held at the University of East Anglia in Norwich on 3 November 2018, with a limited number of places for students from other medical schools. Prizes went to the best plenary talk, the best oral talk in each category and the best poster.",
+  },
+  // http://lumrs.co.uk/inspire_conference/ and https://acmedsci.ac.uk/more/case-studies/inspire/leicester-medical-school
+  {
+    id: "t-2013",
+    year: "2013",
+    title: "Where it began",
+    description:
+      "The medical research societies of Leicester, Nottingham and East Anglia founded the East Midlands Student Research Conference so that medical students could share their research. Hosted in turn by Leicester, Nottingham and Norwich medical schools, each conference brought together up to 150 students to present oral and poster work and hear from senior clinical scientists.",
   },
 ];
 
