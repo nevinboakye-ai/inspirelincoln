@@ -511,7 +511,7 @@ export function CampusMap({ places, sessions, dateLabel }: { places: MapPlace[];
         never paint over the site header, the phone menu or the footer. The fixed single grid row
         keeps the sidebar scrolling on its own, so the map stays exactly one screen tall.
       */}
-      <div className="relative isolate h-[calc(100svh-var(--header-h)-4rem-env(safe-area-inset-bottom))] min-h-[480px] overflow-hidden lg:grid lg:h-[calc(100svh-var(--header-h))] lg:min-h-[640px] lg:grid-cols-[400px_1fr] lg:grid-rows-[minmax(0,1fr)]">
+      <div className="relative isolate h-[calc(100svh-var(--header-h)-4.75rem-env(safe-area-inset-bottom))] min-h-[480px] overflow-hidden lg:grid lg:h-[calc(100svh-var(--header-h))] lg:min-h-[640px] lg:grid-cols-[400px_1fr] lg:grid-rows-[minmax(0,1fr)]">
         {/* Map */}
         <div className="absolute inset-0 bg-paper-200 lg:relative lg:order-2 lg:h-full">
           <div ref={mapEl} className="absolute inset-0" role="region" aria-label="Interactive campus map. The list of places contains the same information." />

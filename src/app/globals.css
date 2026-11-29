@@ -47,12 +47,18 @@
   --color-sky-100: #dcebf8;
   --color-rose: #be123c;
   --color-rose-100: #fde0e6;
+  /* Afterglow: a warm accent for the post-conference site, used with gold. */
+  --color-ember: #ef7b55;
+  --color-ember-300: #f6a98a;
+  --color-ember-700: #b4461f;
 
   --shadow-soft: 0 1px 2px rgb(12 24 44 / 0.04), 0 8px 24px -16px rgb(12 24 44 / 0.28);
   --shadow-lift: 0 2px 4px rgb(12 24 44 / 0.05), 0 18px 40px -20px rgb(12 24 44 / 0.45);
   --shadow-sheet: 0 -12px 48px -12px rgb(12 24 44 / 0.45);
 
-  --font-display: var(--font-fraunces), "Iowan Old Style", Georgia, serif;
+  /* Post-conference look: a bold grotesk for headings with a serif italic for flourishes. */
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-accent: var(--font-instrument), "Iowan Old Style", Georgia, serif;
   --font-ui: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -117,9 +123,10 @@
   h1, h2, h3, h4 {
     @apply font-display;
     font-optical-sizing: auto;
-    font-variation-settings: "SOFT" 30, "WONK" 0;
+    letter-spacing: -0.015em;
     text-wrap: balance;
   }
+
 
   p { text-wrap: pretty; }
 
@@ -800,3 +807,65 @@ dialog.gate.is-leaving { background: transparent; }
 @keyframes award-text { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
 @keyframes award-twinkle { 0%, 100% { opacity: 0.2; transform: scale(0.55) rotate(0deg); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } }
 @keyframes award-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+
+/* ---- Post-conference (afterglow) look ---- */
+@utility snap-row {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  &::-webkit-scrollbar { display: none; }
+}
+/* Warm gradient text for the one phrase on a screen that matters most. */
+@utility text-afterglow {
+  background: linear-gradient(100deg, var(--color-gold-300) 0%, var(--color-ember-300) 50%, #e79bc0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+/* The dark canvas behind heroes: soft lights in ember, blue and gold. */
+@utility afterglow {
+  background-color: var(--color-midnight);
+  background-image:
+    radial-gradient(60% 55% at 88% 8%, rgb(239 123 85 / 0.3), transparent 70%),
+    radial-gradient(55% 60% at 8% 92%, rgb(58 95 148 / 0.55), transparent 70%),
+    radial-gradient(40% 40% at 55% 45%, rgb(212 175 90 / 0.14), transparent 70%);
+}
+/* Glassy tile on a dark canvas. */
+@utility glass-tile {
+  border-radius: 1.5rem;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  background-color: rgb(255 255 255 / 0.06);
+  backdrop-filter: blur(12px);
+}
+/* The light bento tile, and one that is a link. */
+@utility bento {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  border: 1px solid rgb(26 49 84 / 0.07);
+  background-color: #fff;
+  box-shadow: 0 1px 2px rgb(12 24 44 / 0.04), 0 18px 40px -28px rgb(12 24 44 / 0.35);
+}
+@utility bento-link {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  border: 1px solid rgb(26 49 84 / 0.07);
+  background-color: #fff;
+  box-shadow: 0 1px 2px rgb(12 24 44 / 0.04), 0 18px 40px -28px rgb(12 24 44 / 0.35);
+  transition: transform 0.35s var(--ease-out-expo), box-shadow 0.35s var(--ease-out-expo);
+  &:active { transform: scale(0.98); }
+  @media (hover: hover) {
+    &:hover { transform: translateY(-3px); box-shadow: 0 2px 4px rgb(12 24 44 / 0.05), 0 28px 56px -28px rgb(12 24 44 / 0.45); }
+  }
+}
+
+/* Italic flourishes in headings (and italic display text such as the titles of
+   talks) are set in the serif accent, which has a true italic. Outside the
+   layers so it wins over the font-display utility. */
+:is(h1, h2, h3, h4, .font-display) :is(em, i, .italic),
+.font-display.italic,
+.font-accent {
+  font-family: var(--font-accent);
+  font-weight: 400;
+  letter-spacing: 0;
+}

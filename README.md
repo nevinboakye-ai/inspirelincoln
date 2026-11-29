@@ -19,10 +19,14 @@ Built with Next.js (App Router, TypeScript), Tailwind CSS, Motion, Supabase
 
 ## What's included
 
-The public site is deliberately small and built for phones, since most people use it on the day:
-home, programme (with a personal agenda and calendar export), campus map, speakers, venue and
-FAQs, about, contact and the legal pages. Phones get a bottom bar with Home, Programme, Map and
-My ticket.
+The public site is deliberately small and built for phones. Since the conference ended it has a
+post-conference look: the homepage leads with a thank-you, the day in numbers and the prize
+winners, then tiles into presenters and winners, speakers, workshops, the gallery and about. Long
+pages are broken into tabs (about, venue and FAQs) or sideways rows of cards (winners, workshops,
+sponsors) so no page needs much scrolling on a phone. Phones get a floating bottom bar with Home,
+Winners, Speakers, Gallery and My Hub. The programme, campus map and venue pages stay up as a
+record of the day, linked from the menu and the footer. The public `/gallery` page explains that
+photos are for INSPIRE accounts and links into the gallery in My Hub.
 
 **Accounts.** Everyone registers with an account type: delegate, oral presenter, poster
 presenter, supporting committee, executive committee, vice president or president. New accounts

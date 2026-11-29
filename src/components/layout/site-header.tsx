@@ -4,10 +4,20 @@ import {
   ArrowUpRight,
   CalendarDays,
   Home,
+  Images,
+  Info,
   Map as MapIcon,
+  MapPin,
   Menu,
+  Mail,
+  MessageSquareHeart,
+  Mic,
   Search,
   LayoutDashboard,
+  Handshake,
+  Presentation,
+  Shapes,
+  Trophy,
   UserRound,
   X,
 } from "lucide-react";
@@ -23,6 +33,8 @@ import { hasSessionCookie } from "@/lib/supabase/session-hint";
 import { useScrollLock } from "@/lib/scroll-lock";
 
 function isActive(pathname: string, href: string) {
+  // Links to a part of a page (Winners) never show as the current page.
+  if (href.includes("#")) return false;
   const path = href.split("#")[0];
   return path === "/"
     ? pathname === "/"
@@ -140,6 +152,17 @@ export function SiteHeader({
               <ul className="flex items-center gap-1">
                 {NAV.map((item) => {
                   const active = isActive(pathname, item.href);
+                  if (item.href.includes("#winners"))
+                    return (
+                      <li key={item.href} className="mr-1 xl:mr-2">
+                        <Link
+                          href={item.href}
+                          className="tap inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-gold-300/25 to-ember/25 px-3 text-[0.78rem] font-semibold text-gold-300 ring-1 ring-gold/40 hover:ring-gold xl:text-[0.85rem]"
+                        >
+                          <Trophy aria-hidden className="size-3.5" /> {item.label}
+                        </Link>
+                      </li>
+                    );
                   return (
                     <li key={item.href}>
                       <Link
@@ -171,7 +194,7 @@ export function SiteHeader({
                 <button
                   type="button"
                   onClick={openCommandPalette}
-                  className="flex size-11 items-center justify-center rounded-[3px] border border-white/12 text-paper/75 transition-colors hover:border-white/30 hover:text-paper"
+                  className="flex size-11 items-center justify-center rounded-full border border-white/12 text-paper/75 transition-colors hover:border-white/30 hover:text-paper"
                   aria-label="Search the site"
                 >
                   <Search aria-hidden className="size-4" />
@@ -187,7 +210,7 @@ export function SiteHeader({
               )}
               <Link
                 href={member ? "/portal" : "/login"}
-                className="hidden min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[3px] bg-gold px-4 font-ui xl:px-5 text-sm font-semibold text-midnight transition-colors hover:bg-gold-300 sm:flex"
+                className="hidden min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full bg-paper px-4 font-ui text-sm font-semibold text-midnight transition-colors hover:bg-white sm:flex xl:px-5"
               >
                 {member ? (
                   <>
@@ -203,7 +226,7 @@ export function SiteHeader({
                 <button
                   type="button"
                   onClick={() => setMenuOpen(true)}
-                  className="flex size-11 items-center justify-center rounded-[3px] border border-white/15 lg:hidden"
+                  className="flex size-11 items-center justify-center rounded-full border border-white/15 lg:hidden"
                   aria-label="Open menu"
                   aria-expanded={menuOpen}
                   aria-controls="mobile-nav"
@@ -229,20 +252,24 @@ export function SiteHeader({
   );
 }
 
-/** Thumb-reach navigation for phones: the four things people need on the day. */
+/**
+ * Thumb-reach navigation for phones. The conference is over, so the bar leads
+ * to the people and the photos rather than the programme and map.
+ */
 function BottomBar({ pathname }: { pathname: string }) {
   const tabs = [
     { href: "/", label: "Home", icon: Home },
-    { href: "/programme", label: "Programme", icon: CalendarDays },
-    { href: "/map", label: "Map", icon: MapIcon },
+    { href: "/presenters", label: "Winners", icon: Trophy },
+    { href: "/speakers", label: "Speakers", icon: Mic },
+    { href: "/gallery", label: "Gallery", icon: Images },
     { href: "/portal", label: "My Hub", icon: LayoutDashboard },
   ];
   return (
     <nav
       aria-label="Quick links"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-midnight/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
+      className="fixed inset-x-3 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-40 rounded-[1.4rem] border border-white/10 bg-midnight/90 shadow-[0_18px_40px_-12px_rgb(12_24_44/0.6)] backdrop-blur-xl lg:hidden"
     >
-      <ul className="mx-auto grid max-w-lg grid-cols-4">
+      <ul className="mx-auto grid max-w-lg grid-cols-5">
         {tabs.map((t) => {
           const active = isActive(pathname, t.href);
           return (
@@ -251,16 +278,16 @@ function BottomBar({ pathname }: { pathname: string }) {
                 href={t.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "tap flex min-h-16 flex-col items-center justify-center gap-1 font-ui text-[0.7rem] font-semibold",
-                  active ? "text-paper" : "text-paper/65",
+                  "tap flex min-h-[3.75rem] flex-col items-center justify-center gap-0.5 font-ui text-[0.66rem] font-semibold",
+                  active ? "text-paper" : "text-paper/60",
                 )}
               >
-                <span className="relative grid h-8 w-14 place-items-center">
+                <span className="relative grid h-8 w-12 place-items-center">
                   {active && (
                     <m.span
                       layoutId="bottom-tab"
                       aria-hidden
-                      className="absolute inset-0 rounded-full bg-gradient-to-br from-gold-300/30 to-gold/20 ring-1 ring-gold/40"
+                      className="absolute inset-0 rounded-full bg-gradient-to-br from-gold-300/35 to-ember/30 ring-1 ring-gold/40"
                       transition={{ type: "spring", stiffness: 500, damping: 38 }}
                     />
                   )}
@@ -317,10 +344,21 @@ function MobileMenu({
     return () => document.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  const links = [
-    { label: "Home", href: "/" },
-    ...NAV,
-    { label: "Contact", href: "/contact" },
+  const tiles = [
+    { label: "Winners", href: "/presenters#winners", icon: Trophy, hot: true },
+    { label: "Presenters", href: "/presenters", icon: Presentation },
+    { label: "Speakers", href: "/speakers", icon: Mic },
+    { label: "Workshops", href: "/workshops", icon: Shapes },
+    { label: "Gallery", href: "/gallery", icon: Images },
+    { label: "Feedback", href: "/portal/after", icon: MessageSquareHeart },
+    { label: "Sponsors", href: "/sponsors", icon: Handshake },
+    { label: "About", href: "/about", icon: Info },
+    { label: "Contact", href: "/contact", icon: Mail },
+  ];
+  const archive = [
+    { label: "Programme", href: "/programme", icon: CalendarDays },
+    { label: "Campus map", href: "/map", icon: MapIcon },
+    { label: "Venue & FAQs", href: "/conference", icon: MapPin },
   ];
 
   return (
@@ -336,7 +374,7 @@ function MobileMenu({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.25 }}
-          className="fixed inset-0 z-[60] flex flex-col overflow-y-auto bg-midnight text-paper lg:hidden"
+          className="afterglow fixed inset-0 z-[60] flex flex-col overflow-y-auto text-paper lg:hidden"
         >
           <div className="container-page flex h-[var(--header-h)] shrink-0 items-center justify-between">
             <Link href="/" onClick={onClose} aria-label="INSPIRE home">
@@ -346,38 +384,58 @@ function MobileMenu({
               ref={closeRef}
               type="button"
               onClick={onClose}
-              className="flex size-11 items-center justify-center rounded-[3px] border border-white/20"
+              className="flex size-11 items-center justify-center rounded-full border border-white/20"
               aria-label="Close menu"
             >
               <X className="size-5" />
             </button>
           </div>
           <nav aria-label="Mobile" className="container-page flex-1 py-4">
-            <ul>
-              {links.map((l, i) => (
-                <m.li
-                  key={l.href}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.04 * i, duration: 0.3 }}
-                >
+            <ul className="grid grid-cols-3 gap-2">
+              {tiles.map((l, i) => {
+                const on = isActive(pathname, l.href);
+                return (
+                  <m.li
+                    key={l.href}
+                    initial={{ opacity: 0, y: 10, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ delay: 0.03 * i, duration: 0.3 }}
+                  >
+                    <Link
+                      href={l.href}
+                      onClick={onClose}
+                      aria-current={on ? "page" : undefined}
+                      className={cn(
+                        "tap flex aspect-[1/0.9] flex-col justify-between rounded-2xl p-3 font-ui text-sm font-semibold",
+                        l.hot
+                          ? "bg-gradient-to-br from-gold-300 to-ember text-midnight"
+                          : on
+                            ? "bg-paper text-midnight"
+                            : "border border-white/10 bg-white/[0.06] text-paper",
+                      )}
+                    >
+                      <l.icon aria-hidden className={cn("size-5", !l.hot && !on && "text-gold-300")} />
+                      {l.label}
+                    </Link>
+                  </m.li>
+                );
+              })}
+            </ul>
+            <p className="eyebrow mt-6 text-[0.62rem] text-paper/50">From the day</p>
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {archive.map((l) => (
+                <li key={l.href}>
                   <Link
                     href={l.href}
                     onClick={onClose}
-                    aria-current={
-                      isActive(pathname, l.href) ? "page" : undefined
-                    }
-                    className={cn(
-                      "flex min-h-14 items-center border-b border-white/[0.08] font-display text-[1.75rem] leading-none",
-                      isActive(pathname, l.href) ? "text-cyan" : "text-paper",
-                    )}
+                    className="tap inline-flex min-h-10 items-center gap-1.5 rounded-full border border-white/15 px-3.5 text-sm text-paper/80 hover:text-paper"
                   >
-                    {l.label}
+                    <l.icon aria-hidden className="size-3.5" /> {l.label}
                   </Link>
-                </m.li>
+                </li>
               ))}
             </ul>
-            <ul className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-sm text-paper/70">
+            <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-1 text-xs text-paper/60">
               {FOOTER_LINKS.legal.map((l) => (
                 <li key={l.href}>
                   <Link
@@ -395,7 +453,7 @@ function MobileMenu({
             <Link
               href={member ? "/portal" : "/login"}
               onClick={onClose}
-              className="flex min-h-12 items-center justify-center gap-2 rounded-[3px] bg-gold font-ui font-semibold text-midnight"
+              className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-gold-300 to-ember font-ui font-semibold text-midnight"
             >
               {member ? (
                 <>

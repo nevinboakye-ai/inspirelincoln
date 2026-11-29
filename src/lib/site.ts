@@ -19,26 +19,35 @@ export interface NavItem {
   href: string;
 }
 
-/** The whole public site, kept deliberately short. */
+/**
+ * The whole public site, kept deliberately short. The conference is over, so
+ * the people come first: winners and presenters, speakers and the photos.
+ * The programme, map and venue pages stay up as an archive (see the footer).
+ */
 export const NAV: NavItem[] = [
-  { label: "Programme", href: "/programme" },
-  { label: "Campus map", href: "/map" },
-  { label: "Speakers", href: "/speakers" },
+  { label: "Winners", href: "/presenters#winners" },
   { label: "Presenters", href: "/presenters" },
-  { label: "Venue & FAQs", href: "/conference" },
+  { label: "Speakers", href: "/speakers" },
+  { label: "Workshops", href: "/workshops" },
+  { label: "Gallery", href: "/gallery" },
   { label: "Sponsors", href: "/sponsors" },
   { label: "About", href: "/about" },
 ];
 
 export const FOOTER_LINKS = {
   explore: [
-    { label: "Programme", href: "/programme" },
-    { label: "On the day", href: "/today" },
-    { label: "Campus map", href: "/map" },
+    { label: "Presenters & winners", href: "/presenters" },
     { label: "Speakers", href: "/speakers" },
-    { label: "Presenters", href: "/presenters" },
     { label: "Workshops", href: "/workshops" },
+    { label: "Gallery", href: "/gallery" },
+    { label: "Feedback", href: "/portal/after" },
     { label: "Sponsors", href: "/sponsors" },
+  ],
+  /** The day itself, kept as a record. */
+  archive: [
+    { label: "Programme", href: "/programme" },
+    { label: "Campus map", href: "/map" },
+    { label: "Venue & FAQs", href: "/conference" },
   ],
   participate: [
     { label: "Log in", href: "/login" },

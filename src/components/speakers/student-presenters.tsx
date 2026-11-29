@@ -1,7 +1,7 @@
 "use client";
 import { AnimatePresence, m } from "motion/react";
 import { ArrowUpRight, MapPin, Mic, Presentation, Trophy } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { AWARD_LABEL, PRIZE_NAME, awardsFirst } from "@/lib/awards";
 import { initials } from "@/lib/card";
 import { cn } from "@/lib/cn";
@@ -55,12 +55,21 @@ export function StudentPresenters({ presenters }: { presenters: StudentPresenter
   // Prize winners first in their group.
   const people = awardsFirst(presenters.filter((p) => p.kind === kind));
   const tabsId = useId();
+  // Links from the homepage open a winner's profile straight away (?open=oral-<id>).
+  useEffect(() => {
+    const want = new URLSearchParams(location.search).get("open");
+    const hit = want ? presenters.find((p) => `${p.kind}-${p.id}` === want) : null;
+    if (hit) setOpen(hit);
+  }, [presenters]);
 
   return (
-    <section aria-label="Student presenters" className="relative overflow-hidden bg-paper pb-12 pt-4 sm:pb-24 sm:pt-12">
+    <section aria-label="Student presenters" className="relative overflow-hidden bg-paper pb-10 pt-5 sm:pb-24 sm:pt-12">
       <div aria-hidden className="grid-lines-light pointer-events-none absolute inset-x-0 top-0 h-80 opacity-60 [mask-image:linear-gradient(to_bottom,black,transparent)]" />
       <div className="container-page relative">
         <PrizeWinners presenters={presenters} onOpen={setOpen} />
+        <h2 className="mb-3 font-display text-[1.6rem] font-bold leading-tight tracking-[-0.03em] text-ink sm:mb-5 sm:text-4xl">
+          Everyone who <em className="text-ember-700">presented</em>
+        </h2>
         {kinds.length > 1 && (
           <div role="tablist" aria-label="Presenters" className="mx-auto flex w-full max-w-md rounded-full border border-navy/10 bg-white p-1 shadow-sm md:mx-0">
             {kinds.map((k) => {

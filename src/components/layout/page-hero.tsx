@@ -1,10 +1,10 @@
-import Image from "next/image";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 /**
- * Dark editorial header for interior pages. Each page passes its own `visual`
- * so heroes share a system without looking identical.
+ * The header for interior pages: a dark "afterglow" canvas with a bold title.
+ * Kept short on phones so the page's content starts on the first screen.
+ * Each page can pass its own `visual` for the background.
  */
 export function PageHero({
   eyebrow,
@@ -21,38 +21,41 @@ export function PageHero({
   children?: ReactNode;
   visual?: ReactNode;
   className?: string;
-  /** "compact" keeps the title and what follows on a phone's first screen. */
+  /** "compact" and "sm" are shorter on larger screens too. */
   size?: "compact" | "sm" | "md" | "lg";
 }) {
+  const roomy = size === "md" || size === "lg";
   return (
-    <section className={cn("surface-midnight noise relative isolate overflow-hidden", size === "lg" ? "pt-40 pb-24 sm:pb-32" : size === "compact" ? "pt-24 pb-8 sm:pt-36 sm:pb-16" : size === "sm" ? "pt-32 pb-12 sm:pt-36 sm:pb-16" : "pt-36 pb-16 sm:pt-44 sm:pb-24", className)}>
+    <section
+      className={cn(
+        "afterglow noise relative isolate overflow-hidden text-paper",
+        "pb-6 pt-[calc(var(--header-h)+1.25rem)]",
+        roomy ? "sm:pb-20 sm:pt-[calc(var(--header-h)+4.5rem)]" : "sm:pb-14 sm:pt-[calc(var(--header-h)+3.5rem)]",
+        className,
+      )}
+    >
       <div aria-hidden className="absolute inset-0 -z-10">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_80%_at_85%_0%,rgba(58,95,148,0.32),transparent_60%)]" />
-        <div className="quarter-lattice absolute inset-0 [mask-image:linear-gradient(to_bottom,black,transparent)]" />
-        {visual ?? (
-          <Image
-            src="/brand/crest-white.png"
-            alt=""
-            width={338}
-            height={397}
-            className="animate-breathe absolute -right-16 top-1/2 hidden h-[130%] w-auto -translate-y-1/3 opacity-[0.05] lg:block"
-          />
-        )}
+        <div className="quarter-lattice absolute inset-0 opacity-50 [mask-image:linear-gradient(to_bottom,black,transparent)]" />
+        {visual}
       </div>
       <div className="container-page relative">
-        <span aria-hidden className="enter-draw block h-px bg-white/15" />
-        <p className="enter-up eyebrow flex items-center gap-4 pt-4 text-cyan [animation-delay:60ms]">
-          <span aria-hidden className="font-display text-base normal-case italic tracking-normal text-paper/60">INSPIRE</span>
+        <p className="enter-up inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 font-ui text-[0.66rem] font-semibold uppercase tracking-[0.18em] text-paper/80 backdrop-blur">
+          <span aria-hidden className="size-1.5 rounded-full bg-ember" />
           {eyebrow}
         </p>
-        <h1 className={cn("max-w-5xl font-normal", size === "compact" ? "mt-4 text-[2.35rem] leading-[1.02] tracking-[-0.02em] sm:mt-8 sm:text-display-lg" : "mt-8", size === "lg" ? "text-display-xl" : size !== "compact" && "text-display-lg")}>
+        <h1
+          className={cn(
+            "mt-3 max-w-5xl text-[clamp(2.1rem,9vw,2.6rem)] font-bold leading-[0.98] tracking-[-0.035em] sm:mt-6",
+            size === "lg" ? "sm:text-display-xl" : roomy ? "sm:text-display-lg" : "sm:text-display-md",
+          )}
+        >
           <span className="block overflow-hidden pb-[0.1em]">
-            <span className="enter-rise block [animation-delay:100ms]">{title}</span>
+            <span className="enter-rise block [animation-delay:80ms]">{title}</span>
           </span>
         </h1>
         {(intro || children) && (
-          <div className="enter-up [animation-delay:260ms]">
-            {intro && <div className={cn("max-w-2xl leading-relaxed text-paper/70 sm:mt-6 sm:text-xl", size === "compact" ? "mt-3 text-base" : "mt-6 text-lg")}>{intro}</div>}
+          <div className="enter-up [animation-delay:200ms]">
+            {intro && <div className="mt-2 max-w-2xl text-[0.95rem] leading-relaxed text-paper/70 sm:mt-5 sm:text-lg">{intro}</div>}
             {children}
           </div>
         )}

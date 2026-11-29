@@ -48,7 +48,6 @@ const nextConfig: NextConfig = {
       { source: "/research", destination: "/programme", permanent: false },
       { source: "/opportunities/:path*", destination: "/about", permanent: false },
       { source: "/opportunities", destination: "/about", permanent: false },
-      { source: "/gallery", destination: "/about", permanent: false },
       { source: "/archive/:path*", destination: "/about", permanent: false },
       { source: "/committee", destination: "/admin", permanent: false },
       { source: "/register", destination: "/signup", permanent: false },

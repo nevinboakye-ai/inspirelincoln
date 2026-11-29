@@ -1,32 +1,29 @@
-import { Hero } from "@/components/home/hero";
-import { IntroGate } from "@/components/home/intro-gate";
-import { AtAGlance } from "@/components/home/sections";
-import { OurStory } from "@/components/home/our-story";
 import { EventJsonLd } from "@/components/seo/event-json-ld";
-import { getConferenceBundle } from "@/lib/data/content";
-import { eventEnd, eventStart, formatEventDate } from "@/lib/time";
+import { ExploreBento, RecapHero, WinnersShowcase } from "@/components/home/recap";
+import { getConferenceBundle, getStudentPresenters } from "@/lib/data/content";
+import { formatEventDate } from "@/lib/time";
 
 export const revalidate = 60;
 
+/**
+ * The homepage after the conference: a thank-you with the day in numbers, the
+ * prize winners, then tiles into the rest of the site. Built to fit on about
+ * two phone screens.
+ */
 export default async function HomePage() {
-  const { edition, workshops } = await getConferenceBundle();
-  const start = eventStart(edition);
+  const [{ edition, workshops, speakers }, presenters] = await Promise.all([getConferenceBundle(), getStudentPresenters()]);
   return (
     <>
-      <IntroGate edition={edition} />
       <EventJsonLd edition={edition} />
-      <Hero
-        year={edition.year}
-        theme={edition.theme}
-        dateLabel={formatEventDate(edition.date)}
-        venue={`${edition.venueName}, ${edition.venueInstitution}`}
-        startIso={start.at.toISOString()}
-        endIso={eventEnd(edition).toISOString()}
-        hasConfirmedTime={start.hasConfirmedTime}
-        status={edition.status}
+      <RecapHero
+        edition={edition}
+        dateLabel={formatEventDate(edition.date, { weekday: undefined, month: "short" })}
+        presenters={presenters}
+        speakers={speakers}
+        workshopCount={workshops.length}
       />
-      <AtAGlance edition={edition} workshopCount={workshops.length} />
-      <OurStory />
+      <WinnersShowcase presenters={presenters} year={edition.year} />
+      <ExploreBento presenters={presenters} speakers={speakers} />
     </>
   );
 }
