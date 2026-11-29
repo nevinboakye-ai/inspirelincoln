@@ -848,3 +848,15 @@ dialog.gate.is-leaving { background: transparent; }
     &:hover { transform: translateY(-3px); box-shadow: 0 2px 4px rgb(12 24 44 / 0.05), 0 28px 56px -28px rgb(12 24 44 / 0.45); }
   }
 }
+
+/* Workshop marks drift slowly on their coloured cards. */
+@keyframes ws-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50% { transform: translate3d(-6px, 4px, 0) rotate(-2deg); }
+}
+@utility ws-drift {
+  animation: ws-drift 9s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
