@@ -22,7 +22,7 @@ function WorkshopCard({ w, compact = false }: { w: Workshop; compact?: boolean }
         <span className="absolute left-5 top-4 font-ui text-sm font-medium text-paper/60">Workshop {String(w.number).padStart(2, "0")}</span>
       </div>
       <div className="flex flex-1 flex-col p-5 sm:p-6">
-        <h3 className="font-display text-xl font-bold leading-tight tracking-[-0.02em] text-ink">{w.title}</h3>
+        <h3 className="font-display text-xl font-normal leading-tight text-ink">{w.title}</h3>
         <p className="mt-2 line-clamp-4 text-[0.9rem] leading-relaxed text-slate-700 sm:line-clamp-none sm:text-[0.95rem]">{w.summary}</p>
         {!compact && w.outcomes.length > 0 && (
           <div className="grid grid-rows-[0fr] transition-[grid-template-rows] duration-500 ease-[var(--ease-out-expo)] group-hover:grid-rows-[1fr] group-focus-visible:grid-rows-[1fr]">
@@ -39,7 +39,7 @@ function WorkshopCard({ w, compact = false }: { w: Workshop; compact?: boolean }
         )}
         <div className="mt-auto flex items-center justify-between gap-3 pt-4 sm:pt-6">
           <span className="text-xs text-slate">{w.facilitator ? `Led by ${w.facilitator}` : "Facilitator to be announced"}</span>
-          <span className="inline-flex items-center gap-1.5 font-ui text-sm font-semibold text-ember-700">
+          <span className="inline-flex items-center gap-1.5 font-ui text-sm font-semibold text-electric-600">
             Explore <ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-1" />
           </span>
         </div>

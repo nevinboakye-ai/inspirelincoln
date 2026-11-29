@@ -26,7 +26,7 @@ export default async function ProgrammePage() {
         eyebrow={`${edition.name} · Programme`}
         title={
           <>
-            The day, <em className="text-afterglow">as it ran</em>
+            The day, <em className="text-gold-300">as it ran</em>
           </>
         }
         intro={`Every session from ${formatEventDate(edition.date)} at ${edition.venueName}, kept here as a record of the day.`}

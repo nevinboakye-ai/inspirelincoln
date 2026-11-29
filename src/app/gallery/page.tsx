@@ -27,10 +27,10 @@ export default async function GalleryPage() {
     <>
       <PageHero
         size="compact"
-        eyebrow={`Gallery · INSPIRE ${edition.year}`}
+        eyebrow={`${edition.year} Gallery`}
         title={
           <>
-            The day <em className="text-afterglow">in pictures</em>
+            The day <em className="text-gold-300">in pictures</em>
           </>
         }
         intro="Photos from the talks, posters, workshops and prize-giving, shared with everyone who took part."
@@ -60,11 +60,11 @@ export default async function GalleryPage() {
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-paper/80 backdrop-blur">
                   <Lock aria-hidden className="size-3" /> For INSPIRE accounts
                 </span>
-                <h2 className="mt-3 font-display text-[1.75rem] font-bold leading-tight tracking-[-0.03em] sm:text-4xl">Open the gallery</h2>
+                <h2 className="mt-3 font-display text-[1.75rem] font-normal leading-tight sm:text-4xl">Open the gallery</h2>
                 <p className="mt-1 max-w-md text-sm text-paper/75 sm:text-base">
                   A full-screen slideshow of every photo from the day. Log in with your INSPIRE account to see it.
                 </p>
-                <span className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-gradient-to-r from-gold-300 to-ember px-5 font-ui text-sm font-semibold text-midnight">
+                <span className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-[4px] bg-gold hover:bg-gold-300 px-5 font-ui text-sm font-semibold text-midnight">
                   <Images aria-hidden className="size-4" /> View photos
                   <ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-1" />
                 </span>
@@ -100,7 +100,7 @@ function Step({ href, icon, tone, title, body, className }: { href: string; icon
       <Link href={href} className="bento-link flex h-full flex-col p-4 sm:p-5 lg:flex-row lg:items-center lg:gap-4">
         <span className={`icon-chip rounded-2xl ${tone}`}>{icon}</span>
         <span className="mt-3 block lg:mt-0">
-          <span className="block font-display text-base font-bold leading-tight tracking-[-0.02em] text-ink sm:text-lg">{title}</span>
+          <span className="block font-display text-base font-normal leading-tight text-ink sm:text-lg">{title}</span>
           <span className="mt-0.5 block text-xs leading-snug text-slate-700 sm:text-sm">{body}</span>
         </span>
       </Link>

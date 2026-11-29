@@ -84,7 +84,7 @@ export default async function ConferencePage() {
               <div aria-hidden className="grid-lines absolute inset-0 opacity-60" />
               <div className="relative">
                 <MapPin aria-hidden className="size-6 text-cyan" />
-                <p className="mt-3 font-display text-2xl font-bold tracking-[-0.02em]">{edition.venueName}</p>
+                <p className="mt-3 font-display text-2xl font-normal">{edition.venueName}</p>
                 <p className="mt-1 text-paper/70">{edition.venueInstitution}</p>
                 <p className="mt-4 text-paper/80">{edition.venueAddress}</p>
                 {edition.venueNotes && <p className="mt-4 text-paper/70">{edition.venueNotes}</p>}
@@ -131,7 +131,7 @@ export default async function ConferencePage() {
   const access_ = (
     <div className="grid gap-4 lg:grid-cols-12">
           <div className="lg:col-span-5">
-            <h2 className="font-display text-[1.6rem] font-bold leading-tight tracking-[-0.03em] text-ink sm:text-4xl">Everyone should be able to <em className="text-ember-700">take part</em></h2>
+            <h2 className="font-display text-[1.6rem] font-normal leading-tight text-ink sm:text-4xl">Everyone should be able to <em className="text-electric-600">take part</em></h2>
           </div>
           <div className="lg:col-span-7">
             <div className="bento flex gap-4 p-5 sm:p-6">
@@ -153,7 +153,7 @@ export default async function ConferencePage() {
   const faqs_ = (
     <div className="grid gap-4 lg:grid-cols-12">
           <div className="lg:col-span-4">
-            <h2 className="font-display text-[1.6rem] font-bold leading-tight tracking-[-0.03em] text-ink sm:text-4xl">Questions, <em className="text-ember-700">answered</em></h2>
+            <h2 className="font-display text-[1.6rem] font-normal leading-tight text-ink sm:text-4xl">Questions, <em className="text-electric-600">answered</em></h2>
             <p className="mt-2 text-sm text-slate-700 sm:mt-4 sm:text-base">
               Can&apos;t find what you need?{" "}
               <Link href="/contact" className="font-medium text-electric-600 underline underline-offset-4">
@@ -176,7 +176,7 @@ export default async function ConferencePage() {
         eyebrow={`${edition.name} · ${dateLabel}`}
         title={
           <>
-            Venue, travel <em className="text-afterglow">&amp; FAQs</em>
+            Venue, travel <em className="text-gold-300">&amp; FAQs</em>
           </>
         }
         intro="Where INSPIRE took place, how the day ran, and answers to common questions."
@@ -196,7 +196,7 @@ export default async function ConferencePage() {
           ))}
         </dl>
         <div className="mt-4 flex flex-wrap items-start gap-2 sm:mt-8 sm:gap-3">
-          <Link href="/map" className="inline-flex min-h-12 items-center gap-2 rounded-full bg-paper px-5 font-ui font-semibold text-midnight hover:bg-white">
+          <Link href="/map" className="inline-flex min-h-12 items-center gap-2 rounded-[4px] bg-paper px-5 font-ui font-semibold text-midnight hover:bg-white">
             Campus map <ArrowRight aria-hidden className="size-4" />
           </Link>
           {edition.status !== "concluded" && (
@@ -338,7 +338,7 @@ function TravelCard({ icon: Icon, title, children }: { icon: typeof Train; title
   return (
     <div className="bento p-4 sm:p-6">
       <Icon aria-hidden className="size-5 text-electric-600" />
-      <h3 className="mt-2 font-display text-base font-bold text-ink sm:mt-4 sm:text-lg">{title}</h3>
+      <h3 className="mt-2 font-display text-base font-normal text-ink sm:mt-4 sm:text-lg">{title}</h3>
       <p className="mt-1 text-[0.8rem] leading-relaxed text-slate-700 sm:mt-2 sm:text-[0.95rem]">{children}</p>
     </div>
   );

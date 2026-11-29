@@ -18,10 +18,10 @@ export default async function PresentersPage() {
     <>
       <PageHero
         size="compact"
-        eyebrow="Presenters · INSPIRE 2026"
+        eyebrow="2026 Presenters"
         title={
           <>
-            Presenters <em className="text-afterglow">&amp; winners</em>
+            Presenters <em className="text-gold-300">&amp; winners</em>
           </>
         }
         intro={
