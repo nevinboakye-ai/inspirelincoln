@@ -1,5 +1,6 @@
 "use client";
 import { m, useScroll, useSpring } from "motion/react";
+import Link from "next/link";
 import { useRef } from "react";
 import type { TimelineEvent } from "@/lib/types";
 
@@ -21,9 +22,9 @@ export function HistoryTimeline({ events }: { events: TimelineEvent[] }) {
       ))}
       <li className="relative">
         <span aria-hidden className="absolute -left-[2.85rem] top-1.5 size-3.5 rounded-full border-2 border-dashed border-paper/40 bg-midnight" />
-        <p className="font-ui text-sm font-semibold tracking-[0.14em] text-paper/65">Earlier years</p>
+        <p className="font-ui text-sm font-semibold tracking-[0.14em] text-paper/65">Gaps in the record</p>
         <p className="mt-2 max-w-2xl text-paper/55">
-          INSPIRE has a history spanning more than a decade. Earlier conferences will be added here as their details are verified.
+          We are still piecing together the years between. If you have details or photos from a past INSPIRE conference, please <Link href="/contact" className="text-cyan underline underline-offset-4 hover:text-paper">get in touch</Link>.
         </p>
       </li>
     </ol>
