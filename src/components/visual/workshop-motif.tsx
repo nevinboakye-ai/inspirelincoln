@@ -11,8 +11,22 @@ export const ACCENT_HEX: Record<Workshop["accent"], string> = {
  * Distinct generative mark for each workshop. Pure SVG; group-hover on a parent
  * `.group` animates strokes via CSS transitions only.
  */
-export function WorkshopMotif({ motif, accent, className }: { motif: Workshop["motif"]; accent: Workshop["accent"]; className?: string }) {
-  const c = ACCENT_HEX[accent];
+export function WorkshopMotif({
+  motif,
+  accent,
+  className,
+  color,
+  base = "#1A3154",
+}: {
+  motif: Workshop["motif"];
+  accent: Workshop["accent"];
+  className?: string;
+  /** Line colour, overriding the accent (for example white on a workshop's own colour). */
+  color?: string;
+  /** Fill for the solid shapes, so they sit on whatever the motif is drawn over. */
+  base?: string;
+}) {
+  const c = color ?? ACCENT_HEX[accent];
   const common = "transition-all duration-700 ease-[var(--ease-out-expo)]";
   return (
     <svg viewBox="0 0 240 160" className={cn("h-full w-full", className)} aria-hidden>
@@ -26,7 +40,7 @@ export function WorkshopMotif({ motif, accent, className }: { motif: Workshop["m
               width={96}
               height={120}
               rx={6}
-              fill="#1A3154"
+              fill={base}
               stroke={c}
               strokeOpacity={0.25 + i * 0.2}
               className={cn(common, "group-hover:translate-x-[var(--dx)]")}
@@ -63,7 +77,7 @@ export function WorkshopMotif({ motif, accent, className }: { motif: Workshop["m
             const row = Math.floor(i / 3);
             const filled = [0, 4, 5, 7].includes(i);
             return (
-              <rect key={i} x={66 + col * 38} y={22 + row * 40} width={30} height={30} rx={6} fill={filled ? c : "#1A3154"} fillOpacity={filled ? 0.85 : 1} stroke={c} strokeOpacity={0.45} className={cn(common, !filled && "group-hover:fill-[var(--c)]")} style={{ ["--c" as string]: `${c}55` }} />
+              <rect key={i} x={66 + col * 38} y={22 + row * 40} width={30} height={30} rx={6} fill={filled ? c : base} fillOpacity={filled ? 0.85 : 1} stroke={c} strokeOpacity={0.45} className={cn(common, !filled && "group-hover:fill-[var(--c)]")} style={{ ["--c" as string]: `${c}55` }} />
             );
           })}
         </g>
