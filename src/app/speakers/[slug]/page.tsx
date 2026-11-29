@@ -3,7 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { SpeakerPortrait } from "@/components/speakers/speaker-portrait";
-import { getSessions, getSpeakers } from "@/lib/data/content";
+import { getSessions, getSpeakers, getWorkshops } from "@/lib/data/content";
+import { speakerRoles } from "@/lib/speaker-roles";
+import { workshopColour } from "@/lib/workshops/colours";
+import { RoleChips } from "@/components/speakers/speaker-directory";
 import { SESSION_CATEGORY_LABEL } from "@/lib/types";
 import { formatTime } from "@/lib/time";
 
@@ -27,10 +30,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function SpeakerPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const [speakers, sessions] = await Promise.all([getSpeakers(), getSessions()]);
+  const [speakers, sessions, workshops] = await Promise.all([getSpeakers(), getSessions(), getWorkshops()]);
   const s = speakers.find((x) => x.slug === slug);
   if (!s) notFound();
   const theirSessions = sessions.filter((x) => x.speakerIds.includes(s.id));
+  const r = speakerRoles([s], sessions, workshops).get(s.id)!;
 
   return (
     <article>
@@ -42,9 +46,10 @@ export default async function SpeakerPage({ params }: { params: Promise<{ slug: 
           </div>
           <div className="lg:col-span-8">
             <Link href="/speakers" className="inline-flex items-center gap-2 text-sm text-paper/60 hover:text-paper">
-              <ArrowLeft aria-hidden className="size-4" /> All speakers
+              <ArrowLeft aria-hidden className="size-4" /> Speakers &amp; staff
             </Link>
-            {s.specialty && <p className="eyebrow mt-8 text-cyan">{s.specialty}</p>}
+            <RoleChips r={r} dark className="mt-6" />
+            {s.specialty && <p className="eyebrow mt-5 text-cyan">{s.specialty}</p>}
             <h1 className="mt-4 text-display-lg font-normal">{s.fullName}</h1>
             {s.credentials && <p className="mt-2 text-lg text-paper/60">{s.credentials}</p>}
             <p className="mt-6 text-xl text-paper/80">{[s.position, s.institution].filter(Boolean).join(", ")}</p>
@@ -79,22 +84,35 @@ export default async function SpeakerPage({ params }: { params: Promise<{ slug: 
             )}
           </div>
           <aside className="lg:col-span-4 lg:col-start-9">
-            <h2 className="eyebrow text-electric-600">Sessions</h2>
-            {theirSessions.length ? (
-              <ul className="mt-4 space-y-3">
-                {theirSessions.map((x) => (
-                  <li key={x.id}>
-                    <Link href={`/programme?session=${x.slug}`} className="block rounded-lg border border-navy/10 bg-white p-5 hover:border-electric-600/40">
-                      <span className="text-xs font-semibold uppercase tracking-[0.14em] text-slate">{SESSION_CATEGORY_LABEL[x.category]}</span>
-                      <span className="mt-1 block font-display text-lg font-medium text-ink">{x.title}</span>
-                      <span className="mt-1 block text-sm text-slate">{x.startsAt ? formatTime(x.startsAt) : "Time TBC"}</span>
+            <h2 className="eyebrow text-electric-600">At INSPIRE</h2>
+            <ul className="mt-4 space-y-3">
+              {theirSessions.map((x) => (
+                <li key={x.id}>
+                  <Link href={`/programme?session=${x.slug}`} className="block rounded-lg border border-navy/10 bg-white p-5 hover:border-electric-600/40">
+                    <span className="text-xs font-semibold uppercase tracking-[0.14em] text-slate">{SESSION_CATEGORY_LABEL[x.category]}</span>
+                    <span className="mt-1 block font-display text-lg font-medium text-ink">{x.title}</span>
+                    {x.startsAt && <span className="mt-1 block text-sm text-slate">{formatTime(x.startsAt)}</span>}
+                  </Link>
+                </li>
+              ))}
+              {r.workshops.map((w) => {
+                const c = workshopColour(w.number);
+                return (
+                  <li key={w.slug}>
+                    <Link href={`/workshops/${w.slug}`} className="relative block overflow-hidden rounded-lg p-5 text-white transition-transform hover:-translate-y-0.5" style={{ background: c.solid }}>
+                      <span className="text-xs font-semibold uppercase tracking-[0.14em] text-white/85">Led Workshop {w.number}</span>
+                      <span className="mt-1 block font-display text-lg font-medium">{w.title}</span>
                     </Link>
                   </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-4 text-slate-700">Session details will be added soon.</p>
-            )}
+                );
+              })}
+              {r.roles.includes("support") && theirSessions.length === 0 && (
+                <li className="rounded-lg border border-navy/10 bg-white p-5 text-slate-700">
+                  <span className="text-xs font-semibold uppercase tracking-[0.14em] text-slate">Supporting staff</span>
+                  <span className="mt-1 block">Gave their time to support the conference and its delegates.</span>
+                </li>
+              )}
+            </ul>
           </aside>
         </div>
       </div>

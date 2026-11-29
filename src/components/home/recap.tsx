@@ -234,7 +234,7 @@ export function ExploreBento({ presenters, speakers }: { presenters: StudentPres
               </div>
             </Link>
           </li>
-          <Tile href="/speakers" icon={<Mic aria-hidden className="size-5" />} tone="tone-sky" title="Speakers" body="Clinicians and researchers who spoke and led workshops">
+          <Tile href="/speakers" icon={<Mic aria-hidden className="size-5" />} tone="tone-sky" title="Speakers &amp; staff" body="Keynote speakers, workshop leads and supporting staff">
             {speakerFaces.length > 0 && (
               <div className="mt-2 flex -space-x-2">
                 {speakerFaces.map((s) => (
