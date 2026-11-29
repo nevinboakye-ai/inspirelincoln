@@ -2,18 +2,20 @@ import type { Metadata } from "next";
 import { PageHero } from "@/components/layout/page-hero";
 import { SpeakerDirectory } from "@/components/speakers/speaker-directory";
 import { SpeakersSoon } from "@/components/speakers/speakers-soon";
-import { getSpeakers } from "@/lib/data/content";
+import { getConferenceBundle } from "@/lib/data/content";
+import { speakerRoles } from "@/lib/speaker-roles";
 
 export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Speakers",
-  description: "Invited speakers and workshop facilitators at the INSPIRE National Medical Research Conference.",
+  description: "The keynote speakers, workshop leads and supporting staff at the INSPIRE National Medical Research Conference.",
   alternates: { canonical: "/speakers" },
 };
 
 export default async function SpeakersPage() {
-  const speakers = await getSpeakers();
+  const { speakers, sessions, workshops } = await getConferenceBundle();
+  const roles = Object.fromEntries(speakerRoles(speakers, sessions, workshops));
   return (
     <>
       <PageHero
@@ -21,13 +23,13 @@ export default async function SpeakersPage() {
         eyebrow="2026 Speakers"
         title={
           <>
-            Clinicians, researchers <em className="text-gold-300">&amp; innovators</em>
+            The people <em className="text-gold-300">behind the day</em>
           </>
         }
-        intro={speakers.length ? "The healthcare and research professionals who gave talks and led workshops at INSPIRE." : "This year's speakers will be announced soon."}
+        intro={speakers.length ? "Keynote speakers, workshop leads and the professionals who supported INSPIRE. Some did more than one." : "This year's speakers will be announced soon."}
       />
       <section className="bg-paper pb-10 pt-4 sm:py-16">
-        <div className="container-page">{speakers.length === 0 ? <SpeakersSoon /> : <SpeakerDirectory speakers={speakers} />}</div>
+        <div className="container-page">{speakers.length === 0 ? <SpeakersSoon /> : <SpeakerDirectory speakers={speakers} roles={roles} />}</div>
       </section>
     </>
   );
