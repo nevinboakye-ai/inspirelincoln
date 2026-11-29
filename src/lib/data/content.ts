@@ -3,6 +3,7 @@ import { cache } from "react";
 import { createPublicClient } from "@/lib/supabase/server";
 import * as seed from "@/content/seed";
 import { signAvatars } from "@/lib/avatar";
+import { isAward } from "@/lib/awards";
 import type {
   AbstractConfig,
   Announcement,
@@ -200,12 +201,16 @@ type PresenterRow = {
   avatar_path: string | null;
   room_name: string | null;
   talk: number | null;
+  /** Missing until the no-shows and winners SQL is run. */
+  award?: string | null;
+  citation?: string | null;
 };
 
 /**
  * Accepted oral and poster presenters for the public Presenters page: orals
  * in running order, then posters by name. The database decides who is shown
- * (accepted, not hidden by themselves or the site owner's switch) and only
+ * (accepted, not hidden by themselves, the committee (didn't present) or the
+ * site owner's switch) and only
  * lets visitors open those people's photos, through links that last an hour.
  */
 export const getStudentPresenters = cache(async (): Promise<StudentPresenter[]> => {
@@ -231,6 +236,8 @@ export const getStudentPresenters = cache(async (): Promise<StudentPresenter[]> 
     photoUrl: r.avatar_path ? (photos.get(r.avatar_path) ?? null) : null,
     roomName: r.room_name,
     talk: r.talk,
+    award: isAward(r.award) ? r.award : null,
+    citation: r.citation?.trim() || null,
   }));
 });
 

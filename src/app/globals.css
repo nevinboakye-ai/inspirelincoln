@@ -754,3 +754,49 @@ dialog.gate.is-leaving { background: transparent; }
   outline: 2px solid var(--color-electric-600);
   outline-offset: 2px;
 }
+
+/* ---------------- Prize winners (Presenters page) ---------------- */
+@property --award-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.metal-winner { --m1: #fff4cf; --m2: #e6c97f; --m3: #d4af5a; --m4: #8a6a1f; --glow: 212 175 90; }
+.metal-runner_up { --m1: #ffffff; --m2: #dfe5ee; --m3: #b3bdcc; --m4: #6f7b8f; --glow: 190 202 220; }
+.metal-highly_commended { --m1: #fbe6d0; --m2: #e0b48a; --m3: #c08452; --m4: #7c4a25; --glow: 208 150 100; }
+/* A metal border that slowly turns, light catching the edge. */
+.award-frame {
+  background: conic-gradient(from var(--award-angle), var(--m4), var(--m2) 18%, var(--m1) 25%, var(--m3) 40%, var(--m4) 55%, var(--m2) 75%, var(--m1) 82%, var(--m4));
+}
+.award-metal { background: linear-gradient(135deg, var(--m1), var(--m2) 35%, var(--m3) 65%, var(--m4)); }
+.award-glow { box-shadow: 0 1px 2px rgb(15 27 46 / 0.08), 0 24px 60px -28px rgb(var(--glow) / 0.85); }
+.award-text {
+  background: linear-gradient(100deg, var(--m2), var(--m1) 45%, var(--m3) 70%, var(--m2));
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+/* A band of light that sweeps across now and then. */
+.award-sheen { overflow: hidden; isolation: isolate; }
+.award-sheen::after {
+  content: "";
+  position: absolute;
+  inset: -20% -10%;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 0.5) 50%, transparent 62%);
+  transform: translateX(-130%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .award-frame { animation: award-spin 7s linear infinite; }
+  .award-sheen::after { animation: award-sheen 6s var(--ease-in-out-quart) 1.4s infinite; }
+  .award-text { animation: award-text 6s ease-in-out infinite; }
+  .award-twinkle { animation: award-twinkle 3.2s ease-in-out infinite; }
+  .award-float { animation: award-float 5s ease-in-out infinite; }
+}
+@keyframes award-spin { to { --award-angle: 360deg; } }
+@keyframes award-sheen { 0% { transform: translateX(-130%); } 28%, 100% { transform: translateX(130%); } }
+@keyframes award-text { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes award-twinkle { 0%, 100% { opacity: 0.2; transform: scale(0.55) rotate(0deg); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } }
+@keyframes award-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
