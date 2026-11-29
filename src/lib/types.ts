@@ -3,6 +3,7 @@
  * Field names mirror the Supabase schema in supabase/migrations (snake_case in
  * the database, mapped to camelCase in src/lib/data).
  */
+import type { Award } from "@/lib/awards";
 
 export type ConferenceStatus =
   | "registration_soon"
@@ -137,6 +138,10 @@ export interface StudentPresenter {
   photoUrl: string | null;
   roomName: string | null;
   talk: number | null;
+  /** A prize from the judges, if they won one. */
+  award: Award | null;
+  /** An optional line from the judges about their win. */
+  citation: string | null;
 }
 
 export interface Workshop {
