@@ -108,7 +108,7 @@ export function IntroGate({ edition, winners = [] }: { edition: Edition; winners
               Thank you for an inspiring day.
             </p>
             <p id="gate-desc" className="enter-up mt-2 max-w-sm text-[0.75rem] text-paper/70 [animation-delay:900ms] sm:text-[0.85rem]">
-              The National Medical Research Conference at {edition.venueName}. The winners have been announced.
+              The National Medical Research Conference at {edition.venueName}. Photos, winners and presenters from the day.
             </p>
 
             {/* Heartbeat, drawn across the gate in gold */}
@@ -134,48 +134,42 @@ export function IntroGate({ edition, winners = [] }: { edition: Edition; winners
             </svg>
 
             <div className="enter-up mt-3 grid w-full max-w-sm gap-2 [animation-delay:1050ms] sm:mt-5 sm:max-w-md sm:gap-2.5">
-              {/* Straight to the winners: leaves the gate and opens the Presenters page. */}
-              <Link
-                href="/presenters#winners"
-                data-gate="winners"
-                className="shine group flex min-h-[3.5rem] items-center gap-3 rounded-[4px] bg-gold hover:bg-gold-300 py-2 pl-2 pr-5 text-left text-midnight transition-[transform,box-shadow] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:shadow-[0_24px_60px_-24px_rgba(212,175,90,0.7)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-300 sm:min-h-16"
+              {/* The main way in: closes the gate and shows the website. */}
+              <button
+                type="button"
+                data-gate="enter"
+                autoFocus
+                className="shine group flex min-h-[3.75rem] items-center justify-center gap-2.5 rounded-[4px] bg-gold px-6 font-display text-[1.2rem] font-normal text-midnight transition-[transform,box-shadow,background-color] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:bg-gold-300 hover:shadow-[0_24px_60px_-24px_rgba(212,175,90,0.7)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-300 sm:min-h-[4.25rem] sm:text-[1.35rem]"
               >
-                {faces.length > 0 ? (
-                  <span aria-hidden className="flex shrink-0 -space-x-2.5">
-                    {faces.map((p) => (
-                      <span key={p.id} className="block size-9 overflow-hidden rounded-full bg-midnight ring-2 ring-gold-300 sm:size-10">
-                        {p.photoUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={p.photoUrl} alt="" className="size-full object-cover" loading="eager" decoding="async" />
-                        ) : (
-                          <span className="grid size-full place-items-center text-[0.65rem] font-bold text-paper">{initials(p.fullName)}</span>
-                        )}
-                      </span>
-                    ))}
-                  </span>
-                ) : (
-                  <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-midnight/90 text-gold-300">
-                    <Trophy className="size-4" />
-                  </span>
-                )}
-                <span className="min-w-0 flex-1">
-                  <span className="block font-display text-[1.05rem] font-normal leading-tight sm:text-lg">Meet the winners</span>
-                  <span className="block text-[0.7rem] font-medium text-midnight/75 sm:text-[0.75rem]">
-                    {faces.length ? `${winners.length} prize-winning talks and posters` : "The prize-winning talks and posters"}
-                  </span>
-                </span>
-                <ArrowRight aria-hidden className="size-4 shrink-0 transition-transform duration-300 group-hover:translate-x-1" />
-              </Link>
+                Visit the website
+                <ArrowRight aria-hidden className="size-5 transition-transform duration-300 group-hover:translate-x-1" />
+              </button>
 
               <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
-                <button
-                  type="button"
-                  data-gate="enter"
-                  autoFocus
-                  className="group flex min-h-12 items-center justify-center gap-2 rounded-[4px] border border-white/25 bg-white/[0.06] px-4 font-ui text-sm font-semibold text-paper backdrop-blur-sm transition-[transform,border-color,background-color] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:border-white/60 hover:bg-white/[0.1] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-300 sm:min-h-14"
+                {/* The winners and presenters: leaves the gate and opens the Presenters page. */}
+                <Link
+                  href="/presenters#winners"
+                  data-gate="winners"
+                  className="group flex min-h-12 items-center justify-center gap-2 rounded-[4px] border border-white/25 bg-white/[0.06] px-3 font-ui text-sm font-semibold text-paper backdrop-blur-sm transition-[transform,border-color,background-color] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:border-white/60 hover:bg-white/[0.1] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-300 sm:min-h-14"
                 >
-                  Visit the website
-                </button>
+                  {faces.length > 0 ? (
+                    <span aria-hidden className="flex shrink-0 -space-x-2">
+                      {faces.slice(0, 3).map((p) => (
+                        <span key={p.id} className="block size-6 overflow-hidden rounded-full bg-midnight ring-2 ring-gold-300/80">
+                          {p.photoUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={p.photoUrl} alt="" className="size-full object-cover" loading="eager" decoding="async" />
+                          ) : (
+                            <span className="grid size-full place-items-center text-[0.5rem] font-bold text-paper">{initials(p.fullName)}</span>
+                          )}
+                        </span>
+                      ))}
+                    </span>
+                  ) : (
+                    <Trophy aria-hidden className="size-4 text-gold-300" />
+                  )}
+                  <span className="truncate">Winners<span className="hidden sm:inline"> &amp; presenters</span></span>
+                </Link>
                 <Link
                   href="/login"
                   data-gate="signin"
@@ -194,7 +188,7 @@ export function IntroGate({ edition, winners = [] }: { edition: Edition; winners
               </div>
             </div>
             <p className="enter-fade mt-3 text-[0.72rem] text-paper/70 [animation-delay:1250ms] sm:mt-4 sm:text-[0.78rem]">
-              <span className="gate-guest">Photos and feedback are in My Hub. </span>
+              <span className="gate-guest">Photos from the day are in the Gallery. </span>
               <span className="gate-member-only">Photos from the day and your feedback form are waiting in My Hub. </span>
             </p>
           </div>

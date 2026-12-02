@@ -55,7 +55,9 @@ feedback* (`/admin/feedback`), along with the people who asked to be contacted a
 research. Accepted photos are public on the Gallery page (`/gallery`), no account needed; adding
 photos still needs an account. Setup files: `supabase/migrations/20261223000000_post_conference_feedback_and_gallery.sql`,
 then `supabase/migrations/20261224000000_feedback_workshops_and_research_interest.sql`, then
-`supabase/migrations/20261229000000_public_gallery.sql`.
+`supabase/migrations/20261229000000_public_gallery.sql`, then
+`supabase/migrations/20261230000000_gallery_likes_comments_and_photographer.sql` (likes, comments and
+"Captured by" credits; anyone signed in with an approved account can like and comment).
 
 **Committee dashboard (`/admin`).** What each person sees depends on their permissions. The
 defaults by account type are:

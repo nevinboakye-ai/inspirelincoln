@@ -63,6 +63,7 @@ export function openViewAs(value: string | undefined): ViewAsPayload | null {
 const READ_ONLY_RPC = new Set([
   "audience_counts", "broadcast_recipients", "checkin_counts", "email_directory", "has_access", "my_access",
   "enquiry_people", "dm_inbox", "dm_unread_summary", "dm_contacts", "dm_peer", "dm_can_message", "dm_read_state", "enquiry_committee_opened", "my_waitlist_position", "network_directory", "selected_recipients", "selected_waiting_count", "submission_presenter",
+  "gallery_feed", "gallery_social", "gallery_comments_for",
 ]);
 
 /** A fetch for the viewed account's Supabase client that lets reads through and refuses every write. */
