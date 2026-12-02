@@ -344,7 +344,7 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
                         key={i}
                         className={cn("relative block aspect-square overflow-hidden bg-white/5", i === 0 && "col-span-2 row-span-2 aspect-auto", i > 2 && "hidden sm:block")}
                       >
-                        {p ? <img src={p.url} alt="" className="size-full object-cover transition-transform duration-700 hover:scale-105" /> : <span className="lanyard-grid absolute inset-0 opacity-30" />}
+                        {p ? <img src={i === 0 ? p.url : p.thumbUrl} alt="" className="size-full object-cover transition-transform duration-700 hover:scale-105" /> : <span className="lanyard-grid absolute inset-0 opacity-30" />}
                       </span>
                     );
                   })}

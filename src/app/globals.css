@@ -691,6 +691,8 @@ dialog.gate.is-leaving { background: transparent; }
 @keyframes gallery-from-left { from { opacity: 0; transform: translate3d(-28px, 0, 0); } }
 .gallery-next { animation: gallery-from-right 0.45s var(--ease-out-expo) backwards; }
 .gallery-prev { animation: gallery-from-left 0.45s var(--ease-out-expo) backwards; }
+/* The slideshow spinner only appears if a photo takes more than a moment. */
+.gallery-loader { animation: enter-fade 0.3s ease 0.35s backwards; }
 @media (prefers-reduced-motion: reduce) {
   .gallery-next, .gallery-prev { animation: enter-fade 0.2s linear backwards; }
 }
