@@ -61,7 +61,7 @@ export function GalleryPreview({ photos: input, className }: { photos: GalleryPh
           <span key={p.id} aria-hidden className={cn("absolute inset-0 transition-opacity duration-1000 ease-in-out", i === at ? "opacity-100" : "opacity-0")}>
             {/* A soft, blurred copy fills the frame; the photo sits whole on top. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={p.url} alt="" className="absolute inset-0 size-full scale-110 object-cover opacity-60 blur-xl" />
+            <img src={p.thumbUrl} alt="" className="absolute inset-0 size-full scale-110 object-cover opacity-60 blur-xl" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={p.url}

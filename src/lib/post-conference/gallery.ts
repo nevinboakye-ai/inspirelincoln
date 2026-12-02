@@ -18,7 +18,10 @@ const PUBLIC_TTL = 24 * 60 * 60;
 
 export type GalleryPhoto = {
   id: string;
+  /** The photo at screen size (longest side 1600px), for the slideshow. */
   url: string;
+  /** A small version (longest side 320px), for thumbnails, the blurred background and the placeholder while loading. */
+  thumbUrl: string;
   width: number | null;
   height: number | null;
   caption: string | null;
@@ -49,15 +52,72 @@ export async function signGallery(db: AnyClient, paths: string[], ttl = TTL) {
   return out;
 }
 
+/** Longest side of the photo the slideshow shows: sharp on a big screen, a fraction of the original's weight. */
+const DISPLAY_SIDE = 1600;
+const THUMB_SIDE = 320;
+/** How many links are made at once. Resized links have to be made one at a time. */
+const SIGN_AT_ONCE = 16;
+
+type Sized = { url: string; thumbUrl: string };
+
+/** The size to ask for: the photo's own shape, its longest side at most `side`. */
+function fit(r: { width: number | null; height: number | null }, side: number) {
+  if (!r.width || !r.height) return { width: side };
+  const scale = Math.min(1, side / Math.max(r.width, r.height));
+  return { width: Math.round(r.width * scale), height: Math.round(r.height * scale) };
+}
+const REUSE = new Map<string, Sized & { until: number }>();
+
+/**
+ * Links to each photo resized by the storage service: one at screen size and
+ * a small square thumbnail. The originals (around 1MB each) were being sent
+ * for every thumbnail, which is what made the gallery slow. If resizing
+ * isn't available, the original is used for both.
+ */
+async function signSized(db: AnyClient, rows: { path: string; width: number | null; height: number | null }[], ttl: number, reuse = false) {
+  const out = new Map<string, Sized>();
+  const now = Date.now();
+  // Public links are reused while they have more than half their life left,
+  // so the same photo keeps the same address and browsers can keep it cached.
+  const fresh = (p: string) => {
+    const hit = reuse ? REUSE.get(p) : undefined;
+    return hit && hit.until - now > (ttl * 1000) / 2 ? hit : undefined;
+  };
+  for (const r of rows) {
+    const hit = fresh(r.path);
+    if (hit) out.set(r.path, hit);
+  }
+  const todo = rows.filter((r) => !out.has(r.path));
+  if (!todo.length) return out;
+  const bucket = db.storage.from("gallery");
+  const originals = await signGallery(db, todo.map((r) => r.path), ttl);
+  const queue = [...new Map(todo.map((r) => [r.path, r])).values()];
+  const work = async () => {
+    for (let r = queue.shift(); r; r = queue.shift()) {
+      const original = originals.get(r.path);
+      if (!original) continue;
+      const [big, small] = await Promise.all([
+        bucket.createSignedUrl(r.path, ttl, { transform: { ...fit(r, DISPLAY_SIDE), resize: "contain", quality: 78 } }),
+        bucket.createSignedUrl(r.path, ttl, { transform: { ...fit(r, THUMB_SIDE), resize: "contain", quality: 70 } }),
+      ]);
+      const sized = { url: big.data?.signedUrl ?? original, thumbUrl: small.data?.signedUrl ?? original };
+      out.set(r.path, sized);
+      if (reuse && big.data && small.data) REUSE.set(r.path, { ...sized, until: now + ttl * 1000 });
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(SIGN_AT_ONCE, queue.length) }, work));
+  return out;
+}
+
 /** Every accepted photo the signed-in person may see, oldest first. */
 export async function loadGallery(db: SupabaseClient): Promise<GalleryPhoto[]> {
   const { data, error } = await db.rpc("gallery_feed");
   if (error || !Array.isArray(data)) return [];
   const rows = data as { id: string; path: string; width: number | null; height: number | null; caption: string | null; credit: string; captured_by?: string | null; mine: boolean }[];
-  const urls = await signGallery(db, rows.map((r) => r.path));
+  const urls = await signSized(db, rows, TTL);
   return rows.flatMap((r) => {
-    const url = urls.get(r.path);
-    return url ? [{ id: r.id, url, width: r.width, height: r.height, caption: r.caption, credit: r.credit, capturedBy: r.captured_by ?? null, mine: r.mine }] : [];
+    const sized = urls.get(r.path);
+    return sized ? [{ id: r.id, ...sized, width: r.width, height: r.height, caption: r.caption, credit: r.credit, capturedBy: r.captured_by ?? null, mine: r.mine }] : [];
   });
 }
 
@@ -74,10 +134,10 @@ export const loadPublicGallery = cache(async (): Promise<GalleryPhoto[]> => {
     return [];
   }
   const rows = data as { id: string; path: string; width: number | null; height: number | null; caption: string | null; credit: string; captured_by?: string | null }[];
-  const urls = await signGallery(db, rows.map((r) => r.path), PUBLIC_TTL);
+  const urls = await signSized(db, rows, PUBLIC_TTL, true);
   return rows.flatMap((r) => {
-    const url = urls.get(r.path);
-    return url ? [{ id: r.id, url, width: r.width, height: r.height, caption: r.caption, credit: r.credit, capturedBy: r.captured_by ?? null, mine: false }] : [];
+    const sized = urls.get(r.path);
+    return sized ? [{ id: r.id, ...sized, width: r.width, height: r.height, caption: r.caption, credit: r.credit, capturedBy: r.captured_by ?? null, mine: false }] : [];
   });
 });
 
@@ -94,6 +154,7 @@ export async function loadPublicPhotos(year: number): Promise<GalleryPhoto[]> {
       .map((p) => ({
         id: `official-${p.id}`,
         url: p.url,
+        thumbUrl: p.thumbnailUrl ?? p.url,
         width: p.width || null,
         height: p.height || null,
         caption: p.caption || p.alt || null,

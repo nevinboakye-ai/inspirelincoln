@@ -25,6 +25,8 @@ const REASONS = ["I'm in this photo and would like it taken down", "It shouldn't
  */
 export function GallerySlideshow({ photos: input, canReport = true, shuffle = false }: { photos: GalleryPhoto[]; canReport?: boolean; shuffle?: boolean }) {
   const [index, setIndex] = useState(0);
+  // Which photo has finished loading, so a spinner shows until the current one has.
+  const [loaded, setLoaded] = useState<string | null>(null);
   const { social, patch } = useGallerySocial();
   // With shuffle, each visitor gets their own order. It's picked in the
   // browser (the page itself is cached), and no photo is drawn until then.
@@ -168,7 +170,7 @@ export function GallerySlideshow({ photos: input, canReport = true, shuffle = fa
         }}
       >
         {/* A soft, blurred copy of the photo fills the space around it. */}
-        {shown && <img key={`bg-${photo.id}`} src={photo.url} alt="" aria-hidden className="pointer-events-none absolute inset-0 -z-10 size-full scale-110 object-cover opacity-60 blur-2xl" />}
+        {shown && <img key={`bg-${photo.id}`} src={photo.thumbUrl} alt="" aria-hidden className="pointer-events-none absolute inset-0 -z-10 size-full scale-110 object-cover opacity-60 blur-2xl" />}
         <div className="absolute inset-0 -z-10 bg-midnight/40" />
 
         <div
@@ -178,8 +180,24 @@ export function GallerySlideshow({ photos: input, canReport = true, shuffle = fa
           className={cn("absolute", full ? "inset-0" : "inset-0 sm:inset-x-16 sm:inset-y-5 lg:inset-x-24 lg:inset-y-8")}
           style={{ transform: drag ? `translate3d(${drag * 0.6}px,0,0)` : undefined, transition: drag ? "none" : "transform 0.3s var(--ease-out-expo)" }}
         >
+          {/* While the photo loads: its small version, then a spinner if it takes a moment. */}
+          {(!shown || loaded !== photo.id) && (
+            <div aria-hidden className="absolute inset-0 grid place-items-center">
+              {shown && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={photo.thumbUrl} alt="" className="absolute inset-0 size-full object-contain opacity-70 blur-md" />
+              )}
+              <span className="gallery-loader relative grid size-14 place-items-center rounded-full bg-midnight/55 backdrop-blur">
+                <Loader2 className="size-6 animate-spin text-paper/90" />
+              </span>
+            </div>
+          )}
           {shown && <img
             key={photo.id}
+            ref={(el) => {
+              if (el?.complete && el.naturalWidth) setLoaded(photo.id);
+            }}
+            onLoad={() => setLoaded(photo.id)}
             src={photo.url}
             alt={photo.caption ? photo.caption : `Photo ${at + 1} from the conference, shared by ${photo.credit}`}
             width={photo.width ?? undefined}
@@ -188,7 +206,8 @@ export function GallerySlideshow({ photos: input, canReport = true, shuffle = fa
             decoding="async"
             className={cn(
               "absolute inset-0 size-full object-contain drop-shadow-[0_18px_30px_rgba(0,0,0,0.45)]",
-              dir === "next" ? "gallery-next" : "gallery-prev",
+              // Slides in once it has loaded; hidden until then.
+              loaded !== photo.id ? "opacity-0" : dir === "next" ? "gallery-next" : "gallery-prev",
             )}
           />}
         </div>
@@ -291,11 +310,11 @@ export function GallerySlideshow({ photos: input, canReport = true, shuffle = fa
               aria-label={`Photo ${i + 1}${p.caption ? `: ${p.caption}` : ""}`}
               aria-current={i === at ? "true" : undefined}
               className={cn(
-                "tap relative size-16 shrink-0 overflow-hidden rounded-lg ring-offset-2 ring-offset-paper focus-visible:outline-2 focus-visible:outline-electric-600 sm:size-[4.5rem]",
+                "tap relative size-16 shrink-0 overflow-hidden rounded-lg bg-navy/10 ring-offset-2 ring-offset-paper focus-visible:outline-2 focus-visible:outline-electric-600 sm:size-[4.5rem]",
                 i === at ? "ring-2 ring-navy" : "opacity-70 hover:opacity-100",
               )}
             >
-              {shown && <img src={p.url} alt="" loading="lazy" decoding="async" className="size-full object-cover" />}
+              {shown && <img src={p.thumbUrl} alt="" loading="lazy" decoding="async" className="size-full object-cover" />}
             </button>
           ))}
         </div>
