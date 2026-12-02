@@ -41,6 +41,7 @@ export async function recordGalleryPhoto(input: z.input<typeof addSchema>): Prom
     return { ok: false, error: ADD_ERRORS[r.error ?? ""] ?? "We couldn't add that photo. Please try again." };
   }
   revalidatePath("/portal/gallery");
+  revalidatePath("/gallery");
   revalidatePath("/admin/gallery");
   return { ok: true, status: r.status };
 }
@@ -53,6 +54,7 @@ export async function deleteMyPhoto(id: string): Promise<GalleryResult> {
   if (error) return { ok: false, error: /VIEW_AS/.test(error.message) ? VIEW_AS : "We couldn't remove that photo. Please try again." };
   if (data?.path) await db.storage.from("gallery").remove([data.path as string]);
   revalidatePath("/portal/gallery");
+  revalidatePath("/gallery");
   revalidatePath("/portal/after");
   revalidatePath("/admin/gallery");
   return { ok: true };
@@ -67,6 +69,7 @@ export async function reportPhoto(id: string, note: string): Promise<GalleryResu
   if (error) return { ok: false, error: /VIEW_AS/.test(error.message) ? VIEW_AS : "We couldn't send that. Please try again." };
   if (data !== true) return { ok: false, error: "That photo has already been taken down." };
   revalidatePath("/portal/gallery");
+  revalidatePath("/gallery");
   revalidatePath("/portal/after");
   revalidatePath("/admin/gallery");
   return { ok: true };

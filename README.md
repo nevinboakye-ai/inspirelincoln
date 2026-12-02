@@ -52,8 +52,10 @@ keys, swipe, play, full screen) where people can add their own photos; each one 
 committee in *Photo gallery* (`/admin/gallery`) unless a moderator added it, and anyone can ask
 for a photo to be taken down. The committee reads the answers without names in *Conference
 feedback* (`/admin/feedback`), along with the people who asked to be contacted about their own
-research. Setup files: `supabase/migrations/20261223000000_post_conference_feedback_and_gallery.sql`
-then `supabase/migrations/20261224000000_feedback_workshops_and_research_interest.sql`.
+research. Accepted photos are public on the Gallery page (`/gallery`), no account needed; adding
+photos still needs an account. Setup files: `supabase/migrations/20261223000000_post_conference_feedback_and_gallery.sql`,
+then `supabase/migrations/20261224000000_feedback_workshops_and_research_interest.sql`, then
+`supabase/migrations/20261229000000_public_gallery.sql`.
 
 **Committee dashboard (`/admin`).** What each person sees depends on their permissions. The
 defaults by account type are:

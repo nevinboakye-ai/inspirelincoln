@@ -1,10 +1,19 @@
 import "server-only";
+import { cache } from "react";
 import type { requireUser } from "@/lib/auth";
+import { createPublicClient } from "@/lib/supabase/server";
 
 type SupabaseClient = Awaited<ReturnType<typeof requireUser>>["db"];
+type AnyClient = Pick<SupabaseClient, "storage">;
 
-/** Gallery photos are private; pages show them through links that last two hours. */
+/** The gallery folder is private; pages show photos through links that last two hours. */
 const TTL = 2 * 60 * 60;
+/**
+ * Links on the public Gallery page last a day. The page is rebuilt every few
+ * minutes (and straight away when a photo is taken down), so a link is never
+ * near the end of its life when someone opens it.
+ */
+const PUBLIC_TTL = 24 * 60 * 60;
 
 export type GalleryPhoto = {
   id: string;
@@ -26,12 +35,12 @@ export type MyUpload = {
 };
 
 /** Short-lived links for gallery files, keyed by path. Storage rules decide who may open each one. */
-export async function signGallery(db: SupabaseClient, paths: string[]) {
+export async function signGallery(db: AnyClient, paths: string[], ttl = TTL) {
   const unique = [...new Set(paths)];
   const out = new Map<string, string>();
   // Signed in batches so a large gallery doesn't make one huge request.
   for (let i = 0; i < unique.length; i += 200) {
-    const { data } = await db.storage.from("gallery").createSignedUrls(unique.slice(i, i + 200), TTL);
+    const { data } = await db.storage.from("gallery").createSignedUrls(unique.slice(i, i + 200), ttl);
     for (const d of data ?? []) if (d.path && d.signedUrl) out.set(d.path, d.signedUrl);
   }
   return out;
@@ -48,6 +57,26 @@ export async function loadGallery(db: SupabaseClient): Promise<GalleryPhoto[]> {
     return url ? [{ id: r.id, url, width: r.width, height: r.height, caption: r.caption, credit: r.credit, mine: r.mine }] : [];
   });
 }
+
+/**
+ * Every accepted photo, for anyone: no account needed. Who shared each one is
+ * a first name and last initial. Empty if the database can't be reached.
+ */
+export const loadPublicGallery = cache(async (): Promise<GalleryPhoto[]> => {
+  const db = createPublicClient();
+  if (!db) return [];
+  const { data, error } = await db.rpc("gallery_public_feed");
+  if (error || !Array.isArray(data)) {
+    if (error) console.error("[public gallery]", error.message);
+    return [];
+  }
+  const rows = data as { id: string; path: string; width: number | null; height: number | null; caption: string | null; credit: string }[];
+  const urls = await signGallery(db, rows.map((r) => r.path), PUBLIC_TTL);
+  return rows.flatMap((r) => {
+    const url = urls.get(r.path);
+    return url ? [{ id: r.id, url, width: r.width, height: r.height, caption: r.caption, credit: r.credit, mine: false }] : [];
+  });
+});
 
 /** The photos someone has added themselves, newest first, with where each one is up to. */
 export async function loadMyUploads(db: SupabaseClient, userId: string): Promise<MyUpload[]> {

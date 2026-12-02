@@ -11,6 +11,7 @@ const ids = z.array(z.uuid()).min(1).max(200);
 function refresh() {
   revalidatePath("/admin/gallery");
   revalidatePath("/portal/gallery");
+  revalidatePath("/gallery");
   revalidatePath("/portal/after");
 }
 
