@@ -36,3 +36,15 @@ export function swipeDirection(dx: number, dy: number, threshold = 48) {
   if (Math.abs(dx) < threshold || Math.abs(dx) < Math.abs(dy) * 1.2) return 0;
   return dx < 0 ? -1 : 1;
 }
+
+/** Whether a photo can be liked and commented on (the committee's official photos can't). */
+export const isSharedPhoto = (id: string) => !id.startsWith("official-");
+
+/** "Shared by Nevin B. (Captured by Akul)", or just who shared it. */
+export function photoCredit(p: { credit: string; capturedBy?: string | null; mine?: boolean }) {
+  const who = p.mine ? "Shared by you" : `Shared by ${p.credit}`;
+  return p.capturedBy ? `${who} (Captured by ${p.capturedBy})` : who;
+}
+
+/** The longest comment someone can leave on a photo. */
+export const COMMENT_MAX = 500;

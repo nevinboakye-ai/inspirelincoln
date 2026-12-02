@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowUpRight, Images } from "lucide-react";
-import { shuffled, wrapIndex } from "@/lib/post-conference/photos";
+import { photoCredit, shuffled, wrapIndex } from "@/lib/post-conference/photos";
 import type { GalleryPhoto } from "@/lib/post-conference/gallery";
 import { cn } from "@/lib/cn";
 
@@ -92,7 +92,7 @@ export function GalleryPreview({ photos: input, className }: { photos: GalleryPh
       {/* Bottom: the caption and how far through. */}
       <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-midnight/90 via-midnight/50 to-transparent px-3 pb-3 pt-10 sm:px-4">
         <span className="flex items-end justify-between gap-3">
-          <span className="line-clamp-1 min-w-0 text-sm font-semibold text-paper">{photo ? (photo.caption ?? `Shared by ${photo.credit}`) : ""}</span>
+          <span className="line-clamp-1 min-w-0 text-sm font-semibold text-paper">{photo ? (photo.caption ?? photoCredit(photo)) : ""}</span>
           <span className="inline-flex shrink-0 items-center gap-1 font-ui text-xs font-semibold text-gold-300 sm:hidden">
             View the gallery <ArrowUpRight className="size-3.5" />
           </span>

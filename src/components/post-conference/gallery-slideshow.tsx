@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
 import { ChevronLeft, ChevronRight, Expand, Flag, Images, Loader2, Pause, Play, Shrink, X } from "lucide-react";
 import { reportPhoto } from "@/app/portal/gallery/actions";
-import { shuffled, swipeDirection, wrapIndex } from "@/lib/post-conference/photos";
+import { isSharedPhoto, photoCredit, shuffled, swipeDirection, wrapIndex } from "@/lib/post-conference/photos";
+import { PhotoReactions, useGallerySocial } from "@/components/post-conference/gallery-social";
 import type { GalleryPhoto } from "@/lib/post-conference/gallery";
 import { cn } from "@/lib/cn";
 import { viewingAs } from "@/lib/view-as-client";
@@ -24,6 +25,7 @@ const REASONS = ["I'm in this photo and would like it taken down", "It shouldn't
  */
 export function GallerySlideshow({ photos: input, canReport = true, shuffle = false }: { photos: GalleryPhoto[]; canReport?: boolean; shuffle?: boolean }) {
   const [index, setIndex] = useState(0);
+  const { social, patch } = useGallerySocial();
   // With shuffle, each visitor gets their own order. It's picked in the
   // browser (the page itself is cached), and no photo is drawn until then.
   const [order, setOrder] = useState<GalleryPhoto[] | null>(shuffle ? null : input);
@@ -246,7 +248,7 @@ export function GallerySlideshow({ photos: input, canReport = true, shuffle = fa
         <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-midnight/85 via-midnight/40 to-transparent px-3 pb-3 pt-10 text-paper sm:px-4 sm:pb-4">
           <div className="min-w-0">
             {photo.caption && <p className="line-clamp-2 text-sm font-semibold leading-snug sm:text-base">{photo.caption}</p>}
-            <p className="truncate text-xs text-paper/75">{photo.mine ? "Shared by you" : `Shared by ${photo.credit}`}</p>
+            <p className="truncate text-xs text-paper/75">{photoCredit(photo)}</p>
           </div>
           {canReport ? (
             <button
@@ -271,6 +273,8 @@ export function GallerySlideshow({ photos: input, canReport = true, shuffle = fa
           )}
         </div>
       </div>
+
+      {shown && isSharedPhoto(photo.id) && <PhotoReactions photoId={photo.id} social={social} patch={patch} />}
 
       <p aria-live="polite" className="sr-only">
         {playing ? "" : `Photo ${at + 1} of ${count}${photo.caption ? `: ${photo.caption}` : ""}`}

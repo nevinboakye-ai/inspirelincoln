@@ -23,6 +23,8 @@ export type GalleryPhoto = {
   height: number | null;
   caption: string | null;
   credit: string;
+  /** Who took it, when that isn't the person who shared it. */
+  capturedBy: string | null;
   mine: boolean;
 };
 
@@ -51,11 +53,11 @@ export async function signGallery(db: AnyClient, paths: string[], ttl = TTL) {
 export async function loadGallery(db: SupabaseClient): Promise<GalleryPhoto[]> {
   const { data, error } = await db.rpc("gallery_feed");
   if (error || !Array.isArray(data)) return [];
-  const rows = data as { id: string; path: string; width: number | null; height: number | null; caption: string | null; credit: string; mine: boolean }[];
+  const rows = data as { id: string; path: string; width: number | null; height: number | null; caption: string | null; credit: string; captured_by?: string | null; mine: boolean }[];
   const urls = await signGallery(db, rows.map((r) => r.path));
   return rows.flatMap((r) => {
     const url = urls.get(r.path);
-    return url ? [{ id: r.id, url, width: r.width, height: r.height, caption: r.caption, credit: r.credit, mine: r.mine }] : [];
+    return url ? [{ id: r.id, url, width: r.width, height: r.height, caption: r.caption, credit: r.credit, capturedBy: r.captured_by ?? null, mine: r.mine }] : [];
   });
 }
 
@@ -71,11 +73,11 @@ export const loadPublicGallery = cache(async (): Promise<GalleryPhoto[]> => {
     if (error) console.error("[public gallery]", error.message);
     return [];
   }
-  const rows = data as { id: string; path: string; width: number | null; height: number | null; caption: string | null; credit: string }[];
+  const rows = data as { id: string; path: string; width: number | null; height: number | null; caption: string | null; credit: string; captured_by?: string | null }[];
   const urls = await signGallery(db, rows.map((r) => r.path), PUBLIC_TTL);
   return rows.flatMap((r) => {
     const url = urls.get(r.path);
-    return url ? [{ id: r.id, url, width: r.width, height: r.height, caption: r.caption, credit: r.credit, mine: false }] : [];
+    return url ? [{ id: r.id, url, width: r.width, height: r.height, caption: r.caption, credit: r.credit, capturedBy: r.captured_by ?? null, mine: false }] : [];
   });
 });
 
@@ -96,6 +98,7 @@ export async function loadPublicPhotos(year: number): Promise<GalleryPhoto[]> {
         height: p.height || null,
         caption: p.caption || p.alt || null,
         credit: p.credit || "the INSPIRE committee",
+        capturedBy: null,
         mine: false,
       })),
     ...shared,
