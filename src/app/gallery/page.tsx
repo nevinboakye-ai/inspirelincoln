@@ -3,8 +3,8 @@ import Link from "next/link";
 import { Award, Camera, ImagePlus, Images, MessageSquareHeart } from "lucide-react";
 import { PageHero } from "@/components/layout/page-hero";
 import { GallerySlideshow } from "@/components/post-conference/gallery-slideshow";
-import { getEdition, getGallery } from "@/lib/data/content";
-import { loadPublicGallery, type GalleryPhoto } from "@/lib/post-conference/gallery";
+import { getEdition } from "@/lib/data/content";
+import { loadPublicPhotos } from "@/lib/post-conference/gallery";
 
 export const revalidate = 300;
 
@@ -15,26 +15,13 @@ export const metadata: Metadata = {
 };
 
 /**
- * The photos from the day, open to everyone: no account needed. The
- * committee's official photos come first, then the ones delegates added
- * and the committee accepted. Adding photos still needs an INSPIRE account.
+ * The photos from the day, open to everyone: no account needed. Each visitor
+ * sees them in their own random order. Adding photos still needs an INSPIRE
+ * account.
  */
 export default async function GalleryPage() {
-  const [edition, official, shared] = await Promise.all([getEdition(), getGallery(), loadPublicGallery()]);
-  const photos: GalleryPhoto[] = [
-    ...official
-      .filter((p) => p.kind === "image" && p.year === edition.year)
-      .map((p) => ({
-        id: `official-${p.id}`,
-        url: p.url,
-        width: p.width || null,
-        height: p.height || null,
-        caption: p.caption || p.alt || null,
-        credit: p.credit || "the INSPIRE committee",
-        mine: false,
-      })),
-    ...shared,
-  ];
+  const edition = await getEdition();
+  const photos = await loadPublicPhotos(edition.year);
 
   return (
     <>
@@ -57,7 +44,7 @@ export default async function GalleryPage() {
               {photos.length} photo{photos.length === 1 ? "" : "s"} from INSPIRE {edition.year}
             </p>
           )}
-          <GallerySlideshow photos={photos} canReport={false} />
+          <GallerySlideshow photos={photos} canReport={false} shuffle />
 
           <ul className="mt-8 grid gap-3 sm:mt-10 sm:gap-4 lg:grid-cols-3">
             <Step href="/portal/gallery#add" icon={<ImagePlus aria-hidden className="size-5" />} tone="tone-coral" title="Add your photos" body="Log in to share yours. The committee checks each one first." />

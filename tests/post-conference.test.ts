@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HIGHLIGHTS, IMPROVEMENTS, IMPROVE_NOTHING, PARTS, feedbackSchema, groupOf, netPromoter, partScore, partsFor, summarise, type FeedbackRow } from "@/lib/post-conference/feedback";
-import { GALLERY_PATH, fitWithin, swipeDirection, wrapIndex } from "@/lib/post-conference/photos";
+import { GALLERY_PATH, fitWithin, shuffled, swipeDirection, wrapIndex } from "@/lib/post-conference/photos";
 
 const base = { overall: 5, recommend: 9 };
 
@@ -162,5 +162,20 @@ describe("gallery", () => {
     expect(swipeDirection(80, 10)).toBe(1);
     expect(swipeDirection(20, 0)).toBe(0);
     expect(swipeDirection(-60, 70)).toBe(0);
+  });
+});
+
+describe("shuffled", () => {
+  it("keeps every photo exactly once and leaves the original alone", () => {
+    const items = Array.from({ length: 30 }, (_, i) => i);
+    const out = shuffled(items);
+    expect(items).toEqual(Array.from({ length: 30 }, (_, i) => i));
+    expect([...out].sort((a, b) => a - b)).toEqual(items);
+  });
+
+  it("gives a different order for a different random source", () => {
+    const items = [1, 2, 3, 4, 5, 6];
+    expect(shuffled(items, () => 0)).not.toEqual(shuffled(items, () => 0.99));
+    expect(shuffled([], () => 0.5)).toEqual([]);
   });
 });

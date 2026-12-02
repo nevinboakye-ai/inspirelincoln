@@ -18,6 +18,8 @@ import { cn } from "@/lib/cn";
 import type { Edition, Speaker, StudentPresenter } from "@/lib/types";
 import { SnapRow } from "@/components/ui/snap-row";
 import { CountUp } from "@/components/visual/count-up";
+import { GalleryPreview } from "@/components/home/gallery-preview";
+import type { GalleryPhoto } from "@/lib/post-conference/gallery";
 
 type Winner = StudentPresenter & { award: Award };
 
@@ -28,7 +30,8 @@ function splitTheme(theme: string) {
 
 /**
  * The homepage after the conference: a thank-you and the day in numbers, on
- * one phone screen, with the winners straight underneath.
+ * one phone screen, with the winners straight underneath. Beside the
+ * thank-you, a small gallery preview fades through photos from the day.
  */
 export function RecapHero({
   edition,
@@ -36,12 +39,14 @@ export function RecapHero({
   presenters,
   speakers,
   workshopCount,
+  photos = [],
 }: {
   edition: Edition;
   dateLabel: string;
   presenters: StudentPresenter[];
   speakers: Speaker[];
   workshopCount: number;
+  photos?: GalleryPhoto[];
 }) {
   const { lead, rest } = splitTheme(edition.theme);
   const talks = presenters.filter((p) => p.kind === "oral").length;
@@ -104,9 +109,13 @@ export function RecapHero({
             </div>
           </div>
 
+          <div className="flex flex-col gap-6 lg:col-span-5 lg:gap-8">
+          {photos.length > 0 && (
+            <GalleryPreview photos={photos} className="enter-up order-last aspect-[3/2] w-full [animation-delay:340ms] lg:order-none lg:aspect-[4/3]" />
+          )}
           {stats.length > 0 && (
             /* The day in numbers, set as a ledger: hairline rules, serif figures. */
-            <ul className="enter-up grid grid-cols-6 border-t border-white/15 [animation-delay:380ms] lg:col-span-5">
+            <ul className="enter-up grid grid-cols-6 border-t border-white/15 [animation-delay:380ms]">
               {stats.slice(0, 6).map((s, i) => (
                 <li
                   key={s.label}
@@ -126,6 +135,7 @@ export function RecapHero({
               ))}
             </ul>
           )}
+          </div>
         </div>
       </div>
     </section>
