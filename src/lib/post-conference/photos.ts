@@ -16,6 +16,16 @@ export function fitWithin(width: number, height: number, max = GALLERY_MAX_SIDE)
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
+/** A new random order of the same items (Fisher-Yates), leaving the original alone. */
+export function shuffled<T>(items: readonly T[], random: () => number = Math.random): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
 /** The next and previous slide, wrapping round at either end. */
 export function wrapIndex(i: number, length: number) {
   return length ? ((i % length) + length) % length : 0;

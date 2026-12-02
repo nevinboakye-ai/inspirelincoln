@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import type { requireUser } from "@/lib/auth";
 import { createPublicClient } from "@/lib/supabase/server";
+import { getGallery } from "@/lib/data/content";
 
 type SupabaseClient = Awaited<ReturnType<typeof requireUser>>["db"];
 type AnyClient = Pick<SupabaseClient, "storage">;
@@ -77,6 +78,29 @@ export const loadPublicGallery = cache(async (): Promise<GalleryPhoto[]> => {
     return url ? [{ id: r.id, url, width: r.width, height: r.height, caption: r.caption, credit: r.credit, mine: false }] : [];
   });
 });
+
+/**
+ * Every public photo from one year: the committee's official photos, then the
+ * ones delegates added and the committee accepted. Used by the Gallery page
+ * and the preview on the homepage.
+ */
+export async function loadPublicPhotos(year: number): Promise<GalleryPhoto[]> {
+  const [official, shared] = await Promise.all([getGallery(), loadPublicGallery()]);
+  return [
+    ...official
+      .filter((p) => p.kind === "image" && p.year === year)
+      .map((p) => ({
+        id: `official-${p.id}`,
+        url: p.url,
+        width: p.width || null,
+        height: p.height || null,
+        caption: p.caption || p.alt || null,
+        credit: p.credit || "the INSPIRE committee",
+        mine: false,
+      })),
+    ...shared,
+  ];
+}
 
 /** The photos someone has added themselves, newest first, with where each one is up to. */
 export async function loadMyUploads(db: SupabaseClient, userId: string): Promise<MyUpload[]> {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
 import { ChevronLeft, ChevronRight, Expand, Flag, Images, Loader2, Pause, Play, Shrink, X } from "lucide-react";
 import { reportPhoto } from "@/app/portal/gallery/actions";
-import { swipeDirection, wrapIndex } from "@/lib/post-conference/photos";
+import { shuffled, swipeDirection, wrapIndex } from "@/lib/post-conference/photos";
 import type { GalleryPhoto } from "@/lib/post-conference/gallery";
 import { cn } from "@/lib/cn";
 import { viewingAs } from "@/lib/view-as-client";
@@ -22,8 +22,18 @@ const REASONS = ["I'm in this photo and would like it taken down", "It shouldn't
  * Every photo is shown whole (never cropped), centred in a fixed frame, so
  * tall and wide photos both sit neatly on a phone and a big screen.
  */
-export function GallerySlideshow({ photos, canReport = true }: { photos: GalleryPhoto[]; canReport?: boolean }) {
+export function GallerySlideshow({ photos: input, canReport = true, shuffle = false }: { photos: GalleryPhoto[]; canReport?: boolean; shuffle?: boolean }) {
   const [index, setIndex] = useState(0);
+  // With shuffle, each visitor gets their own order. It's picked in the
+  // browser (the page itself is cached), and no photo is drawn until then.
+  const [order, setOrder] = useState<GalleryPhoto[] | null>(shuffle ? null : input);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a random order can only be picked after hydration
+    setOrder(shuffle ? shuffled(input) : input);
+    if (shuffle) setIndex(0);
+  }, [input, shuffle]);
+  const shown = order !== null;
+  const photos = order ?? input;
   const [dir, setDir] = useState<"next" | "prev">("next");
   const [playing, setPlaying] = useState(false);
   const [full, setFull] = useState(false);
@@ -156,7 +166,7 @@ export function GallerySlideshow({ photos, canReport = true }: { photos: Gallery
         }}
       >
         {/* A soft, blurred copy of the photo fills the space around it. */}
-        <img key={`bg-${photo.id}`} src={photo.url} alt="" aria-hidden className="pointer-events-none absolute inset-0 -z-10 size-full scale-110 object-cover opacity-60 blur-2xl" />
+        {shown && <img key={`bg-${photo.id}`} src={photo.url} alt="" aria-hidden className="pointer-events-none absolute inset-0 -z-10 size-full scale-110 object-cover opacity-60 blur-2xl" />}
         <div className="absolute inset-0 -z-10 bg-midnight/40" />
 
         <div
@@ -166,7 +176,7 @@ export function GallerySlideshow({ photos, canReport = true }: { photos: Gallery
           className={cn("absolute", full ? "inset-0" : "inset-0 sm:inset-x-16 sm:inset-y-5 lg:inset-x-24 lg:inset-y-8")}
           style={{ transform: drag ? `translate3d(${drag * 0.6}px,0,0)` : undefined, transition: drag ? "none" : "transform 0.3s var(--ease-out-expo)" }}
         >
-          <img
+          {shown && <img
             key={photo.id}
             src={photo.url}
             alt={photo.caption ? photo.caption : `Photo ${at + 1} from the conference, shared by ${photo.credit}`}
@@ -178,7 +188,7 @@ export function GallerySlideshow({ photos, canReport = true }: { photos: Gallery
               "absolute inset-0 size-full object-contain drop-shadow-[0_18px_30px_rgba(0,0,0,0.45)]",
               dir === "next" ? "gallery-next" : "gallery-prev",
             )}
-          />
+          />}
         </div>
 
         {/* Top bar: where you are, play and full screen. */}
@@ -281,7 +291,7 @@ export function GallerySlideshow({ photos, canReport = true }: { photos: Gallery
                 i === at ? "ring-2 ring-navy" : "opacity-70 hover:opacity-100",
               )}
             >
-              <img src={p.url} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
+              {shown && <img src={p.url} alt="" loading="lazy" decoding="async" className="size-full object-cover" />}
             </button>
           ))}
         </div>

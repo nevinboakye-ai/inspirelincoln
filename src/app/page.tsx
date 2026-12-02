@@ -3,6 +3,7 @@ import { IntroGate } from "@/components/home/intro-gate";
 import { awardsFirst } from "@/lib/awards";
 import { ExploreBento, RecapHero, WinnersShowcase } from "@/components/home/recap";
 import { getConferenceBundle, getStudentPresenters } from "@/lib/data/content";
+import { loadPublicPhotos } from "@/lib/post-conference/gallery";
 import { formatEventDate } from "@/lib/time";
 
 export const revalidate = 60;
@@ -14,6 +15,7 @@ export const revalidate = 60;
  */
 export default async function HomePage() {
   const [{ edition, workshops, speakers }, presenters] = await Promise.all([getConferenceBundle(), getStudentPresenters()]);
+  const photos = await loadPublicPhotos(edition.year);
   return (
     <>
       <IntroGate edition={edition} winners={awardsFirst(presenters.filter((p) => p.award === "winner"))} />
@@ -24,6 +26,7 @@ export default async function HomePage() {
         presenters={presenters}
         speakers={speakers}
         workshopCount={workshops.length}
+        photos={photos}
       />
       <WinnersShowcase presenters={presenters} year={edition.year} />
       <ExploreBento presenters={presenters} speakers={speakers} />
