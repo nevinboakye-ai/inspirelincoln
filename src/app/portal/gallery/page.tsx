@@ -37,7 +37,7 @@ export default async function GalleryPage() {
           </p>
           <h1 className="mt-1 font-display text-3xl leading-tight text-ink sm:text-4xl">Gallery</h1>
           <p className="mt-1 text-sm text-slate-700 sm:text-base">
-            {photos.length ? `${photos.length} photo${photos.length === 1 ? "" : "s"} from the day.` : "Photos from the day."} Only people with an INSPIRE account can see them.
+            {photos.length ? `${photos.length} photo${photos.length === 1 ? "" : "s"} from the day.` : "Photos from the day."} Everyone can see accepted photos on the public Gallery page.
           </p>
         </div>
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">

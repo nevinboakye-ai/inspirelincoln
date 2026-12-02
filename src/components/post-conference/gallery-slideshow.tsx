@@ -1,5 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
 import { ChevronLeft, ChevronRight, Expand, Flag, Images, Loader2, Pause, Play, Shrink, X } from "lucide-react";
 import { reportPhoto } from "@/app/portal/gallery/actions";
@@ -14,10 +15,14 @@ const REASONS = ["I'm in this photo and would like it taken down", "It shouldn't
 /**
  * The gallery as a slideshow. Move with the arrows, the arrow keys, a swipe
  * on a phone or the strip of thumbnails; play it through on its own; or go
- * full screen. Anyone can ask for a photo to be taken down, which hides it
- * until the committee looks at it again.
+ * full screen. Anyone signed in can ask for a photo to be taken down, which
+ * hides it until the committee looks at it again; visitors without an
+ * account are pointed to the committee instead.
+ *
+ * Every photo is shown whole (never cropped), centred in a fixed frame, so
+ * tall and wide photos both sit neatly on a phone and a big screen.
  */
-export function GallerySlideshow({ photos }: { photos: GalleryPhoto[] }) {
+export function GallerySlideshow({ photos, canReport = true }: { photos: GalleryPhoto[]; canReport?: boolean }) {
   const [index, setIndex] = useState(0);
   const [dir, setDir] = useState<"next" | "prev">("next");
   const [playing, setPlaying] = useState(false);
@@ -109,7 +114,7 @@ export function GallerySlideshow({ photos }: { photos: GalleryPhoto[] }) {
         <div>
           <Images aria-hidden className="mx-auto size-10 text-cyan" />
           <p className="mt-3 font-display text-xl text-paper">No photos yet</p>
-          <p className="mt-1 max-w-sm text-sm">The committee is adding the official photos from the day. Add yours below and they&apos;ll appear here once they&apos;ve been checked.</p>
+          <p className="mt-1 max-w-sm text-sm">The committee is adding the official photos from the day. Photos people add from My Hub appear here once they&apos;ve been checked.</p>
         </div>
       </div>
     );
@@ -124,7 +129,7 @@ export function GallerySlideshow({ photos }: { photos: GalleryPhoto[] }) {
         ref={stage}
         className={cn(
           "group relative isolate touch-pan-y select-none overflow-hidden bg-midnight",
-          full ? "flex h-full w-full items-center justify-center" : "aspect-[4/3] rounded-2xl sm:aspect-[16/10] lg:max-h-[72vh] lg:w-full",
+          full ? "h-full w-full" : "aspect-[4/5] w-full rounded-2xl shadow-[0_30px_60px_-35px_rgba(12,24,44,0.75)] sm:aspect-[3/2] lg:aspect-auto lg:h-[min(72vh,50rem)] lg:min-h-[30rem]",
         )}
         onPointerDown={(e) => {
           if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -151,14 +156,14 @@ export function GallerySlideshow({ photos }: { photos: GalleryPhoto[] }) {
         }}
       >
         {/* A soft, blurred copy of the photo fills the space around it. */}
-        <img key={`bg-${photo.id}`} src={photo.url} alt="" aria-hidden className="pointer-events-none absolute inset-0 -z-10 size-full scale-110 object-cover opacity-40 blur-2xl" />
+        <img key={`bg-${photo.id}`} src={photo.url} alt="" aria-hidden className="pointer-events-none absolute inset-0 -z-10 size-full scale-110 object-cover opacity-60 blur-2xl" />
         <div className="absolute inset-0 -z-10 bg-midnight/40" />
 
         <div
           role="group"
           aria-roledescription="slide"
           aria-label={`Photo ${at + 1} of ${count}`}
-          className="absolute inset-0 grid place-items-center"
+          className={cn("absolute", full ? "inset-0" : "inset-0 sm:inset-x-16 sm:inset-y-5 lg:inset-x-24 lg:inset-y-8")}
           style={{ transform: drag ? `translate3d(${drag * 0.6}px,0,0)` : undefined, transition: drag ? "none" : "transform 0.3s var(--ease-out-expo)" }}
         >
           <img
@@ -168,7 +173,11 @@ export function GallerySlideshow({ photos }: { photos: GalleryPhoto[] }) {
             width={photo.width ?? undefined}
             height={photo.height ?? undefined}
             draggable={false}
-            className={cn("max-h-full max-w-full object-contain", dir === "next" ? "gallery-next" : "gallery-prev")}
+            decoding="async"
+            className={cn(
+              "absolute inset-0 size-full object-contain drop-shadow-[0_18px_30px_rgba(0,0,0,0.45)]",
+              dir === "next" ? "gallery-next" : "gallery-prev",
+            )}
           />
         </div>
 
@@ -229,17 +238,27 @@ export function GallerySlideshow({ photos }: { photos: GalleryPhoto[] }) {
             {photo.caption && <p className="line-clamp-2 text-sm font-semibold leading-snug sm:text-base">{photo.caption}</p>}
             <p className="truncate text-xs text-paper/75">{photo.mine ? "Shared by you" : `Shared by ${photo.credit}`}</p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setPlaying(false);
-              setReporting(true);
-            }}
-            className="tap inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-midnight/60 px-3 text-xs font-semibold text-paper/90 backdrop-blur hover:bg-midnight/80 focus-visible:outline-2 focus-visible:outline-gold"
-          >
-            <Flag aria-hidden className="size-3.5" /> <span className="hidden sm:inline">Ask to take down</span>
-            <span className="sm:hidden">Report</span>
-          </button>
+          {canReport ? (
+            <button
+              type="button"
+              onClick={() => {
+                setPlaying(false);
+                setReporting(true);
+              }}
+              className="tap inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-midnight/60 px-3 text-xs font-semibold text-paper/90 backdrop-blur hover:bg-midnight/80 focus-visible:outline-2 focus-visible:outline-gold"
+            >
+              <Flag aria-hidden className="size-3.5" /> <span className="hidden sm:inline">Ask to take down</span>
+              <span className="sm:hidden">Report</span>
+            </button>
+          ) : (
+            <Link
+              href="/contact"
+              className="tap inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-midnight/60 px-3 text-xs font-semibold text-paper/90 backdrop-blur hover:bg-midnight/80 focus-visible:outline-2 focus-visible:outline-gold"
+            >
+              <Flag aria-hidden className="size-3.5" /> <span className="hidden sm:inline">Ask to take down</span>
+              <span className="sm:hidden">Report</span>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -262,14 +281,14 @@ export function GallerySlideshow({ photos }: { photos: GalleryPhoto[] }) {
                 i === at ? "ring-2 ring-navy" : "opacity-70 hover:opacity-100",
               )}
             >
-              <img src={p.url} alt="" loading="lazy" className="size-full object-cover" />
+              <img src={p.url} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
             </button>
           ))}
         </div>
       )}
       <p className="hidden text-xs text-slate lg:block">Tip: use the ← and → keys to move between photos.</p>
 
-      {reporting && <ReportDialog photoId={photo.id} onClose={() => setReporting(false)} />}
+      {canReport && reporting && <ReportDialog photoId={photo.id} onClose={() => setReporting(false)} />}
     </section>
   );
 }
