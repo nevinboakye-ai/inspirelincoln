@@ -33,7 +33,7 @@ import { hasSessionCookie } from "@/lib/supabase/session-hint";
 import { useScrollLock } from "@/lib/scroll-lock";
 
 function isActive(pathname: string, href: string) {
-  // Links to a part of a page (Winners) never show as the current page.
+  // Links to a part of a page never show as the current page.
   if (href.includes("#")) return false;
   const path = href.split("#")[0];
   return path === "/"
@@ -152,17 +152,6 @@ export function SiteHeader({
               <ul className="flex items-center gap-1">
                 {NAV.map((item) => {
                   const active = isActive(pathname, item.href);
-                  if (item.href.includes("#winners"))
-                    return (
-                      <li key={item.href} className="mr-1 xl:mr-2">
-                        <Link
-                          href={item.href}
-                          className="tap inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-gold/10 px-3 text-[0.78rem] font-semibold text-gold-300 ring-1 ring-gold/40 hover:ring-gold xl:text-[0.85rem]"
-                        >
-                          <Trophy aria-hidden className="size-3.5" /> {item.label}
-                        </Link>
-                      </li>
-                    );
                   return (
                     <li key={item.href}>
                       <Link
@@ -259,7 +248,7 @@ export function SiteHeader({
 function BottomBar({ pathname }: { pathname: string }) {
   const tabs = [
     { href: "/", label: "Home", icon: Home },
-    { href: "/presenters", label: "Winners", icon: Trophy },
+    { href: "/presenters", label: "Presenters", icon: Presentation },
     { href: "/speakers", label: "Speakers", icon: Mic },
     { href: "/gallery", label: "Gallery", icon: Images },
     { href: "/portal", label: "My Hub", icon: LayoutDashboard },
@@ -345,8 +334,7 @@ function MobileMenu({
   }, [open, onClose]);
 
   const tiles = [
-    { label: "Winners", href: "/presenters#winners", icon: Trophy, hot: true },
-    { label: "Presenters", href: "/presenters", icon: Presentation },
+    { label: "Presenters & winners", href: "/presenters", icon: Trophy, hot: true },
     { label: "Speakers", href: "/speakers", icon: Mic },
     { label: "Workshops", href: "/workshops", icon: Shapes },
     { label: "Gallery", href: "/gallery", icon: Images },
