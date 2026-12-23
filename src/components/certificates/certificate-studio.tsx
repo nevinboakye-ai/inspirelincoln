@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import { Box, Check, Copy, Download, ExternalLink, FileText, Image as ImageIcon, RotateCcw, Repeat2, ShieldCheck, ZoomIn, ZoomOut } from "lucide-react";
+import { Box, Check, Copy, Download, ExternalLink, FileText, Image as ImageIcon, Maximize2, Minimize2, RotateCcw, Repeat2, ShieldCheck, ZoomIn, ZoomOut } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { Certificate3DHandle, ViewerState } from "./certificate-3d";
 import { certificateArtUrl } from "./load-art";
@@ -76,6 +76,34 @@ export function CertificateStudio({ items, admin = false }: { items: StudioCerti
   const [mode, setMode] = useState<"3d" | "flat" | null>(null);
   const [state, setState] = useState<ViewerState>("loading");
   const [zoom, setZoom] = useState(1);
+  // Full screen: the browser's own where it has one for elements (not
+  // iPhone), and otherwise the stage fills the window.
+  const [big, setBig] = useState(false);
+  const stage = useRef<HTMLElement>(null);
+  const openBig = () => {
+    setBig(true);
+    const el = stage.current;
+    if (el?.requestFullscreen && document.fullscreenEnabled) el.requestFullscreen().catch(() => {});
+  };
+  const closeBig = () => {
+    setBig(false);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  };
+  useEffect(() => {
+    if (!big) return;
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setBig(false);
+    // Leaving the browser's full screen (Esc, or its own button) closes ours too.
+    const fs = () => !document.fullscreenElement && setBig(false);
+    const overflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    window.addEventListener("keydown", key);
+    document.addEventListener("fullscreenchange", fs);
+    return () => {
+      document.documentElement.style.overflow = overflow;
+      window.removeEventListener("keydown", key);
+      document.removeEventListener("fullscreenchange", fs);
+    };
+  }, [big]);
   // If 3D can't be drawn after all (no WebGL, or the graphics card gave up), show it flat.
   const shown = state === "failed" && mode === "3d" ? "flat" : mode;
   const [copied, setCopied] = useState(false);
@@ -123,9 +151,16 @@ export function CertificateStudio({ items, admin = false }: { items: StudioCerti
     <div className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_19rem]">
         {/* The stage */}
-        <section aria-label="Your certificate" className="relative isolate overflow-hidden rounded-2xl bg-midnight text-paper shadow-[var(--shadow-soft)]">
+        <section
+          ref={stage}
+          aria-label="Your certificate"
+          className={cn(
+            "isolate overflow-hidden bg-midnight text-paper",
+            big ? "fixed inset-0 z-[80] flex flex-col pb-[env(safe-area-inset-bottom)]" : "relative rounded-2xl shadow-[var(--shadow-soft)]",
+          )}
+        >
           <div aria-hidden className="cert-stage-light absolute inset-0 -z-10" />
-          <div className="relative aspect-[4/3] w-full sm:aspect-[16/10]">
+          <div className={cn("relative w-full", big ? "min-h-0 flex-1" : "aspect-[4/3] sm:aspect-[16/10]")}>
             {shown === "3d" && (
               <>
                 <Certificate3D key={cert.serial} serial={cert.serial} label={`${cert.label}, number ${cert.serial}`} onState={setState} onControls={(c) => (handle.current = c)} onZoom={setZoom} />
@@ -190,6 +225,16 @@ export function CertificateStudio({ items, admin = false }: { items: StudioCerti
                 <p className="ml-auto hidden text-xs text-paper/60 md:block">{zoom > 1 ? "Drag to look around · double-click to zoom out" : "Drag to turn it · scroll, pinch or double-click to zoom"}</p>
               </>
             )}
+            <button
+              type="button"
+              onClick={big ? closeBig : openBig}
+              aria-label={big ? "Exit full screen" : "Full screen"}
+              title={big ? "Exit full screen (Esc)" : "Full screen"}
+              className={cn("inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 font-ui text-xs font-semibold text-paper/85 ring-1 ring-white/15 hover:bg-white/10 sm:px-3", shown === "3d" && state === "ready" ? "ml-auto md:ml-0" : "ml-auto")}
+            >
+              {big ? <Minimize2 aria-hidden className="size-3.5" /> : <Maximize2 aria-hidden className="size-3.5" />}
+              <span className="sr-only sm:not-sr-only">{big ? "Exit full screen" : "Full screen"}</span>
+            </button>
           </div>
         </section>
 

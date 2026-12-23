@@ -398,10 +398,10 @@ export function renderCertificateSvg(cert: Pick<CertificateData, "parts" | "posi
 
   const lineY = P.y + 121.6;
   const cols = [62.5 + 26, cx, 208.5];
-  const sigs: { key: keyof Assets["signatures"]; h: number; drop: number; who: string; role: string }[] = [
-    { key: "danny", h: 12, drop: 0, who: "Prof Danny McLaughlin", role: "INSPIRE STAFF LEAD" },
-    { key: "nadhisha", h: 12.5, drop: 0, who: "Nadhisha Kesavan", role: "CONFERENCE CHAIR" },
-    { key: "nevin", h: 17, drop: 0.6, who: "Nevin Essel Boakye", role: "CONFERENCE VICE CHAIR" },
+  const sigs: { key: keyof Assets["signatures"]; h: number; drop: number; who: string; role: string[] }[] = [
+    { key: "danny", h: 12, drop: 0, who: "Prof Danny McLaughlin", role: ["DEPUTY HEAD OF SCHOOL & DEAN OF MEDICAL EDUCATION", "LINCOLN MEDICAL SCHOOL · INSPIRE STAFF LEAD"] },
+    { key: "nadhisha", h: 12.5, drop: 0, who: "Nadhisha Kesavan", role: ["CONFERENCE CHAIR"] },
+    { key: "nevin", h: 17, drop: 0.6, who: "Nevin Essel Boakye", role: ["CONFERENCE VICE CHAIR"] },
   ];
   sigs.forEach((sg, i) => {
     const x = cols[i];
@@ -418,9 +418,16 @@ export function renderCertificateSvg(cert: Pick<CertificateData, "parts" | "posi
     if (!foil) parts.push(`<path transform="translate(${f(x - w / 2)} ${f(bottom - h)}) scale(${f(s)})" fill="${C.sig}" fill-rule="evenodd" d="${sig.d}"/>`);
     const nt = lineY + 0.2 + 2.8;
     parts.push(text(a, "Inter SemiBold", x, baseline(a, "Inter SemiBold", 3.3, nt, 1.2), sg.who, { size: 3.3, fill: ink(C.navy), anchor: "middle" }));
-    const rs = 2.25;
-    const sp = 0.14 * rs;
-    parts.push(text(a, "Inter Medium", x + sp / 2, baseline(a, "Inter Medium", rs, nt + 3.3 * 1.2 + 1.2, 1.3), sg.role, { size: rs, fill: ink(C.slate), spacing: sp, anchor: "middle" }));
+    // Titles in small capitals, a line each; a long one shrinks (and tightens) to fit the column.
+    sg.role.forEach((line, j) => {
+      let rs = 2.25;
+      let sp = 0.14 * rs;
+      while (rs > 1.5 && measure(a, "Inter Medium", rs, line, sp) > 56) {
+        rs -= 0.05;
+        sp = 0.08 * rs;
+      }
+      parts.push(text(a, "Inter Medium", x + sp / 2, baseline(a, "Inter Medium", 2.25, nt + 3.3 * 1.2 + 1.2 + j * 2.9, 1.3), line, { size: rs, fill: ink(C.slate), spacing: sp, anchor: "middle" }));
+    });
   });
 
   // ---- Certificate number --------------------------------------------------------
