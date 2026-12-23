@@ -1,0 +1,499 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import {
+  ACESFilmicToneMapping,
+  BoxGeometry,
+  CanvasTexture,
+  Color,
+  DirectionalLight,
+  Group,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  Mesh,
+  MeshBasicMaterial,
+  MeshPhysicalMaterial,
+  MeshStandardMaterial,
+  NoColorSpace,
+  PerspectiveCamera,
+  PlaneGeometry,
+  PMREMGenerator,
+  SRGBColorSpace,
+  Scene,
+  Vector3,
+  WebGLRenderer,
+  type Texture,
+} from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { certificateImage } from "./load-art";
+
+/** A4 landscape, in metres. */
+const W = 0.297;
+const H = 0.21;
+/** Card stock, a little thicker than life so the edge catches the light. */
+const DEPTH = 0.0011;
+
+export type ViewerState = "loading" | "ready" | "failed";
+
+export interface Certificate3DHandle {
+  flip: () => void;
+  reset: () => void;
+}
+
+/**
+ * The certificate as a sheet of card you can turn in your hands. Drag (or
+ * swipe) to turn it; it carries on a little when you let go and settles back
+ * towards you. The gold foil (the seal, rules and ribbon) is metal, so it
+ * catches the light as it turns; the paper is matt with a slight sheen, and
+ * the foil is pressed very slightly into the surface.
+ *
+ * Draws only while something is moving, stops when it's off screen, and
+ * keeps still for people who've asked for reduced motion.
+ */
+export function Certificate3D({
+  serial,
+  label,
+  onState,
+  handle,
+}: {
+  serial: string;
+  /** Read out to screen readers. */
+  label: string;
+  onState?: (s: ViewerState) => void;
+  handle?: React.RefObject<Certificate3DHandle | null>;
+}) {
+  const host = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState<ViewerState>("loading");
+  const report = useRef(onState);
+  report.current = onState;
+
+  useEffect(() => {
+    report.current?.(state);
+  }, [state]);
+
+  useEffect(() => {
+    const el = host.current;
+    if (!el) return;
+    let disposed = false;
+    const cleanups: (() => void)[] = [];
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    let renderer: WebGLRenderer;
+    try {
+      renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+    } catch {
+      setState("failed");
+      return;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputColorSpace = SRGBColorSpace;
+    renderer.toneMapping = ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.setClearColor(0x000000, 0);
+    const canvas = renderer.domElement;
+    canvas.style.display = "block";
+    canvas.style.width = "100%";
+    canvas.style.height = "100%";
+    canvas.style.touchAction = "pan-y";
+    canvas.setAttribute("aria-hidden", "true");
+    el.appendChild(canvas);
+    cleanups.push(() => {
+      renderer.dispose();
+      canvas.remove();
+    });
+
+    const scene = new Scene();
+    const pmrem = new PMREMGenerator(renderer);
+    const room = new RoomEnvironment();
+    const env = pmrem.fromScene(room, 0.035).texture;
+    room.dispose();
+    pmrem.dispose();
+    scene.environment = env;
+    scene.environmentIntensity = 0.85;
+    cleanups.push(() => env.dispose());
+
+    const camera = new PerspectiveCamera(26, 1, 0.01, 10);
+    camera.position.set(0, 0, 0.62);
+
+    // A key light that follows the pointer, so the foil glints where you look.
+    const key = new DirectionalLight(0xfff4e0, 1.5);
+    key.position.set(0.4, 0.5, 1);
+    scene.add(key);
+    const fill = new DirectionalLight(0xdbe8ff, 0.35);
+    fill.position.set(-0.6, -0.3, 0.7);
+    scene.add(fill);
+
+    // A soft shadow under the sheet.
+    const shadowTex = (() => {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 128;
+      const g = c.getContext("2d")!;
+      const grad = g.createRadialGradient(128, 64, 8, 128, 64, 120);
+      grad.addColorStop(0, "rgba(10,20,40,0.42)");
+      grad.addColorStop(0.6, "rgba(10,20,40,0.12)");
+      grad.addColorStop(1, "rgba(10,20,40,0)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 256, 128);
+      return new CanvasTexture(c);
+    })();
+    const shadowMat = new MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false });
+    const shadow = new Mesh(new PlaneGeometry(W * 1.35, H * 0.55), shadowMat);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.set(0, -H / 2 - 0.035, 0);
+    scene.add(shadow);
+
+    const sheet = new Group();
+    scene.add(sheet);
+
+    // ---- Size ----------------------------------------------------------------
+    const resize = () => {
+      const w = el.clientWidth || 1;
+      const h = el.clientHeight || 1;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      // Fit the sheet, with room to turn, whatever the shape of the box.
+      const fitH = (H * 1.28) / 2 / Math.tan((camera.fov * Math.PI) / 360);
+      const fitW = (W * 1.2) / 2 / Math.tan((camera.fov * Math.PI) / 360) / camera.aspect;
+      camera.position.z = Math.max(fitH, fitW);
+      camera.updateProjectionMatrix();
+      wake();
+    };
+    const ro = new ResizeObserver(resize);
+    ro.observe(el);
+    cleanups.push(() => ro.disconnect());
+
+    // ---- Motion ------------------------------------------------------------------
+    // yaw and pitch in radians; the sheet springs towards its rest pose.
+    const rot = { yaw: -0.32, pitch: 0.1, vy: 0, vp: 0 };
+    let rest = { yaw: 0, pitch: 0 };
+    let dragging = false;
+    let last = { x: 0, y: 0, t: 0 };
+    const light = new Vector3(0.4, 0.5, 1);
+    const lightTarget = light.clone();
+    let visible = true;
+    let running = false;
+    let idleT = 0;
+    let lastFrame = 0;
+    let lastInput = performance.now();
+
+    const frame = (now: number) => {
+      if (disposed) return;
+      const dt = Math.min(0.05, lastFrame ? (now - lastFrame) / 1000 : 1 / 60);
+      lastFrame = now;
+      let moving = false;
+
+      if (!dragging) {
+        // Inertia, then a spring back to rest (the nearest face).
+        const k = reduced.matches ? 60 : 9;
+        const damp = reduced.matches ? 1 : 4.2;
+        rot.vy += (rest.yaw - rot.yaw) * k * dt - rot.vy * damp * dt;
+        rot.vp += (rest.pitch - rot.pitch) * k * dt - rot.vp * damp * dt;
+        rot.yaw += rot.vy * dt;
+        rot.pitch += rot.vp * dt;
+        if (Math.abs(rot.vy) + Math.abs(rot.vp) + Math.abs(rest.yaw - rot.yaw) + Math.abs(rest.pitch - rot.pitch) > 0.0004) moving = true;
+      } else moving = true;
+
+      // A gentle breathing sway while nobody touches it.
+      let swayY = 0;
+      let swayP = 0;
+      if (!reduced.matches && !dragging && now - lastInput > 2500) {
+        idleT += dt;
+        const ramp = Math.min(1, (now - lastInput - 2500) / 2000);
+        swayY = Math.sin(idleT * 0.55) * 0.13 * ramp;
+        swayP = Math.sin(idleT * 0.37 + 1.1) * 0.05 * ramp;
+        moving = true;
+      }
+
+      sheet.rotation.set(rot.pitch + swayP, rot.yaw + swayY, 0, "YXZ");
+      light.lerp(lightTarget, 1 - Math.exp(-dt * 6));
+      if (light.distanceToSquared(lightTarget) > 1e-6) moving = true;
+      key.position.copy(light);
+
+      // The shadow narrows as the sheet turns side on.
+      const facing = Math.abs(Math.cos(sheet.rotation.y));
+      shadow.scale.set(0.35 + 0.65 * facing, 1, 1);
+      shadowMat.opacity = 0.55 + 0.45 * facing;
+
+      renderer.render(scene, camera);
+      if (moving && visible && !document.hidden) requestAnimationFrame(frame);
+      else {
+        running = false;
+        lastFrame = 0;
+      }
+    };
+    function wake() {
+      if (running || disposed || !visible) return;
+      running = true;
+      requestAnimationFrame(frame);
+    }
+
+    const io = new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting;
+      if (visible) wake();
+    });
+    io.observe(el);
+    cleanups.push(() => io.disconnect());
+    const onVis = () => !document.hidden && wake();
+    document.addEventListener("visibilitychange", onVis);
+    cleanups.push(() => document.removeEventListener("visibilitychange", onVis));
+    const onMotion = () => wake();
+    reduced.addEventListener("change", onMotion);
+    cleanups.push(() => reduced.removeEventListener("change", onMotion));
+
+    // Rest on whichever face is nearer: front (yaw 0) or back (yaw π).
+    const settle = () => {
+      const turns = Math.round(rot.yaw / Math.PI);
+      rest = { yaw: turns * Math.PI, pitch: 0 };
+    };
+
+    const point = (e: PointerEvent) => {
+      const r = canvas.getBoundingClientRect();
+      const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
+      const ny = ((e.clientY - r.top) / r.height) * 2 - 1;
+      lightTarget.set(nx * 0.9, -ny * 0.7 + 0.15, 1).normalize();
+    };
+    const down = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      dragging = true;
+      lastInput = performance.now();
+      idleT = 0;
+      last = { x: e.clientX, y: e.clientY, t: performance.now() };
+      rot.vy = 0;
+      rot.vp = 0;
+      canvas.setPointerCapture(e.pointerId);
+      canvas.style.cursor = "grabbing";
+      wake();
+    };
+    const move = (e: PointerEvent) => {
+      point(e);
+      lastInput = performance.now();
+      if (dragging) {
+        const now = performance.now();
+        const dx = e.clientX - last.x;
+        const dy = e.clientY - last.y;
+        const dt = Math.max(1, now - last.t) / 1000;
+        const per = 3.2 / Math.max(320, canvas.clientWidth);
+        rot.yaw += dx * per;
+        rot.pitch = Math.max(-0.75, Math.min(0.75, rot.pitch + dy * per * 0.8));
+        rot.vy = rot.vy * 0.6 + ((dx * per) / dt) * 0.4;
+        rot.vp = rot.vp * 0.6 + ((dy * per * 0.8) / dt) * 0.4;
+        last = { x: e.clientX, y: e.clientY, t: now };
+        // Swiping up and down scrolls the page on phones unless the swipe is mostly sideways.
+        if (e.pointerType !== "mouse" && Math.abs(dx) > Math.abs(dy)) e.preventDefault();
+      }
+      wake();
+    };
+    const up = (e: PointerEvent) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.style.cursor = "grab";
+      if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+      // A flick turns it further, then it settles face on.
+      if (!reduced.matches) rot.yaw += rot.vy * 0.18;
+      settle();
+      lastInput = performance.now();
+      wake();
+    };
+    const leave = () => {
+      lightTarget.set(0.4, 0.5, 1).normalize();
+      wake();
+    };
+    canvas.style.cursor = "grab";
+    canvas.addEventListener("pointerdown", down);
+    canvas.addEventListener("pointermove", move);
+    canvas.addEventListener("pointerup", up);
+    canvas.addEventListener("pointercancel", up);
+    canvas.addEventListener("pointerleave", leave);
+    const dbl = () => {
+      rest = { yaw: 0, pitch: 0 };
+      rot.yaw = ((rot.yaw % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
+      wake();
+    };
+    canvas.addEventListener("dblclick", dbl);
+    cleanups.push(() => {
+      canvas.removeEventListener("pointerdown", down);
+      canvas.removeEventListener("pointermove", move);
+      canvas.removeEventListener("pointerup", up);
+      canvas.removeEventListener("pointercancel", up);
+      canvas.removeEventListener("pointerleave", leave);
+      canvas.removeEventListener("dblclick", dbl);
+    });
+
+    // Keyboard: arrows turn it, Home puts it back. The host element is focusable.
+    const keyDown = (e: KeyboardEvent) => {
+      const step = 0.35;
+      if (e.key === "ArrowLeft") rot.yaw -= step;
+      else if (e.key === "ArrowRight") rot.yaw += step;
+      else if (e.key === "ArrowUp") rot.pitch = Math.max(-0.75, rot.pitch - step / 2);
+      else if (e.key === "ArrowDown") rot.pitch = Math.min(0.75, rot.pitch + step / 2);
+      else if (e.key === "Home" || e.key === "Escape") rest = { yaw: 0, pitch: 0 };
+      else return;
+      e.preventDefault();
+      lastInput = performance.now();
+      if (e.key.startsWith("Arrow")) {
+        rest = { yaw: Math.round(rot.yaw / Math.PI) * Math.PI, pitch: 0 };
+        // Hold the tilt for a moment so you can see the light move.
+        rot.vy = 0;
+        rot.vp = 0;
+      }
+      wake();
+    };
+    el.addEventListener("keydown", keyDown);
+    cleanups.push(() => el.removeEventListener("keydown", keyDown));
+
+    if (handle) {
+      handle.current = {
+        flip: () => {
+          rest = { yaw: rest.yaw + Math.PI, pitch: 0 };
+          lastInput = performance.now();
+          wake();
+        },
+        reset: () => {
+          rot.yaw = ((rot.yaw % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
+          rest = { yaw: 0, pitch: 0 };
+          lastInput = performance.now();
+          wake();
+        },
+      };
+      cleanups.push(() => {
+        handle.current = null;
+      });
+    }
+
+    // ---- The sheet ---------------------------------------------------------------
+    const maxTex = Math.min(renderer.capabilities.maxTextureSize, window.innerWidth < 700 ? 2048 : 4096);
+    const texW = maxTex;
+    const texH = Math.round((maxTex * H) / W);
+    const aniso = renderer.capabilities.getMaxAnisotropy();
+
+    const paint = (img: HTMLImageElement, w: number, h: number, after?: (g: CanvasRenderingContext2D) => void) => {
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      const g = c.getContext("2d", { willReadFrequently: Boolean(after) })!;
+      g.drawImage(img, 0, 0, w, h);
+      after?.(g);
+      return c;
+    };
+    const texture = (c: HTMLCanvasElement, colour: boolean): Texture => {
+      const t = new CanvasTexture(c);
+      t.colorSpace = colour ? SRGBColorSpace : NoColorSpace;
+      t.anisotropy = aniso;
+      t.minFilter = LinearMipmapLinearFilter;
+      t.magFilter = LinearFilter;
+      t.generateMipmaps = true;
+      return t;
+    };
+
+    (async () => {
+      try {
+        const [front, foil, back] = await Promise.all([certificateImage(serial, "colour"), certificateImage(serial, "foil"), certificateImage(serial, "back")]);
+        if (disposed) return;
+
+        const frontTex = texture(paint(front, texW, texH), true);
+        const backTex = texture(paint(back, texW / 2, texH / 2), true);
+
+        // From the foil drawing: roughness in green and metalness in blue
+        // (how three.js reads them), and a height map for the pressed foil.
+        const fw = texW / 2;
+        const fh = texH / 2;
+        const foilCanvas = paint(foil, fw, fh);
+        const fg = foilCanvas.getContext("2d")!;
+        const px = fg.getImageData(0, 0, fw, fh);
+        const rm = new ImageData(fw, fh);
+        const bump = new ImageData(fw, fh);
+        // A fine, random tooth like the surface of card.
+        let seed = 7;
+        const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+        for (let i = 0; i < px.data.length; i += 4) {
+          const f = px.data[i] / 255; // 1 where it's foil
+          const grain = rand();
+          rm.data[i] = 255;
+          rm.data[i + 1] = Math.round(255 * (0.62 + grain * 0.08 - f * 0.4)); // paper ~0.65, foil ~0.25
+          rm.data[i + 2] = Math.round(255 * f);
+          rm.data[i + 3] = 255;
+          const hgt = 128 + grain * 10 - f * 40; // foil is stamped into the card
+          bump.data[i] = bump.data[i + 1] = bump.data[i + 2] = hgt;
+          bump.data[i + 3] = 255;
+        }
+        const rmCanvas = document.createElement("canvas");
+        rmCanvas.width = fw;
+        rmCanvas.height = fh;
+        rmCanvas.getContext("2d")!.putImageData(rm, 0, 0);
+        const bumpCanvas = document.createElement("canvas");
+        bumpCanvas.width = fw;
+        bumpCanvas.height = fh;
+        bumpCanvas.getContext("2d")!.putImageData(bump, 0, 0);
+        const rmTex = texture(rmCanvas, false);
+        const bumpTex = texture(bumpCanvas, false);
+
+        const frontMat = new MeshPhysicalMaterial({
+          map: frontTex,
+          roughness: 1,
+          metalness: 1,
+          roughnessMap: rmTex,
+          metalnessMap: rmTex,
+          bumpMap: bumpTex,
+          bumpScale: 0.55,
+          sheen: 0.35,
+          sheenRoughness: 0.8,
+          sheenColor: new Color(0xffffff),
+        });
+        const backMat = new MeshStandardMaterial({ map: backTex, roughness: 0.72, metalness: 0 });
+        const edgeMat = new MeshStandardMaterial({ color: 0xf3f1ea, roughness: 0.85, metalness: 0 });
+
+        // A box bent very slightly, as a sheet of card is when you hold it.
+        const geo = new BoxGeometry(W, H, DEPTH, 96, 8, 1);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i) / (W / 2);
+          pos.setZ(i, pos.getZ(i) - 0.006 * x * x);
+        }
+        geo.computeVertexNormals();
+        const mesh = new Mesh(geo, [edgeMat, edgeMat, edgeMat, edgeMat, frontMat, backMat]);
+        sheet.add(mesh);
+        cleanups.push(() => {
+          geo.dispose();
+          for (const m of [frontMat, backMat, edgeMat]) m.dispose();
+          for (const t of [frontTex, backTex, rmTex, bumpTex]) t.dispose();
+        });
+        // Start a quarter-turn away, so it swings round to face you.
+        rot.yaw = reduced.matches ? 0 : -0.9;
+        rot.pitch = reduced.matches ? 0 : 0.18;
+        setState("ready");
+        lastInput = performance.now();
+        wake();
+      } catch {
+        if (!disposed) setState("failed");
+      }
+    })();
+
+    const lost = (e: Event) => {
+      e.preventDefault();
+      setState("failed");
+    };
+    canvas.addEventListener("webglcontextlost", lost);
+    cleanups.push(() => canvas.removeEventListener("webglcontextlost", lost));
+    cleanups.push(() => {
+      shadow.geometry.dispose();
+      shadowMat.dispose();
+      shadowTex.dispose();
+    });
+
+    return () => {
+      disposed = true;
+      for (const c of cleanups.reverse()) c();
+    };
+  }, [serial, handle]);
+
+  return (
+    <div
+      ref={host}
+      role="img"
+      aria-label={`${label}. Drag to turn it over; arrow keys turn it, Home puts it back.`}
+      tabIndex={0}
+      className="relative size-full outline-none focus-visible:ring-2 focus-visible:ring-electric-500 focus-visible:ring-offset-2 rounded-2xl"
+    />
+  );
+}

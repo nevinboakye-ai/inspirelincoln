@@ -120,6 +120,7 @@ export default async function PortalLayout({
             showMyDay={showMyDay}
             showResearch={showResearch}
             showAfter={after.member}
+            showCertificates={switches.certificates || profile.access.owner || profile.access.can.manage_certificates}
             afterMode={afterMode}
             unreadEnquiries={unreadEnquiries}
           />

@@ -22,6 +22,7 @@ import {
   FlaskConical,
   Images,
   PartyPopper,
+  Award,
 } from "lucide-react";
 
 import { signOut } from "@/app/auth/actions";
@@ -41,6 +42,7 @@ export function PortalNav({
   showResearch = false,
   showAfter = false,
   afterMode = false,
+  showCertificates = false,
   unreadEnquiries = 0,
 }: {
   name: string;
@@ -56,6 +58,8 @@ export function PortalNav({
   showAfter?: boolean;
   /** The conference is over: My Hub is the post-conference hub, and the menu changes with it. */
   afterMode?: boolean;
+  /** Certificates are released (or they can see them before release). */
+  showCertificates?: boolean;
   unreadEnquiries?: number;
 }) {
   const path = usePathname();
@@ -86,6 +90,15 @@ export function PortalNav({
             href: "/portal/gallery",
             label: "Gallery",
             icon: Images,
+          },
+        ]
+      : []),
+    ...(showCertificates
+      ? [
+          {
+            href: "/portal/certificates",
+            label: "Certificates",
+            icon: Award,
           },
         ]
       : []),

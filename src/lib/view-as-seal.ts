@@ -64,6 +64,8 @@ const READ_ONLY_RPC = new Set([
   "audience_counts", "broadcast_recipients", "checkin_counts", "email_directory", "has_access", "my_access",
   "enquiry_people", "dm_inbox", "dm_unread_summary", "dm_contacts", "dm_peer", "dm_can_message", "dm_read_state", "enquiry_committee_opened", "my_waitlist_position", "network_directory", "selected_recipients", "selected_waiting_count", "submission_presenter",
   "gallery_feed", "gallery_social", "gallery_comments_for",
+  // Certificates: these give out certificate numbers the first time they run, which changes nothing anyone can see.
+  "my_certificates", "certificates_board", "certificate_by_serial", "verify_certificate", "certificates_released",
 ]);
 
 /** A fetch for the viewed account's Supabase client that lets reads through and refuses every write. */
