@@ -108,13 +108,19 @@ function thanks(c: CertEmailCert, ed: CertEdition, first: boolean, positions: st
       const named = positions.length ? positions : d.position?.trim() ? [d.position.trim()] : [];
       const list = named.map((x) => `<strong>${escapeHtml(x)}</strong>`);
       const role = list.length ? `as ${list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : list[0]} on the organising committee` : (TEAM[d.team ?? ""] ?? "on the organising committee");
-      return `${also || "Thank you "}for everything you did ${role}. INSPIRE ${ed.year} happened because of the months of work you and the team put in, long before and long after the day itself.`;
+      // The executive committee planned it for months; everyone else is thanked for their contribution.
+      if (isExec(d))
+        return `${also || "Thank you "}for everything you did ${role}. INSPIRE ${ed.year} happened because of the months of planning you and the team put in, long before and long after the day itself.`;
+      return `${also || "Thank you "}for your contribution ${role}. The time and care you gave helped make INSPIRE ${ed.year} the day it was, and the whole committee is grateful for it.`;
     }
     case "attendance":
     default:
       return cap(`${also || "thank you "}for joining us at ${escapeHtml(ed.venueName)} for INSPIRE ${ed.year}${ed.theme ? `: <em>${escapeHtml(ed.theme)}</em>` : ""}. We hope the keynotes, presentations and workshops sparked ideas you'll carry into your own work.`);
   }
 }
+
+const EXEC_TEAMS = new Set(["president", "vice_president", "executive_committee"]);
+const isExec = (d: CertDetail) => EXEC_TEAMS.has(d.team ?? "");
 
 const SUBJECT: Record<CertEmailLead, (year: number) => string> = {
   award: (y) => `Congratulations: your INSPIRE ${y} prize certificate is ready`,
@@ -195,5 +201,7 @@ export function certificateEmail(input: CertEmailInput) {
     closing,
     footnote: `You're getting this because you took part in INSPIRE ${ed.year}. Sign in with the email address this was sent to.`,
   });
-  return { subject: SUBJECT[lead](ed.year), lead, ...e };
+  const committee = certs.find((c) => c.kind === "committee");
+  const subject = lead === "committee" && committee && !isExec(committee.detail) ? `Thank you for your contribution to INSPIRE ${ed.year}: your certificate is ready` : SUBJECT[lead](ed.year);
+  return { subject, lead, ...e };
 }
