@@ -150,7 +150,7 @@ function FeatureCard({ p, onOpen, onRead, index }: { p: Winner; onOpen: () => vo
     <m.article
       initial={{ opacity: 0, y: 36, scale: 0.97 }}
       whileInView={{ opacity: 1, y: 0, scale: 1 }}
-      viewport={{ once: true, margin: "-60px" }}
+      viewport={{ once: true, margin: "-60px 0px" }}
       transition={{ duration: 0.8, ease: EASE, delay: index * 0.12 }}
       className={cn("award-frame award-glow group relative h-full rounded-[1.75rem] p-[2px]", metalClass(p.award))}
     >
@@ -229,7 +229,7 @@ function HonourCard({ p, onOpen, index }: { p: Winner; onOpen: () => void; index
     <m.article
       initial={{ opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-40px" }}
+      viewport={{ once: true, margin: "-40px 0px" }}
       transition={{ duration: 0.7, ease: EASE, delay: index * 0.08 }}
       className={cn("award-frame award-glow group relative h-full rounded-2xl p-[1.5px]", metalClass(p.award))}
     >
@@ -284,7 +284,7 @@ export function PrizeWinners({
       </m.div>
 
       {/* Phones: every prize in one sideways row, so the winners fit on one screen. */}
-      <SnapRow label="Prize winners" className="mt-4 md:hidden" itemClassName="w-[86%]">
+      <SnapRow label="Prize winners" className="mt-4 md:hidden" itemClassName="w-[82%]">
         {won.map((p, i) =>
           p.award === "winner" ? (
             <FeatureCard key={`${p.kind}-${p.id}`} p={p} index={0} onOpen={() => onOpen(p)} onRead={onRead?.(p)} />
