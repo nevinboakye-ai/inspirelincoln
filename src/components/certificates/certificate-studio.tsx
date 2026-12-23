@@ -66,18 +66,22 @@ export function CertificateStudio({ items, admin = false }: { items: StudioCerti
   const [index, setIndex] = useState(0);
   const [mode, setMode] = useState<"3d" | "flat" | null>(null);
   const [state, setState] = useState<ViewerState>("loading");
+  // If 3D can't be drawn after all (no WebGL, or the graphics card gave up), show it flat.
+  const shown = state === "failed" && mode === "3d" ? "flat" : mode;
   const [copied, setCopied] = useState(false);
   const handle = useRef<Certificate3DHandle | null>(null);
   const cert = items[Math.min(index, items.length - 1)];
 
   useEffect(() => {
-    // 3D where the browser can draw it and the screen is big enough to enjoy it; flat otherwise.
-    const saved = window.localStorage.getItem("certificate-view");
-    setMode(!webglAvailable() ? "flat" : saved === "flat" ? "flat" : "3d");
+    // 3D where the browser can draw it, flat otherwise or if they chose flat
+    // before. Read after the first render, as the server can't know.
+    let saved: string | null = null;
+    try {
+      saved = window.localStorage.getItem("certificate-view");
+    } catch {}
+    const m = !webglAvailable() || saved === "flat" ? "flat" : "3d";
+    queueMicrotask(() => setMode(m));
   }, []);
-  useEffect(() => {
-    if (state === "failed") setMode("flat");
-  }, [state]);
 
   const choose = (m: "3d" | "flat") => {
     setMode(m);
@@ -104,9 +108,9 @@ export function CertificateStudio({ items, admin = false }: { items: StudioCerti
         <section aria-label="Your certificate" className="relative isolate overflow-hidden rounded-2xl bg-midnight text-paper shadow-[var(--shadow-soft)]">
           <div aria-hidden className="cert-stage-light absolute inset-0 -z-10" />
           <div className="relative aspect-[4/3] w-full sm:aspect-[16/10]">
-            {mode === "3d" && (
+            {shown === "3d" && (
               <>
-                <Certificate3D key={cert.serial} serial={cert.serial} label={`${cert.label}, number ${cert.serial}`} onState={setState} handle={handle} />
+                <Certificate3D key={cert.serial} serial={cert.serial} label={`${cert.label}, number ${cert.serial}`} onState={setState} onControls={(c) => (handle.current = c)} />
                 {state === "loading" && (
                   <div aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center">
                     <div className="w-[72%] animate-pulse">
@@ -116,7 +120,7 @@ export function CertificateStudio({ items, admin = false }: { items: StudioCerti
                 )}
               </>
             )}
-            {mode === "flat" && (
+            {shown === "flat" && (
               <div className="absolute inset-0 grid place-items-center p-4 sm:p-8">
                 <Flat key={cert.serial} serial={cert.serial} label={`${cert.label}, number ${cert.serial}`} className="max-h-full shadow-[0_30px_60px_-24px_rgba(0,0,0,0.65)]" />
               </div>
@@ -134,19 +138,19 @@ export function CertificateStudio({ items, admin = false }: { items: StudioCerti
                 <button
                   key={m}
                   type="button"
-                  aria-pressed={mode === m}
+                  aria-pressed={shown === m}
                   disabled={m === "3d" && state === "failed"}
                   onClick={() => choose(m)}
                   className={cn(
                     "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 font-ui text-xs font-semibold transition-colors disabled:opacity-40",
-                    mode === m ? "bg-paper text-ink" : "text-paper/80 hover:text-paper",
+                    shown === m ? "bg-paper text-ink" : "text-paper/80 hover:text-paper",
                   )}
                 >
                   <Icon aria-hidden className="size-3.5" /> {text}
                 </button>
               ))}
             </div>
-            {mode === "3d" && state === "ready" && (
+            {shown === "3d" && state === "ready" && (
               <>
                 <button type="button" onClick={() => handle.current?.flip()} className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 font-ui text-xs font-semibold text-paper/85 ring-1 ring-white/15 hover:bg-white/10">
                   <Repeat2 aria-hidden className="size-3.5" /> Turn over

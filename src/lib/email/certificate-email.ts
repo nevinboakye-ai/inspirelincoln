@@ -1,0 +1,190 @@
+import { escapeHtml, renderEmail } from "./template";
+import { CERT_ORDER, certificateWording, cleanTitle, prizeOf, type CertDetail, type CertEdition, type CertKind } from "@/lib/certificates/kinds";
+
+/**
+ * "Your certificate is ready": one email per person, written around what
+ * they did on the day. A prize winner is congratulated on their prize, a
+ * presenter thanked for their talk or poster by name, a keynote speaker for
+ * their keynote, a workshop lead for their workshop, a judge for judging, the
+ * committee for running it, and delegates for coming. Someone with several
+ * parts is thanked for the two that mean most, and every certificate they
+ * have is listed. Pure, so the preview and the sent email are the same.
+ */
+export interface CertEmailCert {
+  kind: CertKind;
+  detail: CertDetail;
+  serial: string | null;
+}
+
+export interface CertEmailInput {
+  siteUrl: string;
+  firstName: string | null;
+  certs: CertEmailCert[];
+  ed: CertEdition;
+  /** The post-conference hub asks anyone who hasn't given feedback for it first, so say so. */
+  feedbackFirst?: boolean;
+  /** A line from the committee, shown after the thanks. */
+  note?: string;
+  /** "Nevin Essel Boakye, Vice president" */
+  sender?: string;
+}
+
+/** The part of someone's day an email leads with. */
+export type CertEmailLead = "award" | "presentation_oral" | "presentation_poster" | "keynote" | "speaker" | "workshop" | "judge" | "committee" | "attendance";
+
+export const CERT_EMAIL_LEADS: { id: CertEmailLead; label: string }[] = [
+  { id: "award", label: "Prize winners" },
+  { id: "presentation_oral", label: "Oral presenters" },
+  { id: "presentation_poster", label: "Poster presenters" },
+  { id: "keynote", label: "Keynote speakers" },
+  { id: "speaker", label: "Speakers" },
+  { id: "workshop", label: "Workshop leads" },
+  { id: "judge", label: "Judges" },
+  { id: "committee", label: "Organising committee" },
+  { id: "attendance", label: "Delegates" },
+];
+
+const sorted = (certs: CertEmailCert[]) => [...certs].sort((a, b) => CERT_ORDER.indexOf(a.kind) - CERT_ORDER.indexOf(b.kind));
+
+function leadOf(c: CertEmailCert): CertEmailLead {
+  if (c.kind === "presentation") return c.detail.presentation === "poster" ? "presentation_poster" : "presentation_oral";
+  if (c.kind === "speaker") return c.detail.keynote === false ? "speaker" : "keynote";
+  return c.kind;
+}
+
+/** What the email leads with: the most distinctive part they played. */
+export function certificateEmailLead(certs: CertEmailCert[]): CertEmailLead {
+  const first = sorted(certs)[0];
+  return first ? leadOf(first) : "attendance";
+}
+
+const q = (t: string) => `“${escapeHtml(t)}”`;
+
+const TEAM: Record<string, string> = {
+  president: "as President",
+  vice_president: "as Vice President",
+  executive_committee: "on the executive committee",
+  academic_team: "in the Academic Team",
+  publicity_team: "in the Publicity Team",
+  finance_team: "in the Finance Team",
+  logistics_team: "in the Logistics Team",
+  supporting_committee: "on the supporting committee",
+};
+
+/** A paragraph of thanks for one part of their day. Trusted HTML. */
+function thanks(c: CertEmailCert, ed: CertEdition, first: boolean): string {
+  const d = c.detail;
+  const title = cleanTitle(d.title);
+  const also = first ? "" : "And thank you ";
+  const cap = (s: string) => (first ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+  switch (leadOf(c)) {
+    case "award": {
+      const p = prizeOf(d);
+      const prize = p?.prize ?? "prize";
+      if (p?.award === "highly_commended")
+        return `${first ? "Congratulations" : "And congratulations"} on being <strong>Highly Commended</strong> for the <strong>${escapeHtml(prize)}</strong> prize${title ? ` with ${q(title)}` : ""}. In a very strong field, the judges singled out your work, and we're delighted to recognise it with a Certificate of Achievement.`;
+      const won = p?.award === "winner" ? `winning the <strong>${escapeHtml(prize)}</strong> prize` : `being named <strong>${escapeHtml(p?.place ?? "a prize winner")}</strong> for the <strong>${escapeHtml(prize)}</strong> prize`;
+      return `${first ? "Congratulations" : "And congratulations"} on ${won}${title ? ` for ${q(title)}` : ""}. In a very strong field, your work stood out to the judges, and we're delighted to recognise it with a Certificate of Achievement.`;
+    }
+    case "presentation_oral":
+      return `${also || "Thank you "}for presenting your research${title ? `, ${q(title)},` : ""} in the oral sessions. Sharing your work in front of peers, clinicians and judges takes real preparation and courage, and it's exactly what INSPIRE is for.`;
+    case "presentation_poster":
+      return `${also || "Thank you "}for presenting your poster${title ? `, ${q(title)}` : ""}. The poster sessions are where so many of the day's best conversations happen, and your work was part of that.`;
+    case "keynote":
+      return `${also || "Thank you "}for delivering your keynote${title ? `, ${q(title)}` : ""}. Your talk helped set the tone for the day, and gave our delegates, many of them taking their first steps in research, a real sense of what's possible.`;
+    case "speaker":
+      return `${also || "Thank you "}for speaking at INSPIRE ${ed.year}. Giving your time to share your experience with the next generation of researchers means a great deal to our delegates, and to us.`;
+    case "workshop":
+      return `${also || "Thank you "}for designing and leading the workshop${title ? ` ${q(title)}` : ""}. Hands-on sessions like yours take a great deal of preparation, and they're some of the most valued parts of the day for our delegates.`;
+    case "judge":
+      return `${also || "Thank you "}for judging at INSPIRE ${ed.year}. Your careful assessment, and the feedback you gave our presenters, help students grow as researchers and make the prizes mean something.`;
+    case "committee": {
+      const role = d.position?.trim() ? `as <strong>${escapeHtml(d.position.trim())}</strong>` : (TEAM[d.team ?? ""] ?? "on the organising committee");
+      return `${also || "Thank you "}for everything you did ${role} on the organising committee. INSPIRE ${ed.year} happened because of the months of work you and the team put in, long before and long after the day itself.`;
+    }
+    case "attendance":
+    default:
+      return cap(`${also || "thank you "}for joining us at ${escapeHtml(ed.venueName)} for INSPIRE ${ed.year}${ed.theme ? `: <em>${escapeHtml(ed.theme)}</em>` : ""}. We hope the keynotes, presentations and workshops sparked ideas you'll carry into your own work.`);
+  }
+}
+
+const SUBJECT: Record<CertEmailLead, (year: number, many: boolean) => string> = {
+  award: (y) => `Congratulations: your INSPIRE ${y} prize certificate is ready`,
+  presentation_oral: (y, m) => `Thank you for presenting at INSPIRE ${y}: your certificate${m ? "s are" : " is"} ready`,
+  presentation_poster: (y, m) => `Thank you for presenting at INSPIRE ${y}: your certificate${m ? "s are" : " is"} ready`,
+  keynote: (y, m) => `Thank you for your keynote at INSPIRE ${y}: your certificate${m ? "s are" : " is"} ready`,
+  speaker: (y, m) => `Thank you for speaking at INSPIRE ${y}: your certificate${m ? "s are" : " is"} ready`,
+  workshop: (y, m) => `Thank you for leading a workshop at INSPIRE ${y}: your certificate${m ? "s are" : " is"} ready`,
+  judge: (y, m) => `Thank you for judging at INSPIRE ${y}: your certificate${m ? "s are" : " is"} ready`,
+  committee: (y, m) => `Thank you for making INSPIRE ${y} happen: your certificate${m ? "s are" : " is"} ready`,
+  attendance: (y, m) => `Your INSPIRE ${y} certificate${m ? "s are" : " is"} ready to download`,
+};
+
+export function certificateEmail(input: CertEmailInput) {
+  const certs = sorted(input.certs);
+  const many = certs.length > 1;
+  const lead = certificateEmailLead(certs);
+  const { ed, siteUrl } = input;
+  const hub = `${siteUrl}/portal/certificates`;
+  const site = siteUrl.replace(/^https?:\/\//, "");
+
+  // Thank them for the two parts of their day that mean most (attendance
+  // goes without saying once they presented, spoke or judged).
+  const parts: CertEmailCert[] = [];
+  for (const c of certs) {
+    if (parts.length === 2) break;
+    if (parts.some((p) => leadOf(p) === leadOf(c))) continue;
+    if (c.kind === "attendance" && parts.length) continue;
+    // A prize winner is already thanked for the presentation it was for.
+    if (c.kind === "presentation" && parts.some((p) => p.kind === "award" && p.detail.presentation === c.detail.presentation)) continue;
+    parts.push(c);
+  }
+
+  const paragraphs = [
+    `Dear ${escapeHtml(input.firstName?.trim() || "colleague")},`,
+    ...parts.map((c, i) => thanks(c, ed, i === 0)),
+    ...(input.note?.trim() ? [escapeHtml(input.note.trim()).replace(/\n/g, "<br>")] : []),
+    `Your ${many ? `${certs.length} certificates are` : "certificate is"} now live in My Hub and ready to download. ${many ? "Each is" : "It's"} signed by Prof Danny McLaughlin, Nadhisha Kesavan and Nevin Essel Boakye, and carries ${many ? "its own number" : "a unique number"} so anyone can confirm ${many ? "they're" : "it's"} genuine.`,
+  ];
+
+  const checklist = certs.map((c) => {
+    const w = certificateWording(c, ed);
+    const what = c.kind === "attendance" ? null : cleanTitle(c.detail.title);
+    return {
+      title: w.label,
+      detail: [what ? `“${what}”` : null, c.serial ? `Certificate no. ${c.serial}` : null].filter(Boolean).join(" · ") || undefined,
+    };
+  });
+
+  const tips = [
+    `<strong>Add it to LinkedIn</strong> in one click from My Hub. The certificate number and a link to check it are filled in for you.`,
+    `<strong>Use it on your CV and in your portfolio.</strong> Anyone can confirm it at <a href="${siteUrl}/verify" style="color:#1a3154;font-weight:600;">${site}/verify</a>.`,
+    `<strong>Check your name.</strong> If you'd like it printed differently, with an accent or a title such as Dr, change it in My Hub and download again.`,
+    `<strong>Print it</strong> in colour on A4 landscape, or keep the PDF. In My Hub you can also turn it over in 3D and watch the gold foil catch the light.`,
+  ];
+
+  const presenter = certs.some((c) => c.kind === "presentation" || c.kind === "award");
+  const closing = [
+    ...(input.feedbackFirst
+      ? [`If you haven't told us how the day went yet, My Hub will ask for two minutes of feedback first. It's how we make INSPIRE ${ed.year + 1} even better, and it opens the gallery of photos from the day too.`]
+      : [`Photos from the day are in the <a href="${siteUrl}/portal/gallery" style="color:#1a3154;font-weight:600;">gallery</a>, and you're welcome to add your own.`]),
+    ...(lead === "attendance" || presenter
+      ? [`Thinking about your next project? INSPIRE can help you get started with research of your own. Get in touch through My Hub any time.`]
+      : []),
+    `With warm thanks,<br>${input.sender ? `${escapeHtml(input.sender)}<br>` : ""}On behalf of the INSPIRE Lincoln organising committee`,
+  ];
+
+  const e = renderEmail({
+    siteUrl,
+    preheader: many ? `Your ${certs.length} certificates from INSPIRE ${ed.year} are ready to download, print and share.` : `Your certificate from INSPIRE ${ed.year} is ready to download, print and share.`,
+    eyebrow: `INSPIRE ${ed.year} · Certificates`,
+    heading: lead === "award" ? "Congratulations, and thank you" : many ? "Your certificates are ready" : "Your certificate is ready",
+    paragraphs,
+    checklist,
+    cta: { label: many ? "Download your certificates" : "Download your certificate", url: hub },
+    notes: [{ title: "Make the most of it", body: `<ul style="margin:0;padding-left:18px;">${tips.map((t) => `<li style="margin:0 0 6px;">${t}</li>`).join("")}</ul>` }],
+    closing,
+    footnote: `You're getting this because you took part in INSPIRE ${ed.year}. Sign in with the email address this was sent to.`,
+  });
+  return { subject: SUBJECT[lead](ed.year, many), lead, ...e };
+}

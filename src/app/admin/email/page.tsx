@@ -3,6 +3,7 @@ import { requireAccess } from "@/lib/auth";
 import { AdminHeader, Panel } from "@/components/admin/ui";
 import { BroadcastForm, DirectEmailForm } from "@/components/admin/committee-forms";
 import { ReminderForm } from "@/components/admin/reminder-form";
+import { CertificateEmailForm } from "@/components/admin/certificate-email-form";
 import { Notice } from "@/components/ui/notice";
 import { ACCOUNT_TYPE_LABEL } from "@/lib/accounts";
 import { emailConfigured } from "@/lib/email/resend";
@@ -18,7 +19,8 @@ export const maxDuration = 300;
 const when = (d: string) => new Date(d).toLocaleString("en-GB", { timeZone: "Europe/London", dateStyle: "medium", timeStyle: "short" });
 
 export default async function EmailPage() {
-  const { db } = await requireAccess("send_email", "/admin/email");
+  const { db, profile } = await requireAccess("send_email", "/admin/email");
+  const certificates = profile.access.owner || profile.access.can.manage_certificates;
   const [{ data: people }, { data: sent }, { data: directory }, notAccepted, templates] = await Promise.all([
     db.rpc("audience_counts"),
     db.from("email_broadcasts").select("*").order("created_at", { ascending: false }).limit(20),
@@ -49,6 +51,16 @@ export default async function EmailPage() {
         <Notice tone="warning" title="Email isn't set up yet">
           Add RESEND_API_KEY and EMAIL_FROM in Vercel, then redeploy. Until then you can draft and count recipients, but nothing is sent.
         </Notice>
+      )}
+      {certificates && (
+        <div id="certificates" className="scroll-mt-24">
+          <Panel title="Certificates are ready">
+            <p className="-mt-2 mb-5 text-sm text-slate-700">
+              Tell everyone with a certificate that it&apos;s ready to download. Each email thanks the person for what they did on the day: prize winners are congratulated, presenters thanked for their talk or poster by title, speakers, workshop leads, judges and the committee for their part, and delegates for coming. It lists all their certificates, links to My Hub, and explains how to add them to LinkedIn and how anyone can check them.
+            </p>
+            <CertificateEmailForm />
+          </Panel>
+        </div>
       )}
       <Panel title="Deadline reminders">
         <p className="-mt-2 mb-5 text-sm text-slate-700">

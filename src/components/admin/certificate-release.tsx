@@ -111,7 +111,7 @@ export function ReleaseControl({
         <div className="flex flex-wrap items-center gap-3 border-t border-success/20 bg-success/[0.05] px-4 py-3 sm:px-6">
           <CheckCircle2 aria-hidden className="size-5 text-success" />
           <p className="flex-1 text-sm text-ink">Let everyone know their certificate is ready, with thanks for their part on the day.</p>
-          <Link href="/admin/email?template=certificates" className={btn.secondary}>
+          <Link href="/admin/email#certificates" className={btn.secondary}>
             <Mail aria-hidden className="size-4" /> Write the email
           </Link>
         </div>

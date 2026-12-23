@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import {
-  ACESFilmicToneMapping,
   BoxGeometry,
   CanvasTexture,
   Color,
@@ -14,6 +13,7 @@ import {
   MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
+  NeutralToneMapping,
   NoColorSpace,
   PerspectiveCamera,
   PlaneGeometry,
@@ -54,24 +54,26 @@ export function Certificate3D({
   serial,
   label,
   onState,
-  handle,
+  onControls,
 }: {
   serial: string;
   /** Read out to screen readers. */
   label: string;
   onState?: (s: ViewerState) => void;
-  handle?: React.RefObject<Certificate3DHandle | null>;
+  /** Called with the turn-over and face-me controls once it's set up, and null when it goes. */
+  onControls?: (c: Certificate3DHandle | null) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
-  const [state, setState] = useState<ViewerState>("loading");
   const report = useRef(onState);
-  report.current = onState;
+  const controls = useRef(onControls);
+  useEffect(() => {
+    report.current = onState;
+    controls.current = onControls;
+  });
 
   useEffect(() => {
-    report.current?.(state);
-  }, [state]);
-
-  useEffect(() => {
+    const setState = (s: ViewerState) => report.current?.(s);
+    setState("loading");
     const el = host.current;
     if (!el) return;
     let disposed = false;
@@ -87,8 +89,9 @@ export function Certificate3D({
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = SRGBColorSpace;
-    renderer.toneMapping = ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    // Neutral tone mapping keeps the navy and gold true to the printed colours.
+    renderer.toneMapping = NeutralToneMapping;
+    renderer.toneMappingExposure = 1;
     renderer.setClearColor(0x000000, 0);
     const canvas = renderer.domElement;
     canvas.style.display = "block";
@@ -109,17 +112,17 @@ export function Certificate3D({
     room.dispose();
     pmrem.dispose();
     scene.environment = env;
-    scene.environmentIntensity = 0.85;
+    scene.environmentIntensity = 0.72;
     cleanups.push(() => env.dispose());
 
     const camera = new PerspectiveCamera(26, 1, 0.01, 10);
     camera.position.set(0, 0, 0.62);
 
     // A key light that follows the pointer, so the foil glints where you look.
-    const key = new DirectionalLight(0xfff4e0, 1.5);
+    const key = new DirectionalLight(0xfff4e0, 1.2);
     key.position.set(0.4, 0.5, 1);
     scene.add(key);
-    const fill = new DirectionalLight(0xdbe8ff, 0.35);
+    const fill = new DirectionalLight(0xdbe8ff, 0.25);
     fill.position.set(-0.6, -0.3, 0.7);
     scene.add(fill);
 
@@ -153,8 +156,8 @@ export function Certificate3D({
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       // Fit the sheet, with room to turn, whatever the shape of the box.
-      const fitH = (H * 1.28) / 2 / Math.tan((camera.fov * Math.PI) / 360);
-      const fitW = (W * 1.2) / 2 / Math.tan((camera.fov * Math.PI) / 360) / camera.aspect;
+      const fitH = (H * 1.42) / 2 / Math.tan((camera.fov * Math.PI) / 360);
+      const fitW = (W * 1.32) / 2 / Math.tan((camera.fov * Math.PI) / 360) / camera.aspect;
       camera.position.z = Math.max(fitH, fitW);
       camera.updateProjectionMatrix();
       wake();
@@ -342,8 +345,8 @@ export function Certificate3D({
     el.addEventListener("keydown", keyDown);
     cleanups.push(() => el.removeEventListener("keydown", keyDown));
 
-    if (handle) {
-      handle.current = {
+    {
+      controls.current?.({
         flip: () => {
           rest = { yaw: rest.yaw + Math.PI, pitch: 0 };
           lastInput = performance.now();
@@ -355,10 +358,8 @@ export function Certificate3D({
           lastInput = performance.now();
           wake();
         },
-      };
-      cleanups.push(() => {
-        handle.current = null;
       });
+      cleanups.push(() => controls.current?.(null));
     }
 
     // ---- The sheet ---------------------------------------------------------------
@@ -410,7 +411,7 @@ export function Certificate3D({
           const f = px.data[i] / 255; // 1 where it's foil
           const grain = rand();
           rm.data[i] = 255;
-          rm.data[i + 1] = Math.round(255 * (0.62 + grain * 0.08 - f * 0.4)); // paper ~0.65, foil ~0.25
+          rm.data[i + 1] = Math.round(255 * (0.82 + grain * 0.08 - f * 0.6)); // paper ~0.85 (matt), foil ~0.25
           rm.data[i + 2] = Math.round(255 * f);
           rm.data[i + 3] = 255;
           const hgt = 128 + grain * 10 - f * 40; // foil is stamped into the card
@@ -436,8 +437,9 @@ export function Certificate3D({
           metalnessMap: rmTex,
           bumpMap: bumpTex,
           bumpScale: 0.55,
-          sheen: 0.35,
-          sheenRoughness: 0.8,
+          specularIntensity: 0.5,
+          sheen: 0.15,
+          sheenRoughness: 0.9,
           sheenColor: new Color(0xffffff),
         });
         const backMat = new MeshStandardMaterial({ map: backTex, roughness: 0.72, metalness: 0 });
@@ -485,7 +487,7 @@ export function Certificate3D({
       disposed = true;
       for (const c of cleanups.reverse()) c();
     };
-  }, [serial, handle]);
+  }, [serial]);
 
   return (
     <div

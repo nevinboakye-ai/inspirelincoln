@@ -63,12 +63,12 @@ export default async function CertificatesAdminPage() {
         }
         actions={
           <>
-            <Link href="/admin/email?template=certificates" className={btn.secondary}>
+            <Link href="/admin/email#certificates" className={btn.secondary}>
               <Mail aria-hidden className="size-4" /> Email everyone
             </Link>
-            <a href="/admin/certificates/export" className={btn.secondary}>
+            <Link href="/admin/certificates/export" prefetch={false} className={btn.secondary}>
               <Download aria-hidden className="size-4" /> List (CSV)
-            </a>
+            </Link>
             <Link href="/verify" className={btn.secondary} target="_blank">
               <ShieldCheck aria-hidden className="size-4" /> Check page
             </Link>
