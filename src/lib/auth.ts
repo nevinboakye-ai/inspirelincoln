@@ -35,6 +35,8 @@ export interface Profile {
   networkEmailAsked: boolean;
   /** Oral and poster presenters: shown on the public Presenters page. */
   publicOralListed: boolean;
+  /** Their slides or poster on the public Slides & posters page: true yes, false no, null not answered (shown). */
+  sharePresentation: boolean | null;
   /** Appear on the delegate network at all. */
   /** Private code in their Delegate Card QR (null until the card code migration is run). */
   cardCode: string | null;
@@ -119,6 +121,7 @@ export const getCurrentUser = cache(async () => {
     // Before setup SQL 28 the column is missing: treat sharers as asked, so nobody is asked twice once it runs.
     networkEmailAsked: Boolean(p?.network_email_asked ?? p?.network_show_email),
     publicOralListed: p?.public_oral_listed ?? true,
+    sharePresentation: typeof p?.share_presentation === "boolean" ? p.share_presentation : null,
     cardCode: p?.card_code ?? null,
     cardShared: p?.card_shared ?? true,
     avatarPath: p?.avatar_path ?? null,

@@ -4,6 +4,7 @@ import { createPublicClient } from "@/lib/supabase/server";
 import * as seed from "@/content/seed";
 import { signAvatars } from "@/lib/avatar";
 import { isAward } from "@/lib/awards";
+import { previewKind } from "@/lib/judging";
 import { teamLabel } from "@/lib/committee";
 import type {
   AbstractConfig,
@@ -15,6 +16,7 @@ import type {
   MapPlace,
   MapPlaceKind,
   StudentPresenter,
+  Presentation,
   Opportunity,
   Partner,
   Resource,
@@ -242,6 +244,69 @@ export const getStudentPresenters = cache(async (): Promise<StudentPresenter[]> 
     award: isAward(r.award) ? r.award : null,
     citation: r.citation?.trim() || null,
   }));
+});
+
+type PresentationRow = {
+  presenter_id: string;
+  kind: "oral" | "poster";
+  full_name: string;
+  institution: string | null;
+  year_of_study: string | null;
+  title: string | null;
+  bio: string | null;
+  avatar_path: string | null;
+  room_name: string | null;
+  talk: number | null;
+  award: string | null;
+  citation: string | null;
+  file_name: string;
+  file_type: string;
+  file_size: number;
+  submitted_at: string | null;
+};
+
+/**
+ * The slides and posters on the public Slides & posters page, in the
+ * Presenters page's order (talks in running order, then posters by name).
+ * The database decides what is shown: only presenters on the Presenters
+ * page, minus anyone who took their work off in My Hub, and nothing at all
+ * until the site owner switches the section on. Empty before the setup SQL.
+ */
+export const getPresentations = cache(async (): Promise<Presentation[]> => {
+  const db = createPublicClient();
+  if (!db) return seed.seedPresentations;
+  const { data, error } = await db.rpc("public_presentations");
+  if (error) {
+    if (error.code !== "PGRST202") logError("presentations", error);
+    return [];
+  }
+  const rows = (data ?? []) as PresentationRow[];
+  const photos = await signAvatars(db, rows.map((r) => r.avatar_path));
+  const out: Presentation[] = [];
+  for (const r of rows) {
+    const view = previewKind(r.file_type ?? "", r.file_name ?? "");
+    if (!view) continue;
+    out.push({
+      key: `${r.kind}-${r.presenter_id}`,
+      kind: r.kind === "poster" ? "poster" : "oral",
+      presenterId: String(r.presenter_id),
+      fullName: r.full_name,
+      institution: filled(r.institution),
+      yearOfStudy: filled(r.year_of_study),
+      title: filled(r.title),
+      bio: filled(r.bio),
+      photoUrl: r.avatar_path ? (photos.get(r.avatar_path) ?? null) : null,
+      roomName: filled(r.room_name),
+      talk: r.talk ?? null,
+      award: isAward(r.award) ? r.award : null,
+      citation: filled(r.citation),
+      fileName: r.file_name,
+      view,
+      fileSize: Number(r.file_size) || 0,
+      submittedAt: r.submitted_at,
+    });
+  }
+  return out;
 });
 
 export const getWorkshops = cache(async (): Promise<Workshop[]> => {
@@ -531,6 +596,14 @@ export const getConferenceBundle = cache(async () => {
 });
 
 /** Whether the public website is open (the owner's switch). Open if the switch can't be read. */
+/** Whether the site owner has switched on the Slides & posters section (menus only link to it then). */
+export const getWorkOpen = cache(async (): Promise<boolean> => {
+  const db = createPublicClient();
+  if (!db) return seed.seedPresentations.length > 0;
+  const { data, error } = await db.from("site_switches").select("enabled").eq("key", "presentation_library").maybeSingle();
+  return !error && Boolean(data?.enabled);
+});
+
 export const getSiteOpen = cache(async (): Promise<boolean> => {
   const db = createPublicClient();
   if (!db) return true;

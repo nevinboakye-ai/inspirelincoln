@@ -18,6 +18,7 @@ import type {
   Session,
   ShowcaseItem,
   StudentPresenter,
+  Presentation,
   Speaker,
   Sponsor,
   TimelineEvent,
@@ -183,6 +184,7 @@ export const seedSpeakers: Speaker[] = [];
 
 /** Accepted oral and poster presenters come from accounts, so there are none without Supabase. */
 export const seedStudentPresenters: StudentPresenter[] = [];
+export const seedPresentations: Presentation[] = [];
 
 export const seedWorkshops: Workshop[] = [
   {

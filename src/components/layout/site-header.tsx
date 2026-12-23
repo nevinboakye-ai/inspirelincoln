@@ -3,6 +3,7 @@ import { AnimatePresence, m } from "motion/react";
 import {
   ArrowUpRight,
   CalendarDays,
+  FileText,
   Home,
   Images,
   Info,
@@ -25,17 +26,21 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Announcement } from "@/lib/types";
-import { FOOTER_LINKS, NAV } from "@/lib/site";
+import { FOOTER_LINKS, NAV, WORK_HREF } from "@/lib/site";
 import { cn } from "@/lib/cn";
 import { Logo } from "./logo";
 import { openCommandPalette } from "./search-launcher";
 import { hasSessionCookie } from "@/lib/supabase/session-hint";
 import { useScrollLock } from "@/lib/scroll-lock";
 
+/** Pages with a link of their own inside a section, so the section's link isn't lit up there too. */
+const NESTED = ["/presenters/work"];
+
 function isActive(pathname: string, href: string) {
   // Links to a part of a page (Winners) never show as the current page.
   if (href.includes("#")) return false;
   const path = href.split("#")[0];
+  if (NESTED.some((n) => n !== path && n.startsWith(`${path}/`) && (pathname === n || pathname.startsWith(`${n}/`)))) return false;
   return path === "/"
     ? pathname === "/"
     : pathname === path || pathname.startsWith(`${path}/`);
@@ -45,10 +50,13 @@ export function SiteHeader({
   edition,
   ribbon,
   siteOpen = true,
+  workOpen = false,
 }: {
   edition: { year: number; date: string };
   ribbon: Announcement | null;
   siteOpen?: boolean;
+  /** The Slides & posters section is switched on. */
+  workOpen?: boolean;
 }) {
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
@@ -150,7 +158,7 @@ export function SiteHeader({
               className={cn("ml-auto hidden", !closed && "lg:block")}
             >
               <ul className="flex items-center gap-1">
-                {NAV.map((item) => {
+                {NAV.filter((item) => workOpen || item.href !== WORK_HREF).map((item) => {
                   const active = isActive(pathname, item.href);
                   if (item.href.includes("#winners"))
                     return (
@@ -244,6 +252,7 @@ export function SiteHeader({
         onClose={() => setMenuOpen(false)}
         pathname={pathname}
         member={member}
+        workOpen={workOpen}
       />
       {!pathname.startsWith("/admin") && !pathname.startsWith("/judge") && !inAuth && !closed && (
         <BottomBar pathname={pathname} />
@@ -312,11 +321,13 @@ function MobileMenu({
   onClose,
   pathname,
   member,
+  workOpen,
 }: {
   open: boolean;
   onClose: () => void;
   pathname: string;
   member: boolean;
+  workOpen: boolean;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -347,6 +358,7 @@ function MobileMenu({
   const tiles = [
     { label: "Winners", href: "/presenters#winners", icon: Trophy, hot: true },
     { label: "Presenters", href: "/presenters", icon: Presentation },
+    ...(workOpen ? [{ label: "Slides & posters", href: WORK_HREF, icon: FileText }] : []),
     { label: "Speakers", href: "/speakers", icon: Mic },
     { label: "Workshops", href: "/workshops", icon: Shapes },
     { label: "Gallery", href: "/gallery", icon: Images },

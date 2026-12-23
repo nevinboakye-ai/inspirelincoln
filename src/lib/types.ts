@@ -144,6 +144,33 @@ export interface StudentPresenter {
   citation: string | null;
 }
 
+/**
+ * A presenter's slides or poster on the public Slides & posters page. The
+ * file itself is private; the browser asks /api/presentations/<key> for a
+ * link that lasts an hour.
+ */
+export interface Presentation {
+  /** `oral-<presenter id>` or `poster-<presenter id>`, as in the Presenters page's ?open= links. */
+  key: string;
+  kind: "oral" | "poster";
+  presenterId: string;
+  fullName: string;
+  institution: string | null;
+  yearOfStudy: string | null;
+  title: string | null;
+  bio: string | null;
+  photoUrl: string | null;
+  roomName: string | null;
+  talk: number | null;
+  award: Award | null;
+  citation: string | null;
+  fileName: string;
+  /** How the browser shows it: drawn page by page, as a picture, or through Microsoft's viewer. */
+  view: "pdf" | "image" | "office";
+  fileSize: number;
+  submittedAt: string | null;
+}
+
 export interface Workshop {
   id: string;
   slug: string;

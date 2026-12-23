@@ -111,7 +111,7 @@ export function Medal({ award, size = "lg" }: { award: Award; size?: "sm" | "lg"
 }
 
 /** "Best poster · Winner", as a small metal ribbon. */
-export function AwardChip({ p, className }: { p: Winner; className?: string }) {
+export function AwardChip({ p, className }: { p: Pick<Winner, "award">; className?: string }) {
   return (
     <span className={cn("award-metal award-sheen relative inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.7rem] font-bold uppercase tracking-[0.12em] text-midnight shadow-sm", metalClass(p.award), className)}>
       <Trophy aria-hidden className="relative z-[2] size-3.5" />
