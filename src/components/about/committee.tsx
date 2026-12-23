@@ -6,7 +6,7 @@ import { ArrowUpRight, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import type { CommitteeMember } from "@/lib/types";
 import { SpeakerPortrait } from "@/components/speakers/speaker-portrait";
-import { committeeHref } from "@/lib/committee";
+import { byTeam, committeeHref } from "@/lib/committee";
 import { cn } from "@/lib/cn";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -48,29 +48,41 @@ export function ExecutiveCommittee({ members }: { members: CommitteeMember[] }) 
   );
 }
 
-/** The supporting committee as a lighter grid, kept apart from the executive. */
+/** The supporting committee, team by team, as a lighter grid kept apart from the executive. */
 export function SupportingCommittee({ members }: { members: CommitteeMember[] }) {
   if (!members.length) return null;
+  const teams = byTeam(members);
   return (
-    <Group id="supporting" title="Supporting committee" blurb="The wider team who made the day happen, across academic, publicity, finance and logistics." count={members.length}>
-      <ul className="mt-4 grid gap-2.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
-        {members.map((p, i) => (
-          <m.li key={p.id} initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.5, delay: (i % 3) * 0.06, ease: EASE }}>
-            <Link
-              href={committeeHref(p)}
-              className="group flex h-full items-center gap-3 rounded-xl border border-navy/10 bg-white p-2.5 transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-0.5 hover:border-navy/20 hover:shadow-[0_20px_40px_-28px_rgb(26_49_84/0.6)] sm:gap-4 sm:p-3"
-            >
-              <CommitteePhoto member={p} sizes="80px" className="size-16 shrink-0 rounded-xl sm:size-20 [&>span]:text-2xl" />
-              <span className="min-w-0 flex-1">
-                <span className="block font-display text-[1.05rem] leading-tight text-ink sm:text-lg">{p.name}</span>
-                <span className="mt-0.5 line-clamp-2 text-[0.78rem] font-semibold leading-snug text-electric-600">{p.role}</span>
-                {p.institution && <span className="mt-0.5 line-clamp-1 text-xs text-slate-700">{p.institution}</span>}
-              </span>
-              <ChevronRight aria-hidden className="size-4 shrink-0 text-slate transition-transform group-hover:translate-x-0.5" />
-            </Link>
-          </m.li>
+    <Group id="supporting" title="Supporting committee" blurb="The academic, publicity, finance and logistics teams who made the day happen." count={members.length}>
+      <div className="mt-5 space-y-7 sm:mt-8 sm:space-y-10">
+        {teams.map((t) => (
+          <section key={t.key} aria-labelledby={`team-${t.key}`}>
+            <h3 id={`team-${t.key}`} className="flex items-center gap-3 font-ui text-xs font-semibold uppercase tracking-[0.2em] text-electric-600">
+              {t.label}
+              <span className="h-px flex-1 bg-navy/10" aria-hidden />
+              <span className="tabular-nums text-slate">{t.members.length}</span>
+            </h3>
+            <ul className="mt-3 grid gap-2.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+              {t.members.map((p, i) => (
+                <m.li key={p.id} initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.5, delay: (i % 3) * 0.06, ease: EASE }}>
+                  <Link
+                    href={committeeHref(p)}
+                    className="group flex h-full items-center gap-3 rounded-xl border border-navy/10 bg-white p-2.5 transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-0.5 hover:border-navy/20 hover:shadow-[0_20px_40px_-28px_rgb(26_49_84/0.6)] sm:gap-4 sm:p-3"
+                  >
+                    <CommitteePhoto member={p} sizes="80px" className="size-16 shrink-0 rounded-xl sm:size-20 [&>span]:text-2xl" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-display text-[1.05rem] leading-tight text-ink sm:text-lg">{p.name}</span>
+                      <span className="mt-0.5 line-clamp-2 text-[0.78rem] font-semibold leading-snug text-electric-600">{p.role}</span>
+                      {(p.institution || p.yearOfStudy) && <span className="mt-0.5 line-clamp-1 text-xs text-slate-700">{[p.institution, p.yearOfStudy].filter(Boolean).join(" · ")}</span>}
+                    </span>
+                    <ChevronRight aria-hidden className="size-4 shrink-0 text-slate transition-transform group-hover:translate-x-0.5" />
+                  </Link>
+                </m.li>
+              ))}
+            </ul>
+          </section>
         ))}
-      </ul>
+      </div>
     </Group>
   );
 }
@@ -97,6 +109,15 @@ function Group({ id, title, blurb, count, children }: { id: string; title: strin
 /** A committee photo framed from the top, so heads are never cropped; a monogram when there is none. */
 export function CommitteePhoto({ member, className, sizes, priority = false }: { member: CommitteeMember; className?: string; sizes: string; priority?: boolean }) {
   if (!member.photoUrl) return <SpeakerPortrait name={member.name} url={null} className={className} />;
+  // Team members' account photos are short-lived signed links, which the image optimiser can't fetch.
+  if (member.photoUrl.includes("/object/sign/")) {
+    return (
+      <div className={cn("relative overflow-hidden bg-navy-700", className)}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={member.photoUrl} alt={`${member.name}, ${member.role}`} loading={priority ? "eager" : "lazy"} decoding="async" className="absolute inset-0 size-full object-cover object-top" />
+      </div>
+    );
+  }
   return (
     <div className={cn("relative overflow-hidden bg-navy-700", className)}>
       <Image src={member.photoUrl} alt={`${member.name}, ${member.role}`} fill sizes={sizes} priority={priority} className="object-cover object-top" />

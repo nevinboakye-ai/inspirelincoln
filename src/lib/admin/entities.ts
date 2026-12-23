@@ -223,7 +223,7 @@ export const ENTITIES: EntityDef[] = [
   },
   {
     key: "committee", area: "edit_committee", table: "committee_members", label: "Committee", singular: "committee member",
-    description: "The committee on the About page: the executive committee, then the supporting committee. Each person gets a profile page of their own.",
+    description: "The committee on the About page: the executive committee first, the supporting committee lower down. Each person gets a profile page with their contributions. Team members are added from their accounts; a blank photo, institution or biography uses the one from their account.",
     titleField: "name", listColumns: ["committee_group", "role", "institution", "published"], orderBy: [{ column: "sort" }],
     revalidate: ["/about", "/about/committee/[slug]"],
     fields: [

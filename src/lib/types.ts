@@ -242,6 +242,9 @@ export interface CommitteeMember {
   group: CommitteeGroup;
   /** What they did for INSPIRE, one per line. Written for the executive committee. */
   contributions: string | null;
+  /** The supporting committee team, such as "academic_team". Null for the executive. */
+  team: string | null;
+  yearOfStudy?: string | null;
   institution: string | null;
   bio: string | null;
   photoUrl: string | null;
