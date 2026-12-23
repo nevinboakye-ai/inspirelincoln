@@ -1,88 +1,105 @@
 "use client";
 import Image from "next/image";
-import { AnimatePresence, m as motion } from "motion/react";
-import { ExternalLink, Plus } from "lucide-react";
-import { useState } from "react";
+import Link from "next/link";
+import { m } from "motion/react";
+import { ArrowUpRight, ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
 import type { CommitteeMember } from "@/lib/types";
 import { SpeakerPortrait } from "@/components/speakers/speaker-portrait";
+import { committeeHref } from "@/lib/committee";
 import { cn } from "@/lib/cn";
 
-const NUMERALS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+const EASE = [0.16, 1, 0.3, 1] as const;
 
-/** Portrait directory of the committee. Profiles are managed in /admin. */
-export function CommitteeDirectory({ members }: { members: CommitteeMember[] }) {
-  const [open, setOpen] = useState<string | null>(null);
+/**
+ * The executive committee as large portrait cards. Every card opens that
+ * person's own profile page. Profiles are managed in /admin.
+ */
+export function ExecutiveCommittee({ members }: { members: CommitteeMember[] }) {
   if (!members.length) {
     return (
-      <div className="rounded-[3px] border border-dashed border-navy/20 bg-white p-10 text-center">
+      <div className="rounded-2xl border border-dashed border-navy/20 bg-white p-10 text-center">
         <p className="font-display text-xl font-medium text-ink">Committee profiles coming soon</p>
         <p className="mx-auto mt-2 max-w-md text-slate-700">The INSPIRE committee will be introduced here once profiles have been approved.</p>
       </div>
     );
   }
   return (
-    <ul className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 sm:gap-x-5 sm:gap-y-8 lg:grid-cols-5">
-      {members.map((m, i) => {
-        const isOpen = open === m.id;
-        const hasMore = Boolean(m.bio) || m.links.length > 0;
-        return (
-          <li key={m.id} className="group">
-            <div className="relative aspect-[4/5] overflow-hidden bg-paper-200">
-              {m.photoUrl ? (
-                <Image
-                  src={m.photoUrl}
-                  alt={`${m.name}, ${m.role}`}
-                  fill
-                  sizes="(min-width: 1024px) 20vw, (min-width: 640px) 33vw, 50vw"
-                  className="object-cover object-top grayscale-[35%] transition duration-700 ease-[var(--ease-out-expo)] group-hover:scale-[1.03] group-hover:grayscale-0"
-                />
-              ) : (
-                <SpeakerPortrait name={m.name} url={null} className="absolute inset-0" />
-              )}
-              <span aria-hidden className="absolute left-0 top-0 bg-navy px-2.5 py-1.5 font-display text-sm italic text-paper">
-                {NUMERALS[i] ?? i + 1}
+    <Group id="executive" title="Executive committee" blurb="The students who lead INSPIRE and organised this year's conference." count={members.length}>
+      <ul className="mt-4 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+        {members.map((p, i) => (
+          <m.li key={p.id} initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.6, delay: (i % 4) * 0.08, ease: EASE }}>
+            <Link href={committeeHref(p)} className="group relative block overflow-hidden rounded-2xl bg-midnight text-paper">
+              <CommitteePhoto member={p} priority={i < 4} sizes="(min-width: 1024px) 25vw, 50vw" className="aspect-[3/4] transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:scale-[1.04] sm:aspect-[4/5]" />
+              <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-midnight via-midnight/30 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 p-3 sm:p-5">
+                <span className="block font-ui text-[0.62rem] font-semibold uppercase leading-snug tracking-[0.16em] text-gold-300 sm:text-xs">{p.role}</span>
+                <span className="mt-1 block font-display text-[1.05rem] leading-tight sm:text-2xl">{p.name}</span>
+                {p.institution && <span className="mt-1 line-clamp-1 text-[0.7rem] leading-snug text-paper/75 sm:text-sm">{p.institution}</span>}
+                <span className="mt-2 inline-flex items-center gap-1 text-[0.72rem] font-semibold text-paper/85 transition-colors group-hover:text-gold-300 sm:mt-3 sm:text-sm">
+                  View profile <ArrowUpRight aria-hidden className="size-3.5 transition-transform group-hover:-translate-y-0.5" />
+                </span>
+              </div>
+            </Link>
+          </m.li>
+        ))}
+      </ul>
+    </Group>
+  );
+}
+
+/** The supporting committee as a lighter grid, kept apart from the executive. */
+export function SupportingCommittee({ members }: { members: CommitteeMember[] }) {
+  if (!members.length) return null;
+  return (
+    <Group id="supporting" title="Supporting committee" blurb="The wider team who made the day happen, across academic, publicity, finance and logistics." count={members.length}>
+      <ul className="mt-4 grid gap-2.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+        {members.map((p, i) => (
+          <m.li key={p.id} initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.5, delay: (i % 3) * 0.06, ease: EASE }}>
+            <Link
+              href={committeeHref(p)}
+              className="group flex h-full items-center gap-3 rounded-xl border border-navy/10 bg-white p-2.5 transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-0.5 hover:border-navy/20 hover:shadow-[0_20px_40px_-28px_rgb(26_49_84/0.6)] sm:gap-4 sm:p-3"
+            >
+              <CommitteePhoto member={p} sizes="80px" className="size-16 shrink-0 rounded-xl sm:size-20 [&>span]:text-2xl" />
+              <span className="min-w-0 flex-1">
+                <span className="block font-display text-[1.05rem] leading-tight text-ink sm:text-lg">{p.name}</span>
+                <span className="mt-0.5 line-clamp-2 text-[0.78rem] font-semibold leading-snug text-electric-600">{p.role}</span>
+                {p.institution && <span className="mt-0.5 line-clamp-1 text-xs text-slate-700">{p.institution}</span>}
               </span>
-            </div>
-            <div className="mt-3 border-t border-navy/15 pt-2.5">
-              <p className="font-display text-xl leading-tight text-ink">{m.name}</p>
-              <p className="mt-1 font-ui text-[0.7rem] font-semibold uppercase tracking-[0.2em] text-electric-600">{m.role}</p>
-              {m.institution && <p className="mt-1 text-sm text-slate">{m.institution}</p>}
-              {hasMore && (
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  aria-controls={`cm-${m.id}`}
-                  onClick={() => setOpen(isOpen ? null : m.id)}
-                  className="mt-2 inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-ink"
-                >
-                  <Plus aria-hidden className={cn("size-4 transition-transform", isOpen && "rotate-45")} /> {isOpen ? "Less" : "More"}
-                  <span className="sr-only"> about {m.name}</span>
-                </button>
-              )}
-              <AnimatePresence initial={false}>
-                {isOpen && (
-                  <motion.div id={`cm-${m.id}`} initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} className="overflow-hidden">
-                    <div className="pt-2 text-[0.95rem] leading-relaxed text-slate-700">
-                      {m.bio}
-                      {m.links.length > 0 && (
-                        <ul className="mt-3 flex flex-wrap gap-3">
-                          {m.links.map((l) => (
-                            <li key={l.url}>
-                              <a href={l.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-medium text-electric-600">
-                                {l.label} <ExternalLink aria-hidden className="size-3.5" />
-                              </a>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
+              <ChevronRight aria-hidden className="size-4 shrink-0 text-slate transition-transform group-hover:translate-x-0.5" />
+            </Link>
+          </m.li>
+        ))}
+      </ul>
+    </Group>
+  );
+}
+
+function Group({ id, title, blurb, count, children }: { id: string; title: string; blurb: string; count: number; children: ReactNode }) {
+  return (
+    <section aria-labelledby={`committee-${id}`}>
+      <div className="flex items-end justify-between gap-4 border-b border-navy/10 pb-2.5">
+        <div>
+          <h2 id={`committee-${id}`} className="font-display text-2xl font-normal text-ink sm:text-3xl">
+            {title}
+          </h2>
+          <p className="mt-0.5 text-sm text-slate-700">{blurb}</p>
+        </div>
+        <span aria-hidden className="font-display text-3xl font-light tabular-nums text-slate/60 sm:text-4xl">
+          {String(count).padStart(2, "0")}
+        </span>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** A committee photo framed from the top, so heads are never cropped; a monogram when there is none. */
+export function CommitteePhoto({ member, className, sizes, priority = false }: { member: CommitteeMember; className?: string; sizes: string; priority?: boolean }) {
+  if (!member.photoUrl) return <SpeakerPortrait name={member.name} url={null} className={className} />;
+  return (
+    <div className={cn("relative overflow-hidden bg-navy-700", className)}>
+      <Image src={member.photoUrl} alt={`${member.name}, ${member.role}`} fill sizes={sizes} priority={priority} className="object-cover object-top" />
+    </div>
   );
 }

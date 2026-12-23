@@ -387,6 +387,9 @@ export const getCommittee = cache(async (): Promise<CommitteeMember[]> => {
     id: String(r.id),
     name: String(r.name),
     role: String(r.role),
+    // Before the committee profiles migration, every row is the executive.
+    group: r.committee_group === "supporting" ? "supporting" : "executive",
+    contributions: str(r.contributions),
     institution: str(r.institution),
     bio: str(r.bio),
     photoUrl: str(r.photo_url),

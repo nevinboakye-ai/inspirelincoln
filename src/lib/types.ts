@@ -232,10 +232,16 @@ export interface Sponsor {
   onCard: boolean;
 }
 
+export type CommitteeGroup = "executive" | "supporting";
+
 export interface CommitteeMember {
   id: string;
   name: string;
   role: string;
+  /** The executive committee, or the supporting committee. */
+  group: CommitteeGroup;
+  /** What they did for INSPIRE, one per line. Written for the executive committee. */
+  contributions: string | null;
   institution: string | null;
   bio: string | null;
   photoUrl: string | null;
