@@ -2,7 +2,9 @@
 
 import { useEffect, useRef } from "react";
 import {
+  BoxGeometry,
   CanvasTexture,
+  Color,
   DirectionalLight,
   Group,
   LinearFilter,
@@ -10,6 +12,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
+  MeshStandardMaterial,
   NeutralToneMapping,
   NoColorSpace,
   PerspectiveCamera,
@@ -23,11 +26,12 @@ import {
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { certificateImage } from "./load-art";
-import { buildFrame, frameOuter } from "./frame";
 
 /** A4 landscape, in metres. */
 const W = 0.297;
 const H = 0.21;
+/** Card stock, a little thicker than life so the edge catches the light. */
+const DEPTH = 0.0011;
 
 export type ViewerState = "loading" | "ready" | "failed";
 
@@ -40,10 +44,7 @@ export interface Certificate3DHandle {
 }
 
 /** How far in you can zoom: enough to read the microtext round the card. */
-export const MAX_ZOOM = 8;
-
-/** The framed certificate's outside size. */
-const OUTER = frameOuter({ w: W, h: H });
+export const MAX_ZOOM = 5;
 
 /**
  * The certificate as a sheet of card you can turn in your hands. Drag (or
@@ -158,9 +159,9 @@ export function Certificate3D({
       return new CanvasTexture(c);
     })();
     const shadowMat = new MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false });
-    const shadow = new Mesh(new PlaneGeometry(OUTER.w * 1.3, OUTER.h * 0.45), shadowMat);
+    const shadow = new Mesh(new PlaneGeometry(W * 1.35, H * 0.55), shadowMat);
     shadow.rotation.x = -Math.PI / 2;
-    shadow.position.set(0, -OUTER.h / 2 - 0.03, 0);
+    shadow.position.set(0, -H / 2 - 0.035, 0);
     scene.add(shadow);
 
     const sheet = new Group();
@@ -181,8 +182,8 @@ export function Certificate3D({
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       // Fit the sheet, with room to turn, whatever the shape of the box.
-      const fitH = (OUTER.h * 1.3) / 2 / tanHalf;
-      const fitW = (OUTER.w * 1.22) / 2 / tanHalf / camera.aspect;
+      const fitH = (H * 1.42) / 2 / tanHalf;
+      const fitW = (W * 1.32) / 2 / tanHalf / camera.aspect;
       baseZ = Math.max(fitH, fitW);
       placeCamera();
       camera.updateProjectionMatrix();
@@ -298,8 +299,8 @@ export function Certificate3D({
     // ---- Zoom ----------------------------------------------------------------------
     // Keeps the view over the sheet: the further in, the further you can look around.
     const clampPan = () => {
-      const sx = (OUTER.w / 2) * (1 - 1 / target.z);
-      const sy = (OUTER.h / 2) * (1 - 1 / target.z);
+      const sx = (W / 2) * (1 - 1 / target.z) * 1.08;
+      const sy = (H / 2) * (1 - 1 / target.z) * 1.12;
       target.x = Math.max(-sx, Math.min(sx, target.x));
       target.y = Math.max(-sy, Math.min(sy, target.y));
     };
@@ -464,7 +465,7 @@ export function Certificate3D({
       else {
         const at = ndc(e.clientX, e.clientY);
         rot.yaw = ((rot.yaw % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
-        zoomAt(3, at.nx, at.ny);
+        zoomAt(2.5, at.nx, at.ny);
       }
     };
     canvas.addEventListener("dblclick", dbl);
@@ -562,16 +563,29 @@ export function Certificate3D({
         const front = await certificateImage(serial, "colour");
         if (disposed) return;
         const frontTex = texture(paint(front, texW, texH), true);
-        const frontMat = new MeshPhysicalMaterial({ map: frontTex, roughness: 0.85, metalness: 0, specularIntensity: 0.5 });
-        // The certificate lies flat behind glass, so a plane is enough.
-        const geo = new PlaneGeometry(W, H);
-        sheet.add(new Mesh(geo, frontMat));
-        const frame = buildFrame({ w: W, h: H });
-        sheet.add(frame.group);
+        const frontMat = new MeshPhysicalMaterial({
+          map: frontTex,
+          roughness: 0.85,
+          metalness: 0,
+          specularIntensity: 0.5,
+          sheen: 0.15,
+          sheenRoughness: 0.9,
+          sheenColor: new Color(0xffffff),
+        });
+        const backMat = new MeshStandardMaterial({ color: 0xf3f1ea, roughness: 0.72, metalness: 0 });
+        const edgeMat = new MeshStandardMaterial({ color: 0xf3f1ea, roughness: 0.85, metalness: 0 });
+        // A box bent very slightly, as a sheet of card is when you hold it.
+        const geo = new BoxGeometry(W, H, DEPTH, 96, 8, 1);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i) / (W / 2);
+          pos.setZ(i, pos.getZ(i) - 0.006 * x * x);
+        }
+        geo.computeVertexNormals();
+        sheet.add(new Mesh(geo, [edgeMat, edgeMat, edgeMat, edgeMat, frontMat, backMat]));
         cleanups.push(() => {
           geo.dispose();
-          frame.dispose();
-          frontMat.dispose();
+          for (const m of [frontMat, backMat, edgeMat]) m.dispose();
           frontTex.dispose();
         });
         // Start a quarter-turn away, so it swings round to face you.
@@ -587,7 +601,9 @@ export function Certificate3D({
         await new Promise((r) => setTimeout(r, 120));
         if (disposed) return;
         const backTex = texture(paint(back, texW / 2, texH / 2), true);
-        frame.setLabel(backTex);
+        backMat.color.set(0xffffff);
+        backMat.map = backTex;
+        backMat.needsUpdate = true;
         cleanups.push(() => backTex.dispose());
 
         // From the foil drawing: roughness in green and metalness in blue
