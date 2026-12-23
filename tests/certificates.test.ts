@@ -108,6 +108,10 @@ describe("the certificate-ready email", () => {
     expect(e.html).not.toMatch(/presenting your research/);
     expect(e.text).toContain("IL26-AWD-AAAA-AAAAA");
     expect(e.html).toContain("https://inspirelincoln.uk/portal/certificates");
+    expect(e.html).toContain("happy holiday season");
+    expect(e.html).toContain("https://inspirelincoln.uk/portal/after?form=1");
+    expect(e.html).toContain("https://inspirelincoln.uk/portal/research/post");
+    expect(e.html).not.toMatch(/next project/);
   });
   it("thanks each role for what they did", () => {
     const judge = certificateEmail({ ...base, firstName: "Jo", cert: cert([P("judge")]) });
