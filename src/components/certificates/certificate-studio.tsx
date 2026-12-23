@@ -8,7 +8,7 @@ import type { Certificate3DHandle, ViewerState } from "./certificate-3d";
 import { certificateArtUrl } from "./load-art";
 
 /** As in certificate-3d (not imported, so three.js loads only with the viewer). */
-const MAX_ZOOM = 8;
+const MAX_ZOOM = 5;
 
 const Certificate3D = dynamic(() => import("./certificate-3d").then((m) => m.Certificate3D), { ssr: false });
 
@@ -131,8 +131,8 @@ export function CertificateStudio({ items, admin = false }: { items: StudioCerti
                 <Certificate3D key={cert.serial} serial={cert.serial} label={`${cert.label}, number ${cert.serial}`} onState={setState} onControls={(c) => (handle.current = c)} onZoom={setZoom} />
                 {state === "loading" && (
                   <div aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center">
-                    <div className="w-[62%] animate-pulse">
-                      <div className="aspect-[5/4] rounded-[3px] bg-white/10" />
+                    <div className="w-[72%] animate-pulse">
+                      <div className="aspect-[297/210] rounded-[3px] bg-white/10" />
                     </div>
                   </div>
                 )}
