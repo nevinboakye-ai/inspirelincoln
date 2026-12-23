@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAccess } from "@/lib/auth";
+import { missingMigration } from "@/lib/certificates/server";
 
 export type CertActionResult = { ok: boolean; error?: string };
 
@@ -61,5 +62,31 @@ export async function setCertificateOverride(input: { holder: string; include: b
     return failure(error.message);
   }
   refresh();
+  return { ok: true };
+}
+
+const emailSchema = z.object({
+  holder: z.string().regex(/^n:.+/).max(200),
+  email: z.union([z.literal(""), z.string().trim().toLowerCase().email().max(254)]),
+});
+
+/**
+ * Sets the email address for someone without an account (a speaker or
+ * workshop lead known only from the website), so the certificate email
+ * reaches them too. Blank clears it.
+ */
+export async function setCertificateEmail(input: { holder: string; email: string }): Promise<CertActionResult> {
+  const { db } = await requireAccess("manage_certificates", "/admin/certificates");
+  const v = emailSchema.safeParse({ holder: input.holder, email: input.email.trim() });
+  if (!v.success) return { ok: false, error: "Please enter a valid email address, or leave it blank." };
+  const { error } = await db.rpc("set_certificate_email", { p_holder: v.data.holder, p_email: v.data.email || null });
+  if (error) {
+    if (/INVALID_EMAIL/.test(error.message)) return { ok: false, error: "Please enter a valid email address, or leave it blank." };
+    if (missingMigration(error))
+      return { ok: false, error: "Run supabase/migrations/20270101000000_certificate_contact_email.sql in the Supabase SQL editor first." };
+    return failure(error.message);
+  }
+  refresh();
+  revalidatePath("/admin/email");
   return { ok: true };
 }

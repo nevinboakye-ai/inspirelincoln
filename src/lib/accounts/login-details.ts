@@ -80,3 +80,27 @@ export async function clearTemporaryPassword(userId: string) {
   const meta = data.user?.app_metadata ?? {};
   if (meta.must_change_password) await admin.auth.admin.updateUserById(userId, { app_metadata: { ...meta, must_change_password: false } });
 }
+
+/**
+ * Makes an account for someone the committee knows but who never signed up
+ * (a speaker or workshop lead known only from the website), with a temporary
+ * password they change when they first log in. Returns its id and what to tell
+ * them, or, if the address already has an account, null id and "existing".
+ */
+export async function createAccountFor(p: { email: string; fullName: string; accountType: AccountType }): Promise<{ userId: string | null; login: LoginDetails } | null> {
+  const admin = serviceClient();
+  if (!admin) return null;
+  const email = p.email.toLowerCase();
+  const password = temporaryPassword();
+  const { data, error } = await admin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    app_metadata: { must_change_password: true },
+    user_metadata: { full_name: p.fullName, account_type: p.accountType, created_by_committee: true },
+  });
+  if (!error && data.user) return { userId: data.user.id, login: { kind: "temporary", email, password } };
+  if (error && /already/i.test(error.message)) return { userId: null, login: { kind: "existing", email } };
+  console.error("Could not create an account for a certificate holder:", error?.status, error?.code);
+  return null;
+}

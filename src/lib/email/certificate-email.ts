@@ -1,4 +1,5 @@
 import { escapeHtml, renderEmail } from "./template";
+import type { LoginDetails } from "@/lib/accounts/login-details";
 import { CERT_ORDER, certificateWording, isExecCommittee, cleanTitle, prizeOf, type CertDetail, type CertEdition, type CertKind, type CertPart } from "@/lib/certificates/kinds";
 
 /**
@@ -33,7 +34,22 @@ export interface CertEmailInput {
   note?: string;
   /** "Nevin Essel Boakye, Vice president" */
   sender?: string;
+  /**
+   * Their certificate is attached to the email as a PDF: speakers, workshop
+   * leads and judges, and anyone without an account.
+   */
+  attached?: boolean;
+  /**
+   * How they sign in, for professionals: a new account's temporary password,
+   * or a reminder that they sign in with their own. "sample" in a test.
+   * Without it, someone with an attached certificate isn't sent to pages that
+   * need signing in.
+   */
+  login?: LoginDetails | "sample" | null;
 }
+
+/** Speakers, workshop leads and judges: their certificate is attached, with login details. */
+export const isProfessional = (parts: CertEmailCert[]) => parts.some((c) => c.kind === "speaker" || c.kind === "workshop" || c.kind === "judge");
 
 /** The part of someone's day an email leads with. */
 export type CertEmailLead = "award" | "presentation_oral" | "presentation_poster" | "keynote" | "speaker" | "workshop" | "judge" | "committee" | "attendance";
@@ -137,6 +153,7 @@ export function certificateEmail(input: CertEmailInput) {
   const certs = sorted(input.cert.parts);
   const lead = certificateEmailLead(certs);
   const { ed, siteUrl } = input;
+  const login = input.attached ? (input.login ?? null) : null;
   const hub = `${siteUrl}/portal/certificates`;
   const site = siteUrl.replace(/^https?:\/\//, "");
 
@@ -158,7 +175,16 @@ export function certificateEmail(input: CertEmailInput) {
     `Dear ${escapeHtml(input.firstName?.trim() || "colleague")},`,
     ...parts.map((c, i) => thanks(c, ed, i === 0, input.cert.positions)),
     ...(input.note?.trim() ? [escapeHtml(input.note.trim()).replace(/\n/g, "<br>")] : []),
-    `Your certificate is now live in My Hub and ready to download.${several ? " It names every part you played on the day." : ""} It's signed by Prof Danny McLaughlin, Nadhisha Kesavan and Nevin Essel Boakye, and carries a unique number so anyone can confirm it's genuine.`,
+    input.attached
+      ? `Your certificate is attached to this email as a PDF, ready to print or keep.${several ? " It names every part you played on the day." : ""} It's signed by Prof Danny McLaughlin, Nadhisha Kesavan and Nevin Essel Boakye, and carries a unique number so anyone can confirm it's genuine.`
+      : `Your certificate is now live in My Hub and ready to download.${several ? " It names every part you played on the day." : ""} It's signed by Prof Danny McLaughlin, Nadhisha Kesavan and Nevin Essel Boakye, and carries a unique number so anyone can confirm it's genuine.`,
+    ...(login
+      ? [
+          login !== "sample" && login.kind === "existing"
+            ? `You can also sign in to your INSPIRE Lincoln account, with the details below, for the post-conference booklet, photos from the day, the conference feedback form and your certificate in 3D.`
+            : `We've also set up an INSPIRE Lincoln account for you, with the details below. Sign in for the post-conference booklet, photos from the day, the conference feedback form and your certificate in 3D. You'll be asked to choose your own password the first time.`,
+        ]
+      : []),
   ];
 
   const workshops = certs.filter((c) => c.kind === "workshop").map((c) => cleanTitle(c.detail.title)).filter(Boolean);
@@ -170,32 +196,65 @@ export function certificateEmail(input: CertEmailInput) {
     },
   ];
 
-  const tips = [
+  const verifyUrl = input.cert.serial ? `${siteUrl}/verify/${input.cert.serial}` : `${siteUrl}/verify`;
+  const tips = input.attached
+    ? [
+        `<strong>Add it to LinkedIn</strong> under Licences &amp; certifications: ${escapeHtml(w.label)}, issued by INSPIRE Lincoln${input.cert.serial ? `, credential ID ${escapeHtml(input.cert.serial)}` : ""}, with the link <a href="${verifyUrl}" style="color:#1a3154;font-weight:600;">${verifyUrl.replace(/^https?:\/\//, "")}</a>.`,
+        `<strong>Use it on your CV and in your portfolio.</strong> Anyone can confirm it at <a href="${verifyUrl}" style="color:#1a3154;font-weight:600;">${site}/verify</a>.`,
+        login
+          ? `<strong>Check your name.</strong> If you'd like it printed differently, with an accent or a title, change it in My Hub and download it again, or just reply to this email.`
+          : `<strong>Check your name.</strong> If you'd like it printed differently, with an accent or a title, just reply to this email and we'll send you a new one.`,
+        `<strong>Print it</strong> in colour on A4 landscape, or keep the PDF.${login ? " In My Hub you can also turn it over in 3D and watch the gold foil catch the light." : ""}`,
+      ]
+    : [
     `<strong>Add it to LinkedIn</strong> in one click from My Hub. The certificate number and a link to check it are filled in for you.`,
     `<strong>Use it on your CV and in your portfolio.</strong> Anyone can confirm it at <a href="${siteUrl}/verify" style="color:#1a3154;font-weight:600;">${site}/verify</a>.`,
     `<strong>Check your name.</strong> If you'd like it printed differently, with an accent or a title such as Dr, change it in My Hub and download again.`,
     `<strong>Print it</strong> in colour on A4 landscape, or keep the PDF. In My Hub you can also turn it over in 3D and watch the gold foil catch the light.`,
-  ];
+      ];
 
   const link = (href: string, text: string) => `<a href="${siteUrl}${href}" style="color:#1a3154;font-weight:600;">${text}</a>`;
   const closing = [
-    `If you haven't already, please fill in the ${link("/portal/after?form=1", "conference feedback")} and the short ${link("/portal/research/post", "questionnaire for the INSPIRE research study")}. Each takes a couple of minutes, and they help us make INSPIRE ${ed.year + 1} even better.`,
-    ...(input.feedbackFirst ? [] : [`Photos from the day are in the ${link("/portal/gallery", "gallery")}, and you're welcome to add your own.`]),
+    // Speakers, leads and judges are asked for feedback (the research study is
+    // for delegates); without a way to sign in, nothing points to My Hub.
+    ...(login ? [`If you have a couple of minutes, we'd be grateful for your thoughts in the ${link("/portal/after?form=1", "conference feedback")}. It helps us make INSPIRE ${ed.year + 1} even better.`] : []),
+    ...(input.attached ? [] : [`If you haven't already, please fill in the ${link("/portal/after?form=1", "conference feedback")} and the short ${link("/portal/research/post", "questionnaire for the INSPIRE research study")}. Each takes a couple of minutes, and they help us make INSPIRE ${ed.year + 1} even better.`,
+    ...(input.feedbackFirst ? [] : [`Photos from the day are in the ${link("/portal/gallery", "gallery")}, and you're welcome to add your own.`])]),
     `We wish you a very happy holiday season and a restful break.`,
     `With warm thanks,<br>${input.sender ? `${escapeHtml(input.sender)}<br>` : ""}On behalf of the INSPIRE Lincoln organising committee`,
   ];
 
   const e = renderEmail({
     siteUrl,
-    preheader: `Your certificate from INSPIRE ${ed.year} is ready to download, print and share.`,
+    preheader: input.attached ? `Your certificate from INSPIRE ${ed.year} is attached, ready to print and share.` : `Your certificate from INSPIRE ${ed.year} is ready to download, print and share.`,
     eyebrow: `INSPIRE ${ed.year} · Certificates`,
     heading: lead === "award" ? "Congratulations, and thank you" : "Your certificate is ready",
     paragraphs,
     checklist,
-    cta: { label: "Download your certificate", url: hub },
+    details:
+      login === "sample"
+        ? [
+            { label: "Website", value: `${site}/login` },
+            { label: "Email", value: "their email address" },
+            { label: "Temporary password", value: "made for each person when you send (or their own, if they've chosen one)" },
+          ]
+        : login
+          ? [
+              { label: "Website", value: `${site}/login` },
+              { label: "Email", value: login.email },
+              login.kind === "temporary"
+                ? { label: "Temporary password", value: login.password }
+                : { label: "Password", value: "the one you chose. Forgotten it? Use \"Forgotten your password?\" on the login page." },
+            ]
+          : undefined,
+    cta: login ? { label: "Log in to My Hub", url: `${siteUrl}/login` } : input.attached ? { label: "See it on the check page", url: verifyUrl } : { label: "Download your certificate", url: hub },
     notes: [{ title: "Make the most of it", body: `<ul style="margin:0;padding-left:18px;">${tips.map((t) => `<li style="margin:0 0 6px;">${t}</li>`).join("")}</ul>` }],
     closing,
-    footnote: `You're getting this because you took part in INSPIRE ${ed.year}. Sign in with the email address this was sent to.`,
+    footnote: login && login !== "sample" && login.kind === "temporary"
+      ? `Keep this email private. The temporary password only works until you choose your own, which you'll be asked to do when you first log in.`
+      : input.attached
+      ? `You're getting this because you took part in INSPIRE ${ed.year}. Your certificate is the PDF attached to this email.`
+      : `You're getting this because you took part in INSPIRE ${ed.year}. Sign in with the email address this was sent to.`,
   });
   const committee = certs.find((c) => c.kind === "committee");
   const subject = lead === "committee" && committee && !isExec(committee.detail) ? `Thank you for your contribution to INSPIRE ${ed.year}: your certificate is ready` : SUBJECT[lead](ed.year);

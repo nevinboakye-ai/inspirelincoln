@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useEffect, useMemo, useState } from "react";
-import { Award, Eye, Loader2, Lock, Send, X } from "lucide-react";
+import { Award, Eye, KeyRound, Loader2, Lock, Paperclip, Send, X } from "lucide-react";
 import { listCertificateRecipients, previewCertificateEmail, sendCertificateEmails, type CertEmailRow } from "@/app/admin/certificate-email-actions";
 import type { ActionResult } from "@/app/portal/actions";
 import { ResultBanner } from "@/components/portal/profile-forms";
@@ -22,6 +22,8 @@ const LEAD_LABEL = Object.fromEntries(CERT_EMAIL_LEADS.map((l) => [l.id, l.label
 export function CertificateEmailForm() {
   const [people, setPeople] = useState<CertEmailRow[] | null>(null);
   const [released, setReleased] = useState(false);
+  const [loginAvailable, setLoginAvailable] = useState(true);
+  const [withLogin, setWithLogin] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
@@ -38,6 +40,7 @@ export function CertificateEmailForm() {
       if (!live) return;
       setPeople(r.ok ? r.people : []);
       setReleased(r.ok && r.released);
+      setLoginAvailable(!r.ok || r.loginAvailable);
       setLoadError(r.ok ? null : r.error);
     });
     return () => {
@@ -54,10 +57,12 @@ export function CertificateEmailForm() {
   const q = query.trim().toLowerCase();
   const shown = all.filter((p) => (!lead || p.lead === lead) && (!q || [p.name, p.email].some((v) => v.toLowerCase().includes(q))));
   const sending = all.filter((p) => !excluded.has(p.email));
+  const pros = sending.filter((p) => p.professional);
+  const newAccounts = pros.filter((p) => p.noAccount).length;
 
   const show = async (args: { email: string | null; lead?: CertEmailLead }) => {
     setPreviewing(args.email ?? args.lead ?? "sample");
-    const r = await previewCertificateEmail({ email: args.email, lead: args.lead, note });
+    const r = await previewCertificateEmail({ email: args.email, lead: args.lead, note, login: withLogin });
     setPreviewing(null);
     if (r.ok) setPreview({ who: r.who, subject: r.subject, html: r.html });
     else setLoadError(r.error);
@@ -122,6 +127,26 @@ export function CertificateEmailForm() {
           </div>
           <p className="mt-2 text-xs text-slate-700">People with more than one part (a presenter who also judged, say) are thanked for both, and every certificate they have is listed.</p>
         </fieldset>
+      )}
+
+      {all.some((p) => p.professional) && (
+        <div className="rounded-lg border border-navy/15 bg-white p-4">
+          <p className="flex items-center gap-2 font-semibold text-ink">
+            <Paperclip aria-hidden className="size-4 text-gold-700" /> Speakers, workshop leads and judges get their certificate attached
+          </p>
+          <p className="mt-1 text-sm text-slate-700">So does anyone without an account. Everyone else downloads theirs from My Hub.</p>
+          <label className="mt-3 flex items-start gap-3 text-sm">
+            <input type="checkbox" name="login" checked={withLogin} onChange={(e) => setWithLogin(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-navy" />
+            <span>
+              <span className="font-semibold text-ink">Include their login details</span>
+              <span className="block text-slate-700">
+                So they can sign in for the post-conference booklet, photos, feedback form and their certificate in 3D. Anyone who has chosen a password keeps it; anyone else gets a temporary one.
+                {newAccounts > 0 && ` ${newAccounts} ${newAccounts === 1 ? "person doesn't" : "people don't"} have an account yet, so one is made for them, keeping their certificate and its number.`}
+              </span>
+              {withLogin && !loginAvailable && <span className="mt-1 block font-medium text-danger">This needs SUPABASE_SERVICE_ROLE_KEY in Vercel. Add it and redeploy, or untick this.</span>}
+            </span>
+          </label>
+        </div>
       )}
 
       <Field id="cert-note" label="Add a line from the committee (optional)" error={state?.fieldErrors?.note} hint="Shown in everyone's email after the thanks. For example, news about next year.">
@@ -194,6 +219,18 @@ export function CertificateEmailForm() {
                       <p className="break-all text-xs text-slate">
                         {p.email} · leads with {LEAD_LABEL[p.lead].toLowerCase()}
                       </p>
+                      {p.attached && (
+                        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-gold-700">
+                          <span className="inline-flex items-center gap-1">
+                            <Paperclip aria-hidden className="size-3" /> Certificate attached
+                          </span>
+                          {p.professional && withLogin && (
+                            <span className="inline-flex items-center gap-1">
+                              <KeyRound aria-hidden className="size-3" /> {p.noAccount ? "Account made, with login details" : "Login details"}
+                            </span>
+                          )}
+                        </p>
+                      )}
                       <ul className="mt-2 flex flex-wrap gap-1" aria-label="Certificates">
                         {p.certificates.map((k, i) => (
                           <li key={k + i} className="rounded-full bg-paper-200 px-2 py-0.5 text-[11px] font-medium text-slate-700">
