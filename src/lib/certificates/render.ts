@@ -399,7 +399,7 @@ export function renderCertificateSvg(cert: Pick<CertificateData, "parts" | "posi
   const lineY = P.y + 121.6;
   const cols = [62.5 + 26, cx, 208.5];
   const sigs: { key: keyof Assets["signatures"]; h: number; drop: number; who: string; role: string[] }[] = [
-    { key: "danny", h: 12, drop: 0, who: "Prof Danny McLaughlin", role: ["DEPUTY HEAD OF LINCOLN MEDICAL SCHOOL", "INSPIRE STAFF LEAD"] },
+    { key: "danny", h: 12, drop: 0, who: "Prof Danny McLaughlin", role: ["DEPUTY HEAD OF LINCOLN MEDICAL SCHOOL"] },
     { key: "nadhisha", h: 12.5, drop: 0, who: "Nadhisha Kesavan", role: ["CONFERENCE CHAIR"] },
     { key: "nevin", h: 17, drop: 0.6, who: "Nevin Essel Boakye", role: ["CONFERENCE VICE CHAIR"] },
   ];
@@ -432,25 +432,16 @@ export function renderCertificateSvg(cert: Pick<CertificateData, "parts" | "posi
     const s = 2.2;
     const label = "CERTIFICATE NO.";
     const num = cert.serial ?? "SPECIMEN";
-    const verify = "VERIFY AT INSPIRELINCOLN.UK/VERIFY";
     const sp1 = 0.16 * s;
     const sp2 = 0.1 * s;
     const lw = measure(a, "Inter Medium", s, label, sp1);
     const nw = measure(a, "Inter SemiBold", s, num, sp2);
-    const vw = measure(a, "Inter Medium", s, verify, sp1);
-    const dot = 3.2;
-    const total = lw + 1.6 + nw + (cert.serial ? dot * 2 + vw : 0);
+    const total = lw + 1.6 + nw;
     const by = baseline(a, "Inter Medium", s, P.y + 142);
     let x = cx - total / 2;
     parts.push(text(a, "Inter Medium", x, by, label, { size: s, fill: ink(C.slate), spacing: sp1 }));
     x += lw + 1.6;
     parts.push(text(a, "Inter SemiBold", x, by, num, { size: s, fill: ink(C.navy), spacing: sp2 }));
-    x += nw;
-    if (cert.serial) {
-      parts.push(`<circle cx="${f(x + dot)}" cy="${f(by - s * 0.36)}" r=".28" fill="${gold(C.gold)}"/>`);
-      x += dot * 2;
-      parts.push(text(a, "Inter Medium", x, by, verify, { size: s, fill: ink(C.slate), spacing: sp1 }));
-    }
   }
 
   // ---- Partners ---------------------------------------------------------------------
