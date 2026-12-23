@@ -24,32 +24,33 @@ export default async function CertificatesAdminPage() {
   const [board, ed, switches] = await Promise.all([getCertificatesBoard(db), getCertEdition(), getSwitches()]);
   const released = switches.certificates;
 
-  // One entry per person, with their certificates in order.
-  const people = new Map<string, BoardPerson>();
-  for (const r of board.rows) {
-    let p = people.get(r.userId);
-    if (!p) {
-      p = {
-        userId: r.userId,
-        name: r.name,
-        accountName: r.accountName,
-        email: r.email,
-        roles: r.roles.map((t) => ACCOUNT_TYPE_LABEL[t] ?? t),
-        checkedInAt: r.checkedInAt,
-        overrideInclude: r.overrideInclude,
-        overrideNote: r.overrideNote,
-        eligible: r.eligible,
-        certs: [],
-      };
-      people.set(r.userId, p);
-    }
+  // One certificate per person.
+  const list: BoardPerson[] = board.rows.map((r) => {
     const w = certificateWording(r, ed);
-    p.certs.push({ kind: r.kind, ref: r.ref, serial: r.serial, label: w.label, kicker: w.kicker, title: r.detail.title ?? null });
-  }
-  const list = [...people.values()];
+    return {
+      holder: r.holder,
+      userId: r.userId,
+      name: r.name,
+      accountName: r.accountName,
+      email: r.email,
+      roles: r.roles.map((t) => ACCOUNT_TYPE_LABEL[t] ?? t),
+      checkedInAt: r.checkedInAt,
+      overrideInclude: r.overrideInclude,
+      overrideNote: r.overrideNote,
+      overrideName: r.overrideName,
+      overridePositions: r.overridePositions,
+      needsCheckIn: r.needsCheckIn,
+      eligible: r.eligible,
+      kinds: [...new Set(r.parts.map((x) => x.kind))],
+      positions: r.positions,
+      serial: r.serial,
+      label: w.label,
+      kicker: w.kicker,
+      title: w.title,
+    };
+  });
   const issued = list.filter((p) => p.eligible);
-  const counts = CERT_KINDS.map((k) => ({ kind: k, label: CERT_KIND_LABEL[k].many, n: issued.reduce((t, p) => t + p.certs.filter((c) => c.kind === k).length, 0) })).filter((c) => c.n > 0);
-  const total = counts.reduce((t, c) => t + c.n, 0);
+  const counts = CERT_KINDS.map((k) => ({ kind: k, label: CERT_KIND_LABEL[k].many, n: issued.filter((p) => p.kinds.includes(k)).length })).filter((c) => c.n > 0);
   const notIn = list.filter((p) => !p.eligible && p.overrideInclude !== false).length;
 
   return (
@@ -58,7 +59,7 @@ export default async function CertificatesAdminPage() {
         title="Certificates"
         description={
           <>
-            Certificates go to everyone checked in on the day, for each part they played, and to the whole organising committee. You can see and download anyone&apos;s, released or not, and issue or hold back someone&apos;s by hand.
+            One certificate per person, naming every part they played. Delegates and presenters need to have been checked in; judges, speakers, workshop leads and the organising committee don&apos;t. Workshop leads and speakers without an account are included from the website. You can see and download anyone&apos;s, released or not, and change someone&apos;s by hand.
           </>
         }
         actions={
@@ -78,7 +79,7 @@ export default async function CertificatesAdminPage() {
 
       {!board.ready ? (
         <Notice tone="warning" title="Certificates aren't set up yet">
-          Run <code>supabase/migrations/20261231000000_certificates.sql</code> in the Supabase SQL editor, then reload this page.
+          Run <code>supabase/migrations/20261231000000_certificates.sql</code> and then <code>20261231100000_certificates_one_per_person.sql</code> in the Supabase SQL editor, then reload this page.
         </Notice>
       ) : board.error ? (
         <Notice tone="warning" title="Couldn't load certificates">
@@ -86,7 +87,7 @@ export default async function CertificatesAdminPage() {
         </Notice>
       ) : (
         <div className="space-y-6">
-          <ReleaseControl released={released} people={issued.length} certificates={total} notCheckedIn={notIn} counts={counts} />
+          <ReleaseControl released={released} certificates={issued.length} notCheckedIn={notIn} counts={counts} />
           <CertificateBoard people={list} released={released} />
         </div>
       )}

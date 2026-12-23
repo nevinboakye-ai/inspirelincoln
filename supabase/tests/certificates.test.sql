@@ -21,7 +21,7 @@ update public.profiles set account_status = 'approved', account_type = 'oral_pre
 update public.profiles set account_status = 'approved', account_type = 'poster_presenter', presentation_title = 'Wearables in clinic' where id in ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000b3');
 update public.profiles set account_status = 'approved', account_type = 'judge' where id = '00000000-0000-0000-0000-0000000000a1';
 update public.profiles set account_status = 'approved', account_type = 'speaker' where id in ('00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000a3');
-update public.profiles set account_status = 'approved', account_type = 'executive_committee' where id = '00000000-0000-0000-0000-0000000000d1';
+update public.profiles set account_status = 'approved', account_type = 'executive_committee', committee_position = 'Treasurer' where id = '00000000-0000-0000-0000-0000000000d1';
 update public.profiles set account_status = 'approved', account_type = 'supporting_committee', extra_types = array['logistics_team']::public.account_type[],
        committee_position = 'Logistics Officer' where id = '00000000-0000-0000-0000-0000000000d2';
 
@@ -48,8 +48,14 @@ update public.speakers set profile_id = '00000000-0000-0000-0000-0000000000a3' w
 insert into public.session_speakers (session_id, speaker_id)
 select id, '00000000-0000-0000-0000-00000000aa02' from public.sessions
  where edition_id = public.current_edition_id() and category = 'keynote' order by starts_at limit 1;
-update public.workshops set facilitator = 'Dr. Wendy Lead and Someone Else'
+update public.workshops set facilitator = 'Dr. Wendy Lead and Dr Olu Website'
  where edition_id = public.current_edition_id() and number = 1;
+-- A keynote speaker on the Speakers page who never made an account.
+insert into public.speakers (id, slug, full_name, published, session_type) values
+  ('00000000-0000-0000-0000-00000000aa04', 'pat-public', 'Prof Pat Public', true, 'keynote');
+-- The exec member also presented a poster.
+update public.profiles set extra_types = array['poster_presenter']::public.account_type[], presentation_title = 'Committee poster'
+ where id = '00000000-0000-0000-0000-0000000000d1';
 
 create or replace function pg_temp.as_user(uid text) returns void language plpgsql as $$
 begin
@@ -60,9 +66,14 @@ create or replace function pg_temp.expect(ok boolean, msg text) returns void lan
 begin if not ok then raise exception 'FAILED: %', msg; end if; raise notice 'ok - %', msg; end $$;
 create or replace function pg_temp.raises(q text, needle text) returns boolean language plpgsql as $$
 begin execute q; return false; exception when others then return position(needle in sqlerrm) > 0 or needle = ''; end $$;
-create or replace function pg_temp.kinds(uid text) returns text language sql as $$
-  select string_agg(i ->> 'kind' || coalesce(nullif(':' || (i ->> 'ref'), ':'), ''), ',' order by i ->> 'kind', i ->> 'ref')
-    from jsonb_array_elements((select public.my_certificates()) -> 'items') i where (i ->> 'eligible')::boolean
+-- The signed-in person's certificate: its parts, e.g. "attendance,award:oral,presentation:oral", or null if none issued.
+create or replace function pg_temp.mine() returns jsonb language sql as $$
+  select (public.my_certificates()) -> 'items' -> 0
+$$;
+create or replace function pg_temp.parts() returns text language sql as $$
+  select case when (pg_temp.mine() ->> 'eligible')::boolean then
+    (select string_agg(p ->> 'kind' || coalesce(nullif(':' || (p ->> 'ref'), ':'), ''), ',' order by p ->> 'kind', p ->> 'ref')
+       from jsonb_array_elements(pg_temp.mine() -> 'parts') p) end
 $$;
 
 -- Numbers -----------------------------------------------------------------------
@@ -70,50 +81,62 @@ select pg_temp.expect(public.certificate_check_char('ATTK7MQ2XRP') = public.cert
 select pg_temp.expect(public.certificate_check_char('ATTK7MQ2XRP') <> public.certificate_check_char('ATTK7MQ2XRQ'), 'one changed character changes the check');
 select pg_temp.expect(public.new_certificate_serial('attendance', 2026) ~ '^IL26-ATT-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{5}$', 'serial format');
 select pg_temp.expect(public.certificate_name_key('Prof. Jane O''Neil') = public.certificate_name_key('jane oneil'), 'names compare without titles or punctuation');
+select pg_temp.expect(public.certificate_talk_title('Keynote speaker 1') is null and public.certificate_talk_title('Evidence at scale') = 'Evidence at scale', 'placeholder keynote titles are not printed');
 
--- Before release ------------------------------------------------------------------
+-- One certificate each ------------------------------------------------------------
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
-select pg_temp.expect(pg_temp.kinds('c1') = 'attendance', 'a checked-in delegate gets an attendance certificate');
+select pg_temp.expect(jsonb_array_length((public.my_certificates()) -> 'items') = 1, 'one certificate per person');
+select pg_temp.expect(pg_temp.parts() = 'attendance', 'a checked-in delegate: attendance');
 select pg_temp.expect(((public.my_certificates()) ->> 'released')::boolean = false, 'not released yet');
-select pg_temp.expect(((public.my_certificates()) -> 'items' -> 0 ->> 'serial') is null, 'no number shown before release');
+select pg_temp.expect(pg_temp.mine() ->> 'serial' is null, 'no number shown before release');
 select pg_temp.expect(pg_temp.raises($$select public.certificates_board()$$, 'NOT_ALLOWED'), 'delegates cannot read the board');
 select pg_temp.expect(pg_temp.raises($$select public.set_certificates_released(true)$$, 'NOT_ALLOWED'), 'delegates cannot release');
 select pg_temp.expect(pg_temp.raises($$select * from public.certificates$$, 'permission denied'), 'nobody reads the numbers table directly');
 
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000c2');
-select pg_temp.expect(pg_temp.kinds('c2') is null, 'someone who was not checked in gets none');
+select pg_temp.expect(pg_temp.parts() is null, 'a delegate who was not checked in gets none');
 select pg_temp.expect(((public.my_certificates()) ->> 'checked_in')::boolean = false, 'and is told they were not checked in');
 
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000b1');
-select pg_temp.expect(pg_temp.kinds('b1') = 'attendance,award:oral,presentation:oral', 'oral presenter: attendance, presentation and prize');
+select pg_temp.expect(pg_temp.parts() = 'attendance,award:oral,presentation:oral', 'oral presenter: one certificate naming the talk and the prize');
+select pg_temp.expect(pg_temp.mine() ->> 'kind' = 'award', 'led by the prize');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000b2');
-select pg_temp.expect(pg_temp.kinds('b2') = 'attendance,presentation:poster', 'poster presenter: attendance and presentation');
+select pg_temp.expect(pg_temp.parts() = 'attendance,presentation:poster', 'poster presenter');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000b3');
-select pg_temp.expect(pg_temp.kinds('b3') = 'attendance', 'a presenter marked as not presenting keeps attendance only');
+select pg_temp.expect(pg_temp.parts() = 'attendance', 'a presenter marked as not presenting keeps attendance only');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a2');
-select pg_temp.expect(pg_temp.kinds('a2') = 'speaker', 'keynote speaker');
-select pg_temp.expect((public.my_certificates()) -> 'items' -> 0 ->> 'name' = 'Prof Kay Note', 'staff are named as on the Speakers page');
-select pg_temp.expect(((public.my_certificates()) -> 'items' -> 0 -> 'detail' ->> 'title') is not null, 'keynote title from the programme');
+select pg_temp.expect(pg_temp.parts() = 'speaker', 'keynote speaker');
+select pg_temp.expect(pg_temp.mine() ->> 'name' = 'Prof Kay Note', 'staff are named as on the Speakers page');
+select pg_temp.expect(pg_temp.mine() -> 'parts' -> 0 -> 'detail' ->> 'keynote' = 'true', 'marked as a keynote');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a3');
-select pg_temp.expect(pg_temp.kinds('a3') like 'workshop:%', 'workshop lead found from the facilitator line');
+select pg_temp.expect(pg_temp.parts() like 'workshop:%', 'workshop lead found from the facilitator line');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
-select pg_temp.expect(pg_temp.kinds('a1') is null, 'a judge who was never scanned in gets none yet');
+select pg_temp.expect(pg_temp.parts() = 'judge', 'judges get theirs without being scanned in');
 
 -- The committee -------------------------------------------------------------------
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
-select pg_temp.expect(pg_temp.kinds('d1') = 'committee', 'the executive get a committee certificate without being scanned in');
-select pg_temp.expect((public.my_certificates()) -> 'items' -> 0 -> 'detail' ->> 'team' = 'executive_committee', 'printed with their team');
+select pg_temp.expect(pg_temp.parts() = 'attendance,committee,presentation:poster', 'a committee member who presented: one certificate with both, issued without check-in');
+select pg_temp.expect(pg_temp.mine() -> 'positions' = '["Treasurer"]'::jsonb, 'their position from their profile');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000d2');
-select pg_temp.expect(pg_temp.kinds('d2') = 'committee', 'every team gets one, once');
-select pg_temp.expect((public.my_certificates()) -> 'items' -> 0 -> 'detail' ->> 'team' = 'logistics_team', 'the most specific team is printed');
-select pg_temp.expect((public.my_certificates()) -> 'items' -> 0 -> 'detail' ->> 'position' = 'Logistics Officer', 'with their position');
+select pg_temp.expect(pg_temp.parts() = 'committee', 'every team gets one');
+select pg_temp.expect(pg_temp.mine() -> 'parts' -> 0 -> 'detail' ->> 'team' = 'logistics_team', 'the most specific team is printed');
+
+-- The board ----------------------------------------------------------------------
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
-select pg_temp.expect((select count(*) from public.certificates_board()) >= 9, 'the board lists every possible certificate');
-select pg_temp.expect((select count(*) from public.certificates_board() where not eligible and user_id = '00000000-0000-0000-0000-0000000000a1') = 1, 'including people who were not checked in');
-select public.set_certificate_override('00000000-0000-0000-0000-0000000000a1', true, 'Judged all morning; missed the scanner');
-select pg_temp.expect((select eligible and serial is not null from public.certificates_board() where user_id = '00000000-0000-0000-0000-0000000000a1'), 'issuing anyway gives a number');
-select public.set_certificate_override('00000000-0000-0000-0000-0000000000b2', false, 'Asked us not to');
-select pg_temp.expect((select bool_and(not eligible) from public.certificates_board() where user_id = '00000000-0000-0000-0000-0000000000b2'), 'holding back works');
+select pg_temp.expect((select count(*) from public.certificates_board() where holder like 'n:%') = 2, 'website-only workshop lead and keynote are listed');
+select pg_temp.expect((select name from public.certificates_board() where holder = 'n:' || public.certificate_name_key('Olu Website')) = 'Dr Olu Website', 'named as on the website');
+select pg_temp.expect((select eligible and serial is not null from public.certificates_board() where holder = 'n:' || public.certificate_name_key('Pat Public')), 'and issued with a number');
+select pg_temp.expect((select count(*) from public.certificates_board() where holder = 'u:00000000-0000-0000-0000-0000000000a3') = 1, 'a lead with an account is not listed twice');
+select pg_temp.expect((select not eligible from public.certificates_board() where user_id = '00000000-0000-0000-0000-0000000000c2'), 'the board includes people who were not checked in');
+select public.set_certificate_override('u:00000000-0000-0000-0000-0000000000c2', true, 'Seen at the poster session', null, null);
+select pg_temp.expect((select eligible and serial is not null from public.certificates_board() where user_id = '00000000-0000-0000-0000-0000000000c2'), 'issuing anyway gives a number');
+select public.set_certificate_override('u:00000000-0000-0000-0000-0000000000b2', false, 'Asked us not to', null, null);
+select pg_temp.expect((select not eligible from public.certificates_board() where user_id = '00000000-0000-0000-0000-0000000000b2'), 'holding back works');
+select public.set_certificate_override('u:00000000-0000-0000-0000-0000000000d1', null, null, null, array['Treasurer', 'Finance Lead']);
+select pg_temp.expect((select positions from public.certificates_board() where user_id = '00000000-0000-0000-0000-0000000000d1') = array['Treasurer', 'Finance Lead'], 'positions can be set');
+select public.set_certificate_override('n:' || public.certificate_name_key('Olu Website'), null, null, 'Dr Olúwaseun Website', null);
+select pg_temp.expect((select name from public.certificates_board() where holder = 'n:' || public.certificate_name_key('Olu Website')) = 'Dr Olúwaseun Website', 'names can be corrected for people without an account');
+select pg_temp.expect(pg_temp.raises($$select public.set_certificate_override('u:00000000-0000-0000-0000-0000000000d1', null, null, '<b>', null)$$, 'INVALID_NAME'), 'odd names are refused');
 select pg_temp.expect(public.certificate_by_serial((select serial from public.certificates_board() where user_id = '00000000-0000-0000-0000-0000000000c1')) ->> 'name' = 'Amara Okafor', 'the committee can open anyone''s before release');
 
 -- Release --------------------------------------------------------------------------
@@ -122,8 +145,8 @@ select pg_temp.expect(public.verify_certificate('IL26-ATT-AAAA-AAAAA') ->> 'stat
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
 select public.set_certificates_released(true);
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
-select pg_temp.expect(((public.my_certificates()) -> 'items' -> 0 ->> 'serial') is not null, 'numbers shown after release');
-select set_config('test.serial', (public.my_certificates()) -> 'items' -> 0 ->> 'serial', true);
+select pg_temp.expect(pg_temp.mine() ->> 'serial' is not null, 'numbers shown after release');
+select set_config('test.serial', pg_temp.mine() ->> 'serial', true);
 select pg_temp.expect(public.certificate_by_serial(current_setting('test.serial')) ->> 'kind' = 'attendance', 'owners open their own');
 select pg_temp.expect(public.certificate_by_serial(lower(current_setting('test.serial'))) is not null, 'numbers are not case sensitive');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000c2');
@@ -133,20 +156,20 @@ select pg_temp.expect(public.verify_certificate(current_setting('test.serial')) 
 select pg_temp.expect(public.verify_certificate(current_setting('test.serial')) ->> 'name' = 'Amara Okafor', 'verification shows the printed name');
 select pg_temp.expect(public.verify_certificate('IL26-ATT-AAAA-AAAAA') ->> 'status' = 'not_found', 'unknown numbers are not found');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000b1');
-select pg_temp.expect(not ((public.verify_certificate((select i ->> 'serial' from jsonb_array_elements((public.my_certificates()) -> 'items') i where i ->> 'kind' = 'award')) -> 'detail') ? 'citation'), 'the judges'' line is not public');
+select pg_temp.expect(not (public.verify_certificate(pg_temp.mine() ->> 'serial')::text like '%citation%'), 'the judges'' line is not public');
 
 -- Names ----------------------------------------------------------------------------
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
 select public.set_my_certificate_name('Dr Amara Okafor-Bénédicte');
-select pg_temp.expect((public.my_certificates()) -> 'items' -> 0 ->> 'name' = 'Dr Amara Okafor-Bénédicte', 'people choose how their name is printed');
+select pg_temp.expect(pg_temp.mine() ->> 'name' = 'Dr Amara Okafor-Bénédicte', 'people choose how their name is printed');
 select pg_temp.expect(pg_temp.raises($$select public.set_my_certificate_name('<script>')$$, 'INVALID_NAME'), 'odd characters are refused');
 select public.set_my_certificate_name('');
-select pg_temp.expect((public.my_certificates()) -> 'items' -> 0 ->> 'name' = 'Amara Okafor', 'clearing it goes back to the account name');
+select pg_temp.expect(pg_temp.mine() ->> 'name' = 'Amara Okafor', 'clearing it goes back to the account name');
 select pg_temp.expect(public.verify_certificate(current_setting('test.serial')) ->> 'serial' = current_setting('test.serial'), 'the number never changes');
 
 -- Held back after release: withdrawn.
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
-select public.set_certificate_override('00000000-0000-0000-0000-0000000000c1', false, null);
+select public.set_certificate_override('u:00000000-0000-0000-0000-0000000000c1', false, null, null, null);
 select pg_temp.as_user(null);
 select pg_temp.expect(public.verify_certificate(current_setting('test.serial')) ->> 'status' = 'withdrawn', 'a held-back certificate shows as withdrawn');
 

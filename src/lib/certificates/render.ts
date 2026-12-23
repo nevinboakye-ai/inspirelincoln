@@ -198,7 +198,7 @@ export function certificateFontCss() {
 }
 
 /** Draws the certificate. */
-export function renderCertificateSvg(cert: Pick<CertificateData, "kind" | "detail" | "name" | "serial">, ed: CertEdition, opts: RenderOpts = {}): string {
+export function renderCertificateSvg(cert: Pick<CertificateData, "parts" | "positions" | "name" | "serial">, ed: CertEdition, opts: RenderOpts = {}): string {
   if (opts.layer === "back") return renderBack(cert, ed, opts);
   const a = certificateAssets();
   const foil = opts.layer === "foil";
@@ -292,9 +292,11 @@ export function renderCertificateSvg(cert: Pick<CertificateData, "kind" | "detai
 
   // Kicker: small gold capitals.
   {
-    const s = 2.9;
-    const sp = 0.62 * s;
     const t = wd.kicker.toUpperCase();
+    // Several roles make a long line: shrink it to fit the card.
+    let s = 2.9;
+    while (s > 2 && measure(a, "Inter SemiBold", s, t, 0.62 * s) > 200) s -= 0.05;
+    const sp = 0.62 * s;
     parts.push(text(a, "Inter SemiBold", cx + sp / 2, baseline(a, "Inter SemiBold", s, y), t, { size: s, fill: gold(C.goldDark), spacing: sp, anchor: "middle" }));
     y += s;
   }
@@ -494,7 +496,7 @@ export function renderCertificateSvg(cert: Pick<CertificateData, "kind" | "detai
 }
 
 /** The reverse: plain paper with the band, the conference mark and how to check the certificate. */
-function renderBack(cert: Pick<CertificateData, "kind" | "detail" | "name" | "serial">, ed: CertEdition, opts: RenderOpts): string {
+function renderBack(cert: Pick<CertificateData, "parts" | "positions" | "name" | "serial">, ed: CertEdition, opts: RenderOpts): string {
   const a = certificateAssets();
   const W = PAGE.w;
   const H = PAGE.h;

@@ -16,7 +16,7 @@ export async function GET() {
   const { access } = current.profile;
   if (!access.owner && !access.can.manage_certificates) return new NextResponse("Not authorised", { status: 403 });
   const [board, ed] = await Promise.all([getCertificatesBoard(current.db), getCertEdition()]);
-  const head = ["Name as printed", "Account name", "Email", "Roles", "Certificate", "Title", "Number", "Issued", "Checked in", "Changed by hand", "Note", "Check link"];
+  const head = ["Name as printed", "Account name", "Email", "Account types", "Certificate", "Printed roles", "Title", "Number", "Issued", "Checked in", "Changed by hand", "Note", "Check link"];
   const lines = [head.map(csvCell).join(",")];
   for (const r of board.rows) {
     const w = certificateWording(r, ed);
@@ -24,14 +24,15 @@ export async function GET() {
       [
         r.name,
         r.accountName ?? "",
-        r.email ?? "",
+        r.email ?? (r.userId ? "" : "No account (from the website)"),
         r.roles.map((t) => ACCOUNT_TYPE_LABEL[t] ?? t).join("; "),
         w.label,
-        r.detail.title ?? "",
+        w.roles.join("; "),
+        w.title ?? "",
         r.serial ?? "",
         r.eligible ? "Yes" : "No",
         r.checkedInAt ? new Date(r.checkedInAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" }) : "",
-        r.overrideInclude === null ? "" : r.overrideInclude ? "Issued anyway" : "Held back",
+        [r.overrideInclude === null ? "" : r.overrideInclude ? "Issued anyway" : "Held back", r.overrideName ? `Name: ${r.overrideName}` : "", r.overridePositions ? `Positions: ${r.overridePositions.join(", ")}` : ""].filter(Boolean).join("; "),
         r.overrideNote ?? "",
         r.serial ? `${SITE_URL}/verify/${r.serial}` : "",
       ]
