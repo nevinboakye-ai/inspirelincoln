@@ -113,7 +113,7 @@ export function ParkingCard({ registration }: { registration: string | null }) {
               name="driving"
               value="yes"
               disabled={pending}
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-[3px] bg-navy px-5 font-ui text-sm font-semibold text-paper transition-colors hover:bg-navy-700 disabled:opacity-60 sm:w-auto"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[3px] bg-navy px-5 font-ui text-sm font-semibold text-paper transition-colors hover:bg-navy-700 disabled:opacity-60 sm:w-auto"
             >
               {pending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Check aria-hidden className="size-4" />}
               Save
@@ -124,7 +124,7 @@ export function ParkingCard({ registration }: { registration: string | null }) {
                 name="driving"
                 value="no"
                 disabled={pending}
-                className="inline-flex min-h-12 w-full items-center justify-center rounded-[3px] px-5 font-ui text-sm font-semibold text-slate-700 hover:text-ink sm:w-auto"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-[3px] px-5 font-ui text-sm font-semibold text-slate-700 hover:text-ink sm:w-auto"
               >
                 I&apos;m not driving now
               </button>
@@ -136,7 +136,7 @@ export function ParkingCard({ registration }: { registration: string | null }) {
                   setMoved(true);
                   setEditing(false);
                 }}
-                className="inline-flex min-h-12 w-full items-center justify-center rounded-[3px] px-5 font-ui text-sm font-semibold text-slate-700 hover:text-ink sm:w-auto"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-[3px] px-5 font-ui text-sm font-semibold text-slate-700 hover:text-ink sm:w-auto"
               >
                 Cancel
               </button>

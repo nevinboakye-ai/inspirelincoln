@@ -8,7 +8,7 @@ import type { Certificate3DHandle, ViewerState } from "./certificate-3d";
 import { certificateArtUrl } from "./load-art";
 
 /** As in certificate-3d (not imported, so three.js loads only with the viewer). */
-const MAX_ZOOM = 5;
+const MAX_ZOOM = 8;
 
 const Certificate3D = dynamic(() => import("./certificate-3d").then((m) => m.Certificate3D), { ssr: false });
 
@@ -82,6 +82,14 @@ export function CertificateStudio({ items, admin = false }: { items: StudioCerti
   const handle = useRef<Certificate3DHandle | null>(null);
   const cert = items[Math.min(index, items.length - 1)];
 
+  // Start fetching the drawings straight away, while the 3D viewer's code
+  // is still downloading, so it has them the moment it's ready.
+  const serial = cert?.serial;
+  useEffect(() => {
+    if (!serial) return;
+    for (const layer of ["colour", "foil", "back"] as const) certificateArtUrl(serial, layer).catch(() => {});
+  }, [serial]);
+
   useEffect(() => {
     // 3D where the browser can draw it, flat otherwise or if they chose flat
     // before. Read after the first render, as the server can't know.
@@ -123,8 +131,8 @@ export function CertificateStudio({ items, admin = false }: { items: StudioCerti
                 <Certificate3D key={cert.serial} serial={cert.serial} label={`${cert.label}, number ${cert.serial}`} onState={setState} onControls={(c) => (handle.current = c)} onZoom={setZoom} />
                 {state === "loading" && (
                   <div aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center">
-                    <div className="w-[72%] animate-pulse">
-                      <div className="aspect-[297/210] rounded-[3px] bg-white/10" />
+                    <div className="w-[62%] animate-pulse">
+                      <div className="aspect-[5/4] rounded-[3px] bg-white/10" />
                     </div>
                   </div>
                 )}
@@ -162,17 +170,17 @@ export function CertificateStudio({ items, admin = false }: { items: StudioCerti
             </div>
             {shown === "3d" && state === "ready" && (
               <>
-                <button type="button" onClick={() => handle.current?.flip()} className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 font-ui text-xs font-semibold text-paper/85 ring-1 ring-white/15 hover:bg-white/10">
-                  <Repeat2 aria-hidden className="size-3.5" /> Turn over
+                <button type="button" onClick={() => handle.current?.flip()} className="inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 font-ui text-xs font-semibold text-paper/85 ring-1 ring-white/15 hover:bg-white/10 sm:px-3">
+                  <Repeat2 aria-hidden className="size-3.5" /> <span className="sr-only sm:not-sr-only">Turn over</span>
                 </button>
-                <button type="button" onClick={() => handle.current?.reset()} className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 font-ui text-xs font-semibold text-paper/85 ring-1 ring-white/15 hover:bg-white/10">
-                  <RotateCcw aria-hidden className="size-3.5" /> Face me
+                <button type="button" onClick={() => handle.current?.reset()} className="inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 font-ui text-xs font-semibold text-paper/85 ring-1 ring-white/15 hover:bg-white/10 sm:px-3">
+                  <RotateCcw aria-hidden className="size-3.5" /> <span className="sr-only sm:not-sr-only">Face me</span>
                 </button>
                 <div role="group" aria-label="Zoom" className="inline-flex items-center rounded-full ring-1 ring-white/15">
                   <button type="button" onClick={() => handle.current?.zoomOut()} disabled={zoom <= 1} aria-label="Zoom out" className="inline-flex size-9 items-center justify-center rounded-l-full text-paper/85 hover:bg-white/10 disabled:opacity-35">
                     <ZoomOut aria-hidden className="size-4" />
                   </button>
-                  <span aria-live="polite" className="min-w-[3.25rem] text-center font-ui text-xs font-semibold tabular-nums text-paper/80">
+                  <span aria-live="polite" className="min-w-[2.75rem] text-center font-ui text-xs font-semibold tabular-nums text-paper/80">
                     {Math.round(zoom * 100)}%
                   </span>
                   <button type="button" onClick={() => handle.current?.zoomIn()} disabled={zoom >= MAX_ZOOM - 0.01} aria-label="Zoom in" className="inline-flex size-9 items-center justify-center rounded-r-full text-paper/85 hover:bg-white/10 disabled:opacity-35">
@@ -203,7 +211,7 @@ export function CertificateStudio({ items, admin = false }: { items: StudioCerti
             </div>
           </div>
 
-          <a href={`${pdf}?download=1`} download={cert.fileName} className="tap inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-navy px-5 font-ui text-sm font-semibold text-paper hover:bg-navy-700">
+          <a href={`${pdf}?download=1`} download={cert.fileName} className="tap inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-navy px-5 font-ui text-sm font-semibold text-paper hover:bg-navy-700">
             <Download aria-hidden className="size-4" /> Download PDF
           </a>
           <a href={pdf} target="_blank" rel="noopener" className="tap inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-navy/15 px-5 font-ui text-sm font-semibold text-ink hover:border-navy/35">

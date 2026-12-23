@@ -131,7 +131,7 @@ export function MessagesShell({
           </div>
           <Link
             href="/portal/messages/new"
-            className="relative mt-4 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gold font-ui text-sm font-semibold text-midnight shadow-[0_10px_24px_-14px_rgba(212,175,90,0.9)] transition-[transform,background-color] hover:bg-gold-300 active:scale-[0.98]"
+            className="relative mt-4 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gold font-ui text-sm font-semibold text-midnight shadow-[0_10px_24px_-14px_rgba(212,175,90,0.9)] transition-[transform,background-color] hover:bg-gold-300 active:scale-[0.98]"
           >
             <MessageCirclePlus aria-hidden className="size-[1.1rem]" /> {committee ? "New message or group message" : "New message"}
           </Link>

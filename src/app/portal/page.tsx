@@ -118,7 +118,7 @@ function lanyardRoles(p: { accountType: AccountType; extraTypes: AccountType[]; 
 }
 
 const linkBtn =
-  "tap inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 font-ui text-sm font-semibold";
+  "tap inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 font-ui text-sm font-semibold";
 
 export default async function PortalHome({
   searchParams,

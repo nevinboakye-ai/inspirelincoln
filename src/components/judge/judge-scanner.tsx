@@ -133,7 +133,7 @@ export function JudgeScanner() {
         <p className="mt-1 text-slate-700">They&apos;re giving more than one presentation. Which are you marking?</p>
         <div className="mt-4 grid gap-2">
           {choose.kinds.map((k) => (
-            <Link key={k} href={`/judge/${choose.presenterId}/${k}`} className="inline-flex min-h-14 items-center justify-center rounded-xl bg-navy text-base font-semibold text-paper">
+            <Link key={k} href={`/judge/${choose.presenterId}/${k}`} className="inline-flex min-h-12 items-center justify-center rounded-xl bg-navy text-base font-semibold text-paper">
               {KIND_LABEL[k].one}
             </Link>
           ))}
@@ -176,7 +176,7 @@ export function JudgeScanner() {
             <div>
               <CameraOff aria-hidden className="mx-auto size-10 text-paper/50" />
               <p className="mt-3 text-sm">{camError ?? "The camera is off."}</p>
-              <button type="button" onClick={() => { setCamError(null); busy.current = false; setScanning(true); }} className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-xl bg-gold px-5 text-sm font-semibold text-midnight">
+              <button type="button" onClick={() => { setCamError(null); busy.current = false; setScanning(true); }} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-gold px-5 text-sm font-semibold text-midnight">
                 <Camera aria-hidden className="size-4" /> Turn the camera on
               </button>
             </div>
@@ -211,7 +211,7 @@ export function JudgeScanner() {
             placeholder="ABCD EFGH JKMN PQRS"
             className="min-h-12 min-w-0 flex-1 rounded-xl border border-navy/15 bg-paper px-3 font-mono text-base uppercase tracking-wider text-ink placeholder:text-slate/60"
           />
-          <button type="submit" disabled={pending || !code.trim()} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-navy px-4 text-sm font-semibold text-paper disabled:opacity-50">
+          <button type="submit" disabled={pending || !code.trim()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-navy px-4 text-sm font-semibold text-paper disabled:opacity-50">
             <ScanLine aria-hidden className="size-4" /> Find
           </button>
         </div>

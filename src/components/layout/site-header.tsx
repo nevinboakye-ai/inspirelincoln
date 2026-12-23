@@ -453,7 +453,7 @@ function MobileMenu({
             <Link
               href={member ? "/portal" : "/login"}
               onClick={onClose}
-              className="flex min-h-12 items-center justify-center gap-2 rounded-[4px] bg-gold hover:bg-gold-300 font-ui font-semibold text-midnight"
+              className="flex min-h-11 items-center justify-center gap-2 rounded-[4px] bg-gold hover:bg-gold-300 font-ui font-semibold text-midnight"
             >
               {member ? (
                 <>

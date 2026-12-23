@@ -13,7 +13,7 @@ import { getMyResearch } from "@/lib/research/server";
 export const metadata: Metadata = { title: "Research study", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
-const btn = "tap inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 font-ui text-sm font-semibold";
+const btn = "tap inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 font-ui text-sm font-semibold";
 
 export default async function ResearchPage({ searchParams }: { searchParams: Promise<{ preview?: string; done?: string; joined?: string; declined?: string; withdrawn?: string }> }) {
   const sp = await searchParams;

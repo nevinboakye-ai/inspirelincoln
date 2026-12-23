@@ -11,8 +11,8 @@ export default function NotFound() {
         <h1 className="mt-6 text-display-lg font-normal">This page couldn&apos;t be found.</h1>
         <p className="mt-6 max-w-xl text-lg text-paper/70">The link may be out of date, or the page may have moved.</p>
         <div className="mt-10 flex flex-wrap gap-3">
-          <Link href="/" className="inline-flex min-h-12 items-center rounded-[3px] bg-cyan px-6 font-ui font-semibold text-midnight">Go to the homepage</Link>
-          <Link href="/programme" className="inline-flex min-h-12 items-center rounded-[3px] border border-white/20 px-6 font-ui font-medium">View the programme</Link>
+          <Link href="/" className="inline-flex min-h-11 items-center rounded-[3px] bg-cyan px-6 font-ui font-semibold text-midnight">Go to the homepage</Link>
+          <Link href="/programme" className="inline-flex min-h-11 items-center rounded-[3px] border border-white/20 px-6 font-ui font-medium">View the programme</Link>
         </div>
       </div>
     </section>

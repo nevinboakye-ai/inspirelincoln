@@ -96,7 +96,7 @@ export function ResearchPrompt({
           )}
         </div>
         <div className="mt-5 grid gap-2">
-          <button type="button" onClick={go} className="tap inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-navy px-5 font-ui text-sm font-semibold text-paper">
+          <button type="button" onClick={go} className="tap inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-navy px-5 font-ui text-sm font-semibold text-paper">
             {mode === "invite" ? "Start the research study" : "Start now"} <ArrowRight aria-hidden className="size-4" />
           </button>
           <button type="button" onClick={later} className="tap inline-flex min-h-11 items-center justify-center rounded-full px-5 font-ui text-sm font-semibold text-slate-700">

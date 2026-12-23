@@ -52,7 +52,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
           <textarea id="presentationTitle" name="presentationTitle" rows={2} defaultValue={profile.presentationTitle ?? ""} className={inputClass} />
         </Field>
       )}
-      <button type="submit" disabled={pending} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-[3px] bg-navy px-6 font-ui font-semibold text-paper hover:bg-navy-700 disabled:opacity-60 sm:w-auto">
+      <button type="submit" disabled={pending} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[3px] bg-navy px-6 font-ui font-semibold text-paper hover:bg-navy-700 disabled:opacity-60 sm:w-auto">
         {pending && <Loader2 aria-hidden className="size-4 animate-spin" />} Save details
       </button>
     </form>
@@ -82,11 +82,11 @@ export function NeedsForm({ accessibility, dietary }: { accessibility: string; d
         {state?.fieldErrors?.consent && <p id="consent-error" className="mt-2 text-sm font-medium text-danger">{state.fieldErrors.consent}</p>}
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="submit" name="intent" value="save" disabled={pending} className="inline-flex min-h-12 items-center gap-2 rounded-[3px] bg-navy px-6 font-ui font-semibold text-paper hover:bg-navy-700 disabled:opacity-60">
+        <button type="submit" name="intent" value="save" disabled={pending} className="inline-flex min-h-11 items-center gap-2 rounded-[3px] bg-navy px-6 font-ui font-semibold text-paper hover:bg-navy-700 disabled:opacity-60">
           {pending && <Loader2 aria-hidden className="size-4 animate-spin" />} Save needs
         </button>
         {has && (
-          <button type="submit" name="intent" value="remove" disabled={pending} className="inline-flex min-h-12 items-center rounded-[3px] border border-navy/15 px-5 font-ui font-semibold text-ink">
+          <button type="submit" name="intent" value="remove" disabled={pending} className="inline-flex min-h-11 items-center rounded-[3px] border border-navy/15 px-5 font-ui font-semibold text-ink">
             Withdraw permission and delete
           </button>
         )}
@@ -123,7 +123,7 @@ export function DeleteAccountForm() {
       <Field id="confirm" label='Type "DELETE" to confirm' required error={state?.fieldErrors?.confirm}>
         <input id="confirm" name="confirm" autoComplete="off" className={inputClass} />
       </Field>
-      <button type="submit" disabled={pending} className="inline-flex min-h-12 items-center gap-2 rounded-[3px] bg-danger px-6 font-ui font-semibold text-white disabled:opacity-60">
+      <button type="submit" disabled={pending} className="inline-flex min-h-11 items-center gap-2 rounded-[3px] bg-danger px-6 font-ui font-semibold text-white disabled:opacity-60">
         Permanently delete my account
       </button>
     </form>

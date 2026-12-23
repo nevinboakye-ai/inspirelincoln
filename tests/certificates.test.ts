@@ -50,7 +50,7 @@ describe("what certificates say", () => {
   });
   it("one certificate names every role, without 'delegate' beside a bigger one", () => {
     const w = certificateWording(one([P("attendance"), P("presentation", { presentation: "poster", title: "Wearables" }, "poster"), P("committee", { team: "executive_committee", position: "Treasurer" })], ["Treasurer", "Finance Lead"]), ed);
-    expect(w.of).toBe("Appreciation");
+    expect(w.of).toBe("Recognition");
     expect(w.kicker).toBe("Treasurer · Finance Lead · Poster presenter");
     expect(w.kicker).not.toMatch(/Delegate/);
     expect(plain(w.body)).toContain("served as Treasurer and Finance Lead on the organising committee and presented original research as a poster presenter");
@@ -73,6 +73,7 @@ describe("what certificates say", () => {
     const w = certificateWording(one([P("judge"), P("workshop", { title: "Suturing" }, "w1")]), ed);
     expect(w.kicker).toBe("Workshop lead · Judge");
     expect(plain(w.body)).toContain("designed and led the workshop Suturing and served as a judge");
+    expect(w.of).toBe("Appreciation");
   });
   it("file names are safe", () => {
     expect(certificateFileName({ name: "Zoë O'Brien" }, 2026)).toBe("INSPIRE-2026-Certificate-Zoe-O-Brien.pdf");

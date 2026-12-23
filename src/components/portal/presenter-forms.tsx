@@ -51,7 +51,7 @@ export function PosterUploadForm({ abstractId, maxMb }: { abstractId: string; ma
       <Field id={`poster-${abstractId}`} label="Poster file" required hint={`PDF, PNG or JPEG, up to ${maxMb} MB.`} error={fe("poster")}>
         <input id={`poster-${abstractId}`} name="poster" type="file" accept="application/pdf,image/png,image/jpeg" className="block w-full text-sm text-slate-700 file:mr-4 file:min-h-11 file:rounded-[3px] file:border-0 file:bg-navy file:px-5 file:font-semibold file:text-paper" />
       </Field>
-      <button type="submit" disabled={pending} className="inline-flex min-h-12 items-center gap-2 rounded-[3px] bg-navy px-6 font-ui font-semibold text-paper hover:bg-navy-700 disabled:opacity-60">
+      <button type="submit" disabled={pending} className="inline-flex min-h-11 items-center gap-2 rounded-[3px] bg-navy px-6 font-ui font-semibold text-paper hover:bg-navy-700 disabled:opacity-60">
         {pending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Upload aria-hidden className="size-4" />} Upload poster
       </button>
     </form>

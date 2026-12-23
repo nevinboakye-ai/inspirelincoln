@@ -44,7 +44,7 @@ export function VerifyView({ entered, result, ed, invalid }: { entered: string; 
               placeholder="IL26-XXX-XXXX-XXXXX"
               className="min-h-12 flex-1 rounded-lg border border-navy/20 bg-white px-3 font-ui text-base uppercase tracking-wider text-ink placeholder:normal-case placeholder:tracking-normal placeholder:text-slate/60 focus:border-electric focus:outline-none focus:ring-2 focus:ring-electric/30"
             />
-            <button type="submit" className="tap inline-flex min-h-12 items-center justify-center rounded-full bg-navy px-6 font-ui text-sm font-semibold text-paper hover:bg-navy-700">
+            <button type="submit" className="tap inline-flex min-h-11 items-center justify-center rounded-full bg-navy px-6 font-ui text-sm font-semibold text-paper hover:bg-navy-700">
               Check
             </button>
           </div>

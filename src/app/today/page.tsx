@@ -43,13 +43,13 @@ export default async function TodayPage() {
             <NowNext sessions={sessions} />
           </div>
           <div className="mt-10 flex flex-wrap gap-3">
-            <Link href="/programme?view=agenda" className="inline-flex min-h-12 items-center gap-2 rounded-[3px] bg-cyan px-6 font-ui font-semibold text-midnight">
+            <Link href="/programme?view=agenda" className="inline-flex min-h-11 items-center gap-2 rounded-[3px] bg-cyan px-6 font-ui font-semibold text-midnight">
               <BookmarkCheck aria-hidden className="size-4" /> My agenda
             </Link>
-            <Link href="/map" className="inline-flex min-h-12 items-center gap-2 rounded-[3px] bg-paper px-6 font-ui font-semibold text-navy">
+            <Link href="/map" className="inline-flex min-h-11 items-center gap-2 rounded-[3px] bg-paper px-6 font-ui font-semibold text-navy">
               <MapPin aria-hidden className="size-4" /> Campus map
             </Link>
-            <Link href="/conference#venue" className="inline-flex min-h-12 items-center gap-2 rounded-[3px] border border-white/20 px-6 font-ui font-medium">
+            <Link href="/conference#venue" className="inline-flex min-h-11 items-center gap-2 rounded-[3px] border border-white/20 px-6 font-ui font-medium">
               Venue &amp; travel <ArrowRight aria-hidden className="size-4" />
             </Link>
           </div>

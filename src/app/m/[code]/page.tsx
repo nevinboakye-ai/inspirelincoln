@@ -37,7 +37,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 const linkBtn =
-  "inline-flex min-h-12 items-center justify-center gap-2 rounded-[3px] px-5 font-ui text-sm font-semibold";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-[3px] px-5 font-ui text-sm font-semibold";
 
 function Shell({
   children,

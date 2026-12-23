@@ -86,7 +86,7 @@ export function SaveContact({ code, card, saved: wasSaved, note: savedNote }: { 
         </button>
         <VCardButton card={card} note={lastNote} />
         {saved && (
-          <Link href="/portal/people" className="inline-flex min-h-12 items-center justify-center gap-1.5 px-2 font-ui text-sm font-semibold text-electric-600 underline-offset-4 hover:underline">
+          <Link href="/portal/people" className="inline-flex min-h-11 items-center justify-center gap-1.5 px-2 font-ui text-sm font-semibold text-electric-600 underline-offset-4 hover:underline">
             People I&apos;ve met <ArrowRight aria-hidden className="size-4" />
           </Link>
         )}

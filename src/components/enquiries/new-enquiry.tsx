@@ -117,7 +117,7 @@ export function NewEnquiry({ initialTopic }: { initialTopic?: EnquiryTopic }) {
         </p>
       )}
 
-      <button type="submit" disabled={pending} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[3px] bg-navy px-6 font-ui font-semibold text-paper hover:bg-navy-700 disabled:opacity-60">
+      <button type="submit" disabled={pending} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[3px] bg-navy px-6 font-ui font-semibold text-paper hover:bg-navy-700 disabled:opacity-60">
         {pending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <SendHorizontal aria-hidden className="size-4" />} Send to the committee
       </button>
     </form>

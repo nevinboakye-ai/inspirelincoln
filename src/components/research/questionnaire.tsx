@@ -219,7 +219,7 @@ export function Questionnaire({ stage, code, preview = false }: { stage: Stage; 
 
       <div className="flex items-center gap-3">
         {at > 0 && (
-          <button type="button" onClick={() => go(at - 1)} className="tap inline-flex min-h-12 items-center gap-2 rounded-full border border-navy/15 px-5 font-ui text-sm font-semibold text-ink">
+          <button type="button" onClick={() => go(at - 1)} className="tap inline-flex min-h-11 items-center gap-2 rounded-full border border-navy/15 px-5 font-ui text-sm font-semibold text-ink">
             <ArrowLeft aria-hidden className="size-4" /> Back
           </button>
         )}
@@ -228,7 +228,7 @@ export function Questionnaire({ stage, code, preview = false }: { stage: Stage; 
             type="button"
             onClick={next}
             disabled={saving}
-            className="tap ml-auto inline-flex min-h-12 items-center gap-2 rounded-full bg-navy px-6 font-ui text-sm font-semibold text-paper disabled:opacity-60"
+            className="tap ml-auto inline-flex min-h-11 items-center gap-2 rounded-full bg-navy px-6 font-ui text-sm font-semibold text-paper disabled:opacity-60"
           >
             {saving ? <Loader2 aria-hidden className="size-4 animate-spin" /> : last ? <Check aria-hidden className="size-4" /> : null}
             {last ? (preview ? "Finish preview" : "Submit answers") : item.optional && !isAnswered({ ...item, optional: false }, answers[item.id]) ? "Skip" : "Next"}

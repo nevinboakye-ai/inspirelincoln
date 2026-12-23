@@ -29,7 +29,7 @@ export function WorkshopEditButton({ workshop }: { workshop: EditableWorkshop })
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex min-h-12 items-center gap-2 rounded-[3px] border border-gold/60 bg-gold/10 px-5 font-ui font-medium text-paper hover:bg-gold/20"
+        className="inline-flex min-h-11 items-center gap-2 rounded-[3px] border border-gold/60 bg-gold/10 px-5 font-ui font-medium text-paper hover:bg-gold/20"
       >
         <Pencil aria-hidden className="size-4" /> Edit this workshop
       </button>

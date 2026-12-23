@@ -73,7 +73,7 @@ export interface CertWording {
   /** Small capitals above the title, e.g. "Oral presenter". */
   kicker: string;
   /** "Certificate of …" */
-  of: "Attendance" | "Presentation" | "Achievement" | "Appreciation";
+  of: "Attendance" | "Presentation" | "Achievement" | "Appreciation" | "Recognition";
   /** Printed round the seal. */
   sealLabel: string;
   /** The sentence after the name. */
@@ -183,7 +183,9 @@ export function certificateWording(c: CertContent, ed: CertEdition): CertWording
   const roles = [...new Set(parts.flatMap((p) => partLabel(p, positions)))];
   const kicker = roles.join(" · ") || "Delegate";
   const has = (k: CertKind) => parts.some((p) => p.kind === k);
-  const of: CertWording["of"] = has("award") ? "Achievement" : parts.some((p) => ["speaker", "workshop", "judge", "committee"].includes(p.kind)) ? "Appreciation" : has("presentation") ? "Presentation" : "Attendance";
+  // A prize first; then the organising committee, recognised for the role
+  // they held; then guests thanked for their time and expertise.
+  const of: CertWording["of"] = has("award") ? "Achievement" : has("committee") ? "Recognition" : parts.some((p) => ["speaker", "workshop", "judge", "committee"].includes(p.kind)) ? "Appreciation" : has("presentation") ? "Presentation" : "Attendance";
   const label = `Certificate of ${of}`;
   const sealLabel = (roles[0] ?? "Delegate").toUpperCase();
 

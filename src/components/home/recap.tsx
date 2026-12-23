@@ -95,14 +95,14 @@ export function RecapHero({
             <div className="enter-up mt-5 flex flex-wrap gap-2.5 [animation-delay:300ms] sm:mt-8 sm:gap-3">
               <Link
                 href="/presenters#winners"
-                className="tap shine group inline-flex min-h-12 items-center gap-2 rounded-[4px] bg-gold hover:bg-gold-300 px-4 font-ui text-[0.9rem] font-semibold text-midnight sm:min-h-14 sm:px-7"
+                className="tap shine group inline-flex min-h-11 items-center gap-2 rounded-[4px] bg-gold hover:bg-gold-300 px-4 font-ui text-[0.9rem] font-semibold text-midnight sm:min-h-12 sm:px-7"
               >
                 <Trophy aria-hidden className="size-4" /> Meet the winners
                 <ArrowRight aria-hidden className="hidden size-4 transition-transform group-hover:translate-x-1 min-[400px]:block" />
               </Link>
               <Link
                 href="/portal/after"
-                className="tap inline-flex min-h-12 items-center gap-2 rounded-[4px] border border-white/25 bg-white/[0.04] px-4 font-ui text-[0.9rem] font-medium text-paper hover:border-white/60 sm:min-h-14 sm:px-7"
+                className="tap inline-flex min-h-11 items-center gap-2 rounded-[4px] border border-white/25 bg-white/[0.04] px-4 font-ui text-[0.9rem] font-medium text-paper hover:border-white/60 sm:min-h-12 sm:px-7"
               >
                 <MessageSquareHeart aria-hidden className="size-4 text-gold-300" /> Feedback
               </Link>

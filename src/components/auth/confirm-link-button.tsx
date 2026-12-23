@@ -10,7 +10,7 @@ export function ConfirmLinkButton({ children }: { children: ReactNode }) {
       type="submit"
       disabled={pending}
       autoFocus
-      className="group flex min-h-14 w-full items-center justify-center gap-2 rounded-[3px] bg-navy text-lg font-ui font-semibold text-paper shadow-[0_10px_30px_-12px_rgba(12,24,44,0.6)] transition hover:bg-navy-700 active:scale-[0.99] disabled:opacity-70"
+      className="group flex min-h-12 w-full items-center justify-center gap-2 rounded-[3px] bg-navy text-lg font-ui font-semibold text-paper shadow-[0_10px_30px_-12px_rgba(12,24,44,0.6)] transition hover:bg-navy-700 active:scale-[0.99] disabled:opacity-70"
     >
       {pending ? <Loader2 aria-hidden className="size-5 animate-spin" /> : null}
       {pending ? "One moment…" : children}

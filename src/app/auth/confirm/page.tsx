@@ -28,10 +28,10 @@ export default async function ConfirmPage({ searchParams }: { searchParams: Prom
     return (
       <AuthShell title="This link is incomplete" intro="Part of the link may have been cut off by your email app.">
         <div className="space-y-3">
-          <Link href="/auth/reset" className="flex min-h-12 w-full items-center justify-center rounded-[3px] bg-navy font-ui font-semibold text-paper hover:bg-navy-700">
+          <Link href="/auth/reset" className="flex min-h-11 w-full items-center justify-center rounded-[3px] bg-navy font-ui font-semibold text-paper hover:bg-navy-700">
             Send me a new password link
           </Link>
-          <Link href="/auth/activate" className="flex min-h-12 w-full items-center justify-center rounded-[3px] border border-navy/20 bg-white font-ui font-semibold text-ink hover:border-navy/40">
+          <Link href="/auth/activate" className="flex min-h-11 w-full items-center justify-center rounded-[3px] border border-navy/20 bg-white font-ui font-semibold text-ink hover:border-navy/40">
             Set up my account again
           </Link>
         </div>

@@ -166,7 +166,7 @@ export default async function ProfilePage() {
         </p>
         <a
           href="/portal/profile/export"
-          className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-[3px] border border-navy/15 px-5 font-ui font-semibold text-ink hover:border-navy/40"
+          className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-[3px] border border-navy/15 px-5 font-ui font-semibold text-ink hover:border-navy/40"
         >
           <Download aria-hidden className="size-4" /> Download my data
         </a>

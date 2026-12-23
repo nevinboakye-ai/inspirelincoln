@@ -24,7 +24,7 @@ export function SpeakerForm({ initial }: { initial: { position: string; institut
       </Field>
       {state?.error && <p role="alert" className="rounded-md border border-danger/25 bg-danger/[0.06] p-3 text-sm font-medium text-danger">{state.error}</p>}
       {state?.ok && <p role="status" className="rounded-md border border-success/25 bg-success/[0.06] p-3 text-sm font-medium text-success">{state.message}</p>}
-      <button type="submit" disabled={pending} className="inline-flex min-h-12 items-center gap-2 rounded-[3px] bg-navy px-6 text-sm font-semibold text-paper disabled:opacity-60">
+      <button type="submit" disabled={pending} className="inline-flex min-h-11 items-center gap-2 rounded-[3px] bg-navy px-6 text-sm font-semibold text-paper disabled:opacity-60">
         {pending && <Loader2 aria-hidden className="size-4 animate-spin" />} Save
       </button>
     </form>
