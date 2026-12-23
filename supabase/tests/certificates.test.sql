@@ -137,6 +137,37 @@ select pg_temp.expect((select positions from public.certificates_board() where u
 select public.set_certificate_override('n:' || public.certificate_name_key('Olu Website'), null, null, 'Dr Olúwaseun Website', null);
 select pg_temp.expect((select name from public.certificates_board() where holder = 'n:' || public.certificate_name_key('Olu Website')) = 'Dr Olúwaseun Website', 'names can be corrected for people without an account');
 select pg_temp.expect(pg_temp.raises($$select public.set_certificate_override('u:00000000-0000-0000-0000-0000000000d1', null, null, '<b>', null)$$, 'INVALID_NAME'), 'odd names are refused');
+
+-- Email addresses for people without an account (needs 20270101000000_certificate_contact_email.sql).
+select public.set_certificate_email('n:' || public.certificate_name_key('Olu Website'), '  Olu@Example.TEST ');
+select pg_temp.expect((select email from public.certificates_board() where holder = 'n:' || public.certificate_name_key('Olu Website')) = 'olu@example.test', 'an email address can be added for someone without an account');
+select pg_temp.expect(pg_temp.raises($$select public.set_certificate_email('n:x', 'not an email')$$, 'INVALID_EMAIL'), 'odd addresses are refused');
+select pg_temp.expect(pg_temp.raises($$select public.set_certificate_email('u:00000000-0000-0000-0000-0000000000c1', 'a@b.co')$$, 'HAS_ACCOUNT'), 'people with an account keep their own address');
+select public.set_certificate_override('n:' || public.certificate_name_key('Olu Website'), null, null, null, null);
+select pg_temp.expect((select email from public.certificates_board() where holder = 'n:' || public.certificate_name_key('Olu Website')) = 'olu@example.test', 'resetting their other changes keeps the address');
+select pg_temp.expect((select name from public.certificates_board() where holder = 'n:' || public.certificate_name_key('Olu Website')) = 'Dr Olu Website', 'and the name goes back to the website''s');
+select pg_temp.expect((select email from public.certificates_board() where user_id = '00000000-0000-0000-0000-0000000000c1') = 'delegate@example.test', 'people with an account: their account address');
+select public.set_certificate_override('n:' || public.certificate_name_key('Olu Website'), null, null, 'Dr Olúwaseun Website', null);
+-- Making an account for a website-only keynote speaker keeps their certificate and its number.
+select set_config('test.pat_serial', (select serial from public.certificates_board() where holder = 'n:' || public.certificate_name_key('Pat Public')), true);
+select public.set_certificate_email('n:' || public.certificate_name_key('Pat Public'), 'pat@example.test');
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000e1', 'pat@example.test', '{"full_name":"Prof Pat Public","account_type":"speaker"}');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
+select pg_temp.expect(public.link_certificate_account('n:' || public.certificate_name_key('Pat Public'), '00000000-0000-0000-0000-0000000000e1') = 'u:00000000-0000-0000-0000-0000000000e1', 'a new account takes over a website-only certificate');
+select pg_temp.expect((select serial from public.certificates_board() where user_id = '00000000-0000-0000-0000-0000000000e1') = current_setting('test.pat_serial'), 'with the same number');
+select pg_temp.expect((select count(*) from public.certificates_board() where holder = 'n:' || public.certificate_name_key('Pat Public')) = 0, 'and only once');
+select pg_temp.expect((select parts::text like '%keynote%' and eligible and email = 'pat@example.test' from public.certificates_board() where user_id = '00000000-0000-0000-0000-0000000000e1'), 'still for their keynote, issued, at their address');
+reset role;
+update public.profiles set created_at = now() - interval '2 days' where id = '00000000-0000-0000-0000-0000000000c1';
+select pg_temp.expect((select account_status = 'approved' and account_type = 'speaker' from public.profiles where id = '00000000-0000-0000-0000-0000000000e1'), 'the account is an approved speaker');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
+select pg_temp.expect(pg_temp.raises($$select public.link_certificate_account('n:' || public.certificate_name_key('Olu Website'), '00000000-0000-0000-0000-0000000000c1')$$, 'NOT_NEW_ACCOUNT'), 'an existing account can''t take over someone else''s certificate');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
+select pg_temp.expect(pg_temp.raises($$select public.set_certificate_email('n:x', 'a@b.co')$$, 'NOT_ALLOWED'), 'only certificate managers can add addresses');
+select pg_temp.expect((select count(*) from public.certificate_overrides) = 0, 'and only they can read them');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
 select pg_temp.expect(public.certificate_by_serial((select serial from public.certificates_board() where user_id = '00000000-0000-0000-0000-0000000000c1')) ->> 'name' = 'Amara Okafor', 'the committee can open anyone''s before release');
 
 -- Release --------------------------------------------------------------------------

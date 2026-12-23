@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useDeferredValue, useMemo, useState, useTransition } from "react";
 import { Ban, CheckCircle2, Download, Eye, Search, Undo2, UserCheck } from "lucide-react";
-import { setCertificateOverride } from "@/app/admin/certificates/actions";
+import { setCertificateEmail, setCertificateOverride } from "@/app/admin/certificates/actions";
 import type { CertKind } from "@/lib/certificates/kinds";
 import { cn } from "@/lib/cn";
 
@@ -144,6 +144,7 @@ function PersonRow({ p, released }: { p: BoardPerson; released: boolean }) {
   const [note, setNote] = useState(p.overrideNote ?? "");
   const [name, setName] = useState(p.overrideName ?? (p.userId ? "" : p.name));
   const [positions, setPositions] = useState((p.overridePositions ?? p.positions).join(", "));
+  const [email, setEmail] = useState(p.email ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const committee = p.kinds.includes("committee");
@@ -153,6 +154,10 @@ function PersonRow({ p, released }: { p: BoardPerson; released: boolean }) {
     start(async () => {
       setError(null);
       const list = committee ? positions.split(",").map((x) => x.trim()).filter(Boolean) : [];
+      if (noAccount && email.trim().toLowerCase() !== (p.email ?? "")) {
+        const e = await setCertificateEmail({ holder: p.holder, email });
+        if (!e.ok) return setError(e.error ?? "That didn't save.");
+      }
       const r = await setCertificateOverride({
         holder: p.holder,
         include,
@@ -186,7 +191,9 @@ function PersonRow({ p, released }: { p: BoardPerson; released: boolean }) {
           </p>
           <p className="mt-0.5 text-sm text-slate-700">
             {noAccount
-              ? "Download their certificate here and send it to them."
+              ? p.email
+                ? `${p.email} · Gets the certificate email, with their certificate attached`
+                : "No email address yet. Add one with Change… so the certificate email reaches them, or download theirs here."
               : (
                   <>
                     {p.accountName && p.accountName !== p.name ? `Account: ${p.accountName} · ` : ""}
@@ -226,6 +233,24 @@ function PersonRow({ p, released }: { p: BoardPerson; released: boolean }) {
 
       {editing && (
         <div className="mt-3 space-y-3 rounded-xl border border-navy/10 bg-paper/60 p-3">
+          {noAccount && (
+            <div>
+              <label className="block text-sm font-semibold text-ink" htmlFor={`email-${p.holder}`}>
+                Email address
+              </label>
+              <input
+                id={`email-${p.holder}`}
+                type="email"
+                value={email}
+                maxLength={254}
+                autoComplete="off"
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@example.com"
+                className="mt-1 min-h-11 w-full rounded-lg border border-navy/15 bg-white px-3 text-sm focus:border-electric focus:outline-none focus:ring-2 focus:ring-electric/30"
+              />
+              <p className="mt-1 text-xs text-slate-700">They don&apos;t have an account, so this is where their certificate email goes. Only people who manage certificates can see it.</p>
+            </div>
+          )}
           {noAccount && (
             <div>
               <label className="block text-sm font-semibold text-ink" htmlFor={`name-${p.holder}`}>

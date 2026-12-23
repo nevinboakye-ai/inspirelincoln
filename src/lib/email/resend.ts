@@ -13,19 +13,30 @@ export async function sendEmail({
   text,
   html,
   replyTo,
+  attachments,
 }: {
   to: string;
   subject: string;
   text: string;
   html?: string;
   replyTo?: string;
+  /** Files to attach, such as a certificate PDF. */
+  attachments?: { filename: string; content: Buffer }[];
 }) {
   if (!emailConfigured()) return false;
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [to], subject, text, html, reply_to: replyTo }),
+      body: JSON.stringify({
+        from: process.env.EMAIL_FROM,
+        to: [to],
+        subject,
+        text,
+        html,
+        reply_to: replyTo,
+        attachments: attachments?.map((a) => ({ filename: a.filename, content: a.content.toString("base64") })),
+      }),
     });
     if (!res.ok) console.error("[email] Resend error", res.status, await res.text());
     return res.ok;
