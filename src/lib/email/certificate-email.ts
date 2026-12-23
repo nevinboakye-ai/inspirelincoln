@@ -178,14 +178,11 @@ export function certificateEmail(input: CertEmailInput) {
     `<strong>Print it</strong> in colour on A4 landscape, or keep the PDF. In My Hub you can also turn it over in 3D and watch the gold foil catch the light.`,
   ];
 
-  const presenter = certs.some((c) => c.kind === "presentation" || c.kind === "award");
+  const link = (href: string, text: string) => `<a href="${siteUrl}${href}" style="color:#1a3154;font-weight:600;">${text}</a>`;
   const closing = [
-    ...(input.feedbackFirst
-      ? [`If you haven't told us how the day went yet, My Hub will ask for two minutes of feedback first. It's how we make INSPIRE ${ed.year + 1} even better, and it opens the gallery of photos from the day too.`]
-      : [`Photos from the day are in the <a href="${siteUrl}/portal/gallery" style="color:#1a3154;font-weight:600;">gallery</a>, and you're welcome to add your own.`]),
-    ...(lead === "attendance" || presenter
-      ? [`Thinking about your next project? INSPIRE can help you get started with research of your own. Get in touch through My Hub any time.`]
-      : []),
+    `If you haven't already, please fill in the ${link("/portal/after?form=1", "conference feedback")} and the short ${link("/portal/research/post", "questionnaire for the INSPIRE research study")}. Each takes a couple of minutes, and they help us make INSPIRE ${ed.year + 1} even better.`,
+    ...(input.feedbackFirst ? [] : [`Photos from the day are in the ${link("/portal/gallery", "gallery")}, and you're welcome to add your own.`]),
+    `We wish you a very happy holiday season and a restful break.`,
     `With warm thanks,<br>${input.sender ? `${escapeHtml(input.sender)}<br>` : ""}On behalf of the INSPIRE Lincoln organising committee`,
   ];
 
