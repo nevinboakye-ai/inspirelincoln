@@ -4,6 +4,7 @@ import { createPublicClient } from "@/lib/supabase/server";
 import * as seed from "@/content/seed";
 import { signAvatars } from "@/lib/avatar";
 import { isAward } from "@/lib/awards";
+import { teamLabel } from "@/lib/committee";
 import type {
   AbstractConfig,
   Announcement,
@@ -35,6 +36,8 @@ import type {
 
 type Row = Record<string, unknown>;
 const str = (v: unknown) => (v == null ? null : String(v));
+/** Like str, but an empty or blank value is null. */
+const filled = (v: unknown) => (v == null || !String(v).trim() ? null : String(v));
 const arr = (v: unknown) => (Array.isArray(v) ? (v as string[]) : []);
 
 function logError(scope: string, error: unknown) {
@@ -381,21 +384,63 @@ export const getSponsors = cache(async (): Promise<Sponsor[]> => {
 export const getCommittee = cache(async (): Promise<CommitteeMember[]> => {
   const db = createPublicClient();
   if (!db) return seed.seedCommittee;
-  const { data, error } = await db.from("committee_members").select("*").eq("published", true).order("sort");
+  const [{ data, error }, teams] = await Promise.all([db.from("committee_members").select("*").eq("published", true).order("sort"), getSupportingCommittee(db)]);
   if (error) logError("committee", error);
-  return (data ?? []).map((r) => ({
-    id: String(r.id),
-    name: String(r.name),
-    role: String(r.role),
-    // Before the committee profiles migration, every row is the executive.
-    group: r.committee_group === "supporting" ? "supporting" : "executive",
-    contributions: str(r.contributions),
-    institution: str(r.institution),
-    bio: str(r.bio),
-    photoUrl: str(r.photo_url),
-    links: Array.isArray(r.links) ? r.links : [],
-  }));
+  const accounts = new Map(teams.map((m) => [m.id.slice(2), m]));
+  const written: CommitteeMember[] = (data ?? []).map((r) => {
+    // A row linked to a team member's account fills its blanks from the account.
+    const a = r.profile_id ? accounts.get(String(r.profile_id)) : undefined;
+    return {
+      id: String(r.id),
+      name: String(r.name),
+      role: String(r.role),
+      // Before the committee profiles migration, every row is the executive.
+      group: r.committee_group === "supporting" ? "supporting" : "executive",
+      contributions: filled(r.contributions),
+      team: a?.team ?? null,
+      institution: filled(r.institution) ?? a?.institution ?? null,
+      yearOfStudy: a?.yearOfStudy ?? null,
+      bio: filled(r.bio) ?? a?.bio ?? null,
+      photoUrl: filled(r.photo_url) ?? a?.photoUrl ?? null,
+      links: Array.isArray(r.links) ? r.links : [],
+    };
+  });
+  // Someone written up in Admin > Committee is shown from there, not twice.
+  const linked = new Set((data ?? []).map((r) => (r.profile_id ? String(r.profile_id) : "")));
+  const named = new Set(written.map((m) => m.name.trim().toLowerCase()));
+  return [...written, ...teams.filter((m) => !linked.has(m.id.slice(2)) && !named.has(m.name.trim().toLowerCase()))];
 });
+
+type SupportingRow = { id: string; full_name: string; team: string | null; committee_position: string | null; institution: string | null; year_of_study: string | null; bio: string | null; avatar_path: string | null };
+
+/**
+ * The academic, publicity, finance and logistics teams, from their accounts.
+ * The database decides who is listed and only lets visitors open those
+ * people's photos, through links that last an hour.
+ */
+async function getSupportingCommittee(db: NonNullable<ReturnType<typeof createPublicClient>>): Promise<CommitteeMember[]> {
+  const { data, error } = await db.rpc("public_supporting_committee");
+  if (error) {
+    // Before the supporting committee SQL is run, there is no one to list.
+    if (error.code !== "PGRST202") logError("supporting committee", error);
+    return [];
+  }
+  const rows = (data ?? []) as SupportingRow[];
+  const photos = await signAvatars(db, rows.map((r) => r.avatar_path));
+  return rows.map((r) => ({
+    id: `p-${r.id}`,
+    name: r.full_name,
+    role: r.committee_position ?? teamLabel(r.team),
+    group: "supporting" as const,
+    contributions: null,
+    team: r.team ?? "supporting_committee",
+    institution: r.institution,
+    yearOfStudy: r.year_of_study,
+    bio: r.bio,
+    photoUrl: r.avatar_path ? (photos.get(r.avatar_path) ?? null) : null,
+    links: [],
+  }));
+}
 
 export const getMapPlaces = cache(async (): Promise<MapPlace[]> => {
   const db = createPublicClient();

@@ -23,7 +23,23 @@ export function contributionList(text: string | null) {
     .filter(Boolean);
 }
 
-/** The executive committee first, then the supporting committee, each in their admin order. */
-export function committeeOrder<T extends Pick<CommitteeMember, "group">>(members: T[]) {
-  return [...members.filter((m) => m.group === "executive"), ...members.filter((m) => m.group !== "executive")];
+/** The executive committee first, then the supporting committee team by team, as the About page shows them. */
+export function committeeOrder<T extends Pick<CommitteeMember, "group" | "team">>(members: T[]) {
+  return [...members.filter((m) => m.group === "executive"), ...byTeam(members.filter((m) => m.group !== "executive")).flatMap((t) => t.members)];
+}
+
+/** The supporting committee teams, in the order the About page shows them. */
+export const COMMITTEE_TEAMS = [
+  { key: "academic_team", label: "Academic Team" },
+  { key: "publicity_team", label: "Publicity Team" },
+  { key: "finance_team", label: "Finance Team" },
+  { key: "logistics_team", label: "Logistics Team" },
+  { key: "supporting_committee", label: "Supporting committee" },
+] as const;
+
+export const teamLabel = (team: string | null | undefined) => COMMITTEE_TEAMS.find((t) => t.key === team)?.label ?? "Supporting committee";
+
+/** The supporting committee split into its teams, in COMMITTEE_TEAMS order; people added in admin go under "Supporting committee". */
+export function byTeam<T extends Pick<CommitteeMember, "team">>(members: T[]) {
+  return COMMITTEE_TEAMS.map((t) => ({ ...t, members: members.filter((m) => (m.team ?? "supporting_committee") === t.key) })).filter((t) => t.members.length);
 }

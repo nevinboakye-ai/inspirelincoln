@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, ChevronRight, ExternalLink } from "lucide-react";
 import { CommitteePhoto } from "@/components/about/committee";
 import { getCommittee } from "@/lib/data/content";
-import { committeeHref, committeeOrder, committeeSlug, contributionList, firstName } from "@/lib/committee";
+import { committeeHref, committeeOrder, committeeSlug, contributionList, firstName, teamLabel } from "@/lib/committee";
 import type { CommitteeMember } from "@/lib/types";
 import { cn } from "@/lib/cn";
 
@@ -38,7 +38,10 @@ export default async function CommitteeMemberPage({ params }: { params: Promise<
   if (!p) notFound();
   const exec = p.group === "executive";
   const contributions = contributionList(p.contributions);
-  const team = all.filter((m) => m.group === p.group && m.id !== p.id);
+  // The rest of their team: the executive, or their own supporting team.
+  const sameTeam = (m: CommitteeMember) => m.group === p.group && (exec || (m.team ?? "supporting_committee") === (p.team ?? "supporting_committee"));
+  const team = all.filter((m) => sameTeam(m) && m.id !== p.id);
+  const teamName = exec ? "the executive committee" : `the ${teamLabel(p.team)}`;
   const prev = all.length > 1 ? all[(i - 1 + all.length) % all.length] : null;
   const next = all.length > 1 ? all[(i + 1) % all.length] : null;
   const first = firstName(p.name);
@@ -58,11 +61,12 @@ export default async function CommitteeMemberPage({ params }: { params: Promise<
             </Link>
             <p className="mt-4 flex flex-wrap items-center gap-2">
               <span className={cn("rounded-full px-3 py-1 font-ui text-xs font-semibold", exec ? "bg-gold text-midnight" : "bg-white/15 text-paper")}>{GROUP_LABEL[p.group]}</span>
+              {!exec && p.team && p.team !== "supporting_committee" && <span className="rounded-full border border-white/20 px-3 py-1 font-ui text-xs font-semibold text-paper/85">{teamLabel(p.team)}</span>}
               <span className="font-ui text-xs font-semibold uppercase tracking-[0.18em] text-paper/55">INSPIRE 2026</span>
             </p>
             <h1 className="mt-4 text-display-lg font-normal">{p.name}</h1>
             <p className="mt-3 font-display text-xl italic text-gold-300 sm:text-2xl">{p.role}</p>
-            {p.institution && <p className="mt-2 text-base text-paper/70 sm:text-lg">{p.institution}</p>}
+            {(p.institution || p.yearOfStudy) && <p className="mt-2 text-base text-paper/70 sm:text-lg">{[p.institution, p.yearOfStudy].filter(Boolean).join(" · ")}</p>}
             {p.links.length > 0 && (
               <ul className="mt-6 flex flex-wrap gap-2.5">
                 {p.links.map((l) => (
@@ -91,7 +95,7 @@ export default async function CommitteeMemberPage({ params }: { params: Promise<
               </div>
             </section>
 
-            {exec && contributions.length > 0 && (
+            {contributions.length > 0 && (
               <section aria-labelledby="contributions" className="mt-10 sm:mt-14">
                 <h2 id="contributions" className="eyebrow text-electric-600">
                   Contributions to INSPIRE 2026
@@ -113,7 +117,7 @@ export default async function CommitteeMemberPage({ params }: { params: Promise<
           <aside className="lg:col-span-4 lg:col-start-9">
             {team.length > 0 && (
               <>
-                <h2 className="eyebrow text-electric-600">Also on the {GROUP_LABEL[p.group].toLowerCase()}</h2>
+                <h2 className="eyebrow text-electric-600">Also on {teamName}</h2>
                 <ul className="mt-4 space-y-2">
                   {team.map((m) => (
                     <li key={m.id}>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { committeeOrder, committeeSlug, contributionList, firstName } from "@/lib/committee";
+import { byTeam, committeeOrder, committeeSlug, contributionList, firstName, teamLabel } from "@/lib/committee";
 
 describe("committee profiles", () => {
   it("makes a profile address from the name", () => {
@@ -19,12 +19,29 @@ describe("committee profiles", () => {
 
   it("puts the executive committee before the supporting committee", () => {
     const order = committeeOrder([
-      { id: "a", group: "supporting" as const },
-      { id: "b", group: "executive" as const },
-      { id: "c", group: "supporting" as const },
-      { id: "d", group: "executive" as const },
+      { id: "a", group: "supporting" as const, team: "logistics_team" },
+      { id: "b", group: "executive" as const, team: null },
+      { id: "c", group: "supporting" as const, team: null },
+      { id: "d", group: "executive" as const, team: null },
+      { id: "e", group: "supporting" as const, team: "academic_team" },
     ]);
-    expect(order.map((m) => m.id)).toEqual(["b", "d", "a", "c"]);
+    expect(order.map((m) => m.id)).toEqual(["b", "d", "e", "a", "c"]);
+  });
+
+  it("groups the supporting committee by team, leaving out empty teams", () => {
+    const teams = byTeam([
+      { id: "a", team: "finance_team" },
+      { id: "b", team: null },
+      { id: "c", team: "academic_team" },
+      { id: "d", team: "finance_team" },
+    ]);
+    expect(teams.map((t) => [t.label, t.members.map((m) => m.id)])).toEqual([
+      ["Academic Team", ["c"]],
+      ["Finance Team", ["a", "d"]],
+      ["Supporting committee", ["b"]],
+    ]);
+    expect(teamLabel("publicity_team")).toBe("Publicity Team");
+    expect(teamLabel(null)).toBe("Supporting committee");
   });
 
   it("takes the first name, skipping a title", () => {
