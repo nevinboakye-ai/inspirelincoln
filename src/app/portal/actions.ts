@@ -477,3 +477,29 @@ export async function removeAvatar(_: ActionResult): Promise<ActionResult> {
   revalidatePath("/portal", "layout");
   return { ok: true, message: "Photo removed." };
 }
+
+/* ---------- Slides & posters on the website ---------- */
+
+/**
+ * Whether a presenter's slides or poster appear on the public Slides &
+ * posters page. Shown unless they say no; they can change their mind at any
+ * time, and the page updates within a minute.
+ */
+export async function saveShareWork(_: ActionResult, form: FormData): Promise<ActionResult> {
+  const { user, db } = await requireUser("/portal/submission");
+  const choice = form.get("share");
+  if (choice !== "yes" && choice !== "no") return { ok: false, error: "Choose whether to show your work on the website." };
+  const share = choice === "yes";
+  const { error } = await db.from("profiles").update({ share_presentation: share }).eq("id", user.id);
+  if (error) {
+    return { ok: false, error: /share_presentation/.test(error.message) ? "This isn't available yet. Please try again later." : "We couldn't save that. Please try again." };
+  }
+  revalidatePath("/presenters");
+  revalidatePath("/presenters/work");
+  revalidatePath("/presenters/work/[key]", "page");
+  revalidatePath("/portal/submission");
+  return {
+    ok: true,
+    message: share ? "Saved. Your work can be read on the website's Slides & posters page." : "Saved. Your work is no longer on the website. It may take a minute to disappear.",
+  };
+}

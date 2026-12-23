@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Award as AwardIcon, ExternalLink, EyeOff, Gavel, Trophy, UserRoundX, Users } from "lucide-react";
+import { Award as AwardIcon, ExternalLink, EyeOff, FileText, FileX, Gavel, Trophy, UserRoundX, Users } from "lucide-react";
 import { requireAccess } from "@/lib/auth";
 import { signAvatars } from "@/lib/avatar";
 import { AWARD_LABEL, PRIZE_NAME, awardsFirst, isAward, type Award } from "@/lib/awards";
@@ -71,11 +71,18 @@ async function judgingRanks(db: Awaited<ReturnType<typeof requireAccess>>["db"],
 export default async function PresentersPageAdmin({ searchParams }: { searchParams: Promise<{ kind?: string; saved?: string; error?: string }> }) {
   const sp = await searchParams;
   const { db, profile } = await requireAccess("manage_judging", "/admin/presenters");
-  const [{ data, error }, ranks, sw] = await Promise.all([
+  const [{ data, error }, ranks, sw, lib, libSw] = await Promise.all([
     db.rpc("presenter_outcomes_board"),
     judgingRanks(db, profile.id),
     db.from("site_switches").select("enabled").eq("key", "oral_presenters_public").maybeSingle(),
+    // Their slides or poster on the Slides & posters page (nothing before that setup SQL).
+    db.rpc("presentation_library_board"),
+    db.from("site_switches").select("enabled").eq("key", "presentation_library").maybeSingle(),
   ]);
+  type WorkRow = { presenter_id: string; kind: Kind; has_file: boolean; keynote_only: boolean; share_presentation: boolean | null; shown: boolean };
+  const work = new Map(((lib.data ?? []) as WorkRow[]).map((w) => [`${w.presenter_id}:${w.kind}`, w]));
+  const workReady = !lib.error;
+  const workOn = Boolean(libSw.data?.enabled);
   const needsSql = Boolean(error && (error.code === "PGRST202" || /does not exist|could not find/i.test(error.message)));
   const rows = ((data ?? []) as Row[]).map((r) => ({ ...r, award: isAward(r.award) ? r.award : null }));
   const photos = await signAvatars(db, rows.map((r) => r.avatar_path));
@@ -114,6 +121,12 @@ export default async function PresentersPageAdmin({ searchParams }: { searchPara
         </p>
       )}
 
+      {pageOn && workReady && !workOn && !needsSql && (
+        <p className="mb-6 rounded-xl border border-navy/15 bg-white p-4 text-sm text-slate-700">
+          <FileText aria-hidden className="mr-1.5 inline size-4 text-navy" />
+          The Slides &amp; posters page is switched off. Once presenters have been told their work will be shared (and how to opt out in My Hub &gt; My submission), switch on &ldquo;Slides &amp; posters&rdquo; under Settings.
+        </p>
+      )}
       {needsSql ? (
         <p className="rounded-xl border border-navy/10 bg-white p-6 text-slate-700">{ERROR.needs_sql}</p>
       ) : (
@@ -129,6 +142,12 @@ export default async function PresentersPageAdmin({ searchParams }: { searchPara
                   {count(k, (r) => r.no_show)} didn&apos;t present
                   {count(k, (r) => !r.self_listed) ? `, ${count(k, (r) => !r.self_listed)} hid themselves` : ""}
                 </p>
+                {workReady && (
+                  <p className="mt-1 text-sm text-slate-700">
+                    {count(k, (r) => Boolean(work.get(`${r.id}:${k}`)?.shown))} {k === "oral" ? "slide decks" : "posters"} {workOn ? "online" : "ready to go online"}
+                    {count(k, (r) => work.get(`${r.id}:${k}`)?.share_presentation === false) ? `, ${count(k, (r) => work.get(`${r.id}:${k}`)?.share_presentation === false)} kept theirs off` : ""}
+                  </p>
+                )}
               </div>
             ))}
             {(["oral", "poster"] as Kind[]).map((k) => {
@@ -214,6 +233,7 @@ export default async function PresentersPageAdmin({ searchParams }: { searchPara
                               <EyeOff aria-hidden className="size-3" /> Hid themselves
                             </Badge>
                           )}
+                          {workReady && <WorkBadge w={work.get(`${r.id}:${kind}`)} k={kind} href={`/presenters/work/${kind}-${r.id}`} live={workOn} />}
                           {kind === "oral" && (r.room_name || r.talk) && <Badge tone="neutral">{[r.room_name, r.talk ? `talk ${r.talk}` : null].filter(Boolean).join(", ")}</Badge>}
                           {rank && rank.average !== null && (
                             <Badge tone={rank.rank && rank.rank <= 3 ? "electric" : "neutral"}>
@@ -235,5 +255,41 @@ export default async function PresentersPageAdmin({ searchParams }: { searchPara
         </>
       )}
     </div>
+  );
+}
+
+/** Whether their slides or poster are on the Slides & posters page, and why not. */
+function WorkBadge({ w, k, href, live }: { w?: { has_file: boolean; keynote_only: boolean; share_presentation: boolean | null; shown: boolean }; k: Kind; href: string; live: boolean }) {
+  const noun = k === "oral" ? "Slides" : "Poster";
+  if (!w || (!w.has_file && !w.keynote_only))
+    return (
+      <Badge tone="neutral">
+        <FileX aria-hidden className="size-3" /> No {noun.toLowerCase()} uploaded
+      </Badge>
+    );
+  if (w.keynote_only)
+    return (
+      <Badge tone="warning">
+        <FileX aria-hidden className="size-3" /> Keynote only: can&apos;t be shown
+      </Badge>
+    );
+  if (w.share_presentation === false)
+    return (
+      <Badge tone="neutral">
+        <EyeOff aria-hidden className="size-3" /> Kept {k === "oral" ? "their slides" : "their poster"} off the website
+      </Badge>
+    );
+  if (w.shown && live)
+    return (
+      <a href={href} target="_blank" rel="noreferrer" className="inline-flex">
+        <Badge tone="electric">
+          <FileText aria-hidden className="size-3" /> {noun} online
+        </Badge>
+      </a>
+    );
+  return (
+    <Badge tone="neutral">
+      <FileText aria-hidden className="size-3" /> {w.shown ? `${noun} ready, page off` : `${noun} not shown`}
+    </Badge>
   );
 }

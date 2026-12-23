@@ -11,6 +11,7 @@ const PAGES: SearchItem[] = [
   { id: "p-conf", kind: "Page", title: "Conference 2026", href: "/conference", keywords: "venue travel accessibility faq registration date theme" },
   { id: "p-prog", kind: "Page", title: "Programme", href: "/programme", keywords: "schedule timetable agenda sessions times" },
   { id: "p-today", kind: "Page", title: "Conference day", href: "/today", keywords: "event day live now next today" },
+  { id: "p-work", kind: "Page", title: "Slides and posters", href: "/presenters/work", keywords: "slides posters research presentations read abstracts decks" },
   { id: "p-presenters", kind: "Page", title: "Presenters and prize winners", href: "/presenters", keywords: "oral poster presenters student research talks winners prizes awards" },
   { id: "p-gallery", kind: "Page", title: "Gallery", href: "/gallery", keywords: "photos pictures gallery slideshow" },
   { id: "p-feedback", kind: "Page", title: "Give feedback", href: "/portal/after", keywords: "feedback survey rate review" },

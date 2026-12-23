@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/privacy" },
 };
 
-const UPDATED = "11 November 2026";
+const UPDATED = "23 December 2026";
 const REGION = process.env.NEXT_PUBLIC_DATA_REGION?.trim() || null;
 
 const PURPOSES: { what: string; why: string; basis: string; kept: string }[] = [
@@ -82,6 +82,12 @@ const PURPOSES: { what: string; why: string; basis: string; kept: string }[] = [
     kept: "Until 31 March 2027, then deleted. Feedback is deleted with the file",
   },
   {
+    what: "Presenters' slides and posters on the public Slides & posters page, with your name, university, year, photo and presentation title",
+    why: "To share the research presented at INSPIRE after the conference, credited to you",
+    basis: "Legitimate interests. We told presenters before the page opened, and you can take yours off at any time in My Hub > My submission",
+    kept: "Until you take it off, or 31 March 2027 when the files are deleted",
+  },
+  {
     what: "Access and dietary needs",
     why: "To make arrangements for you on the day",
     basis: "Your explicit consent (Article 9(2)(a)), which you can withdraw at any time",
@@ -141,7 +147,7 @@ const PROCESSORS: { name: string; does: string; where: string }[] = [
   { name: "Supabase", does: "Database, sign-in and private file storage", where: REGION ? `${REGION}` : "The region chosen for our project, shown here once confirmed" },
   { name: "Vercel", does: "Hosts the website", where: "USA, with public pages cached worldwide" },
   { name: "Resend", does: "Sends our emails, including sign-up and password emails", where: "USA" },
-  { name: "Microsoft", does: "Shows PowerPoint and Word slides to committee reviewers who choose to preview them, using a private link that expires within 30 minutes", where: "EU and USA" },
+  { name: "Microsoft", does: "Shows PowerPoint slides to committee reviewers who choose to preview them, and to visitors reading PowerPoint slides on the Slides & posters page, using a private link that expires within an hour", where: "EU and USA" },
   { name: "CARTO and OpenStreetMap", does: "Backup map images, only if our own campus map can't load. They then receive your IP address", where: "EU and USA" },
 ];
 
@@ -255,6 +261,7 @@ export default function PrivacyPage() {
             <p>Access is set by role and enforced by the database itself, not just the website:</p>
             <ul>
               <li><strong>You</strong> see everything about yourself.</li>
+              <li><strong>Anyone visiting the website</strong> can read presenters&apos; slides and posters on the Slides &amp; posters page, with the presenter&apos;s name, university and photo, unless the presenter has taken theirs off in My Hub &gt; My submission.</li>
               <li><strong>Supporting committee members</strong> see slides and posters with the presenter&apos;s name, so they can review them. They can&apos;t see anyone&apos;s email or profile.</li>
               <li><strong>The executive committee</strong>, vice president and president see account details to review accounts, manage the waitlist and run check-in.</li>
               <li><strong>Other confirmed delegates</strong> see your name, university, year and account type on the delegate network, plus a photo, bio, LinkedIn link or email only if you add them. Every confirmed delegate is listed on the network. People whose account isn&apos;t confirmed see nothing.</li>
@@ -297,7 +304,7 @@ export default function PrivacyPage() {
             <ul>
               <li>Everything is encrypted when it travels over the internet, and stored data is encrypted at rest.</li>
               <li>Passwords are stored only as secure hashes. Nobody at INSPIRE can see your password.</li>
-              <li>Slides and posters are kept in private storage. Download links expire after 30 minutes.</li>
+              <li>Slides and posters are kept in private storage. Download links expire after 30 minutes. Visitors to the Slides &amp; posters page can only open the files shown there, through links that expire after an hour.</li>
               <li>Profile photos are kept in private storage and shown through links that expire after an hour. Your photo is cropped and re-saved in your browser before upload, which removes hidden details such as where it was taken.</li>
               <li>Your Delegate Card&apos;s QR code holds a random reference number only, never your name or email.</li>
               <li>Changes made in the committee dashboard are logged, and the log records which fields changed, not their contents.</li>

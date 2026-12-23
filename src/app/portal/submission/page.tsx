@@ -7,6 +7,8 @@ import { formatEventDate } from "@/lib/time";
 import { Badge } from "@/components/ui/badge";
 import { SubmissionUpload } from "@/components/portal/submission-upload";
 import { FeedbackThread } from "@/components/portal/submission-ui";
+import { ShareWorkForm } from "@/components/portal/share-work";
+import { getSwitches } from "@/lib/switches";
 import { ACCOUNT_STATUS_LABEL, SUBMISSION_FILES, SUBMISSION_LABEL, SUBMISSION_STATUS_LABEL, presenterKindOf } from "@/lib/accounts";
 import type { SubmissionStatus } from "@/lib/types";
 
@@ -30,8 +32,9 @@ export default async function SubmissionPage() {
   }
 
   const label = SUBMISSION_LABEL[kind];
-  const [edition, { data: subs }] = await Promise.all([
+  const [edition, switches, { data: subs }] = await Promise.all([
     getEdition(),
+    getSwitches(),
     db
       .from("presentation_submissions")
       .select("id, version, title, status, file_name, created_at, presenter_note")
@@ -104,6 +107,21 @@ export default async function SubmissionPage() {
             )}
           </section>
         </div>
+      )}
+
+      {approved && latest && (
+        <section aria-labelledby="share-heading" className="rounded-xl border border-navy/10 bg-white p-6 sm:p-7">
+          <h2 id="share-heading" className="font-display text-xl text-ink">Your {label.noun} on the website</h2>
+          <p className="mb-5 mt-2 max-w-2xl text-sm text-slate-700">
+            The conference website has a{" "}
+            <Link href="/presenters/work" className="font-medium text-electric-600 underline underline-offset-4">Slides &amp; posters</Link> page where visitors can read
+            the presenters&apos; work, linked from each presenter&apos;s profile. It shows the latest version the committee approved (or your latest upload), with
+            your name and university. Your work is included unless you choose to keep it off, and you can change your mind at any time.
+            {!switches.presentation_library && " The page isn't public yet."}
+            {/\.key$/i.test(latest.file_name ?? "") && " Keynote files can't be shown in a browser, so upload a PDF copy above if you'd like yours on the page."}
+          </p>
+          <ShareWorkForm current={profile.sharePresentation} noun={kind === "slides" ? "slides" : "poster"} live={switches.presentation_library} />
+        </section>
       )}
     </div>
   );

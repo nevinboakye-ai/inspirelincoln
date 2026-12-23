@@ -1,11 +1,13 @@
 "use client";
 import { AnimatePresence, m } from "motion/react";
-import { ArrowUpRight, MapPin, Mic, Presentation, Trophy } from "lucide-react";
+import Link from "next/link";
+import { ArrowUpRight, FileText, MapPin, Mic, Presentation, Trophy } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { AWARD_LABEL, PRIZE_NAME, awardsFirst } from "@/lib/awards";
 import { initials } from "@/lib/card";
 import { cn } from "@/lib/cn";
-import type { StudentPresenter } from "@/lib/types";
+import type { Presentation as Work, StudentPresenter } from "@/lib/types";
+import { Thumbnail } from "@/components/presentations/thumbnail";
 import { CardDeck } from "@/components/ui/card-deck";
 import { Overlay } from "@/components/ui/overlay";
 import { AwardChip, PrizeWinners, metalClass } from "@/components/speakers/prize-winners";
@@ -48,7 +50,9 @@ const EASE = [0.16, 1, 0.3, 1] as const;
  * full profile. Prize winners come first: in their own showcase above the
  * groups, and with a card of their own within them.
  */
-export function StudentPresenters({ presenters }: { presenters: StudentPresenter[] }) {
+export function StudentPresenters({ presenters, work = [] }: { presenters: StudentPresenter[]; work?: Work[] }) {
+  // Their slides or poster on the Slides & posters page, by `<kind>-<id>`.
+  const workOf = new Map(work.map((w) => [w.key, w]));
   const kinds = (["oral", "poster"] as const).filter((k) => presenters.some((p) => p.kind === k));
   const [kind, setKind] = useState<Kind>(kinds[0] ?? "oral");
   const [open, setOpen] = useState<StudentPresenter | null>(null);
@@ -108,7 +112,7 @@ export function StudentPresenters({ presenters }: { presenters: StudentPresenter
                     key: `${kind}-${p.id}`,
                     label: p.fullName,
                     dot: p.award ? "bg-gold-600" : KIND[kind].dot,
-                    card: <PresenterCard p={p} onOpen={() => setOpen(p)} />,
+                    card: <PresenterCard p={p} hasWork={workOf.has(`${p.kind}-${p.id}`)} onOpen={() => setOpen(p)} />,
                   }))}
                 />
               </m.div>
@@ -130,7 +134,7 @@ export function StudentPresenters({ presenters }: { presenters: StudentPresenter
                   key={`${kind}-${p.id}`}
                   variants={{ hidden: { opacity: 0, y: 28, scale: 0.97 }, show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.6, ease: EASE } } }}
                 >
-                  <PresenterCard p={p} onOpen={() => setOpen(p)} lift />
+                  <PresenterCard p={p} hasWork={workOf.has(`${p.kind}-${p.id}`)} onOpen={() => setOpen(p)} lift />
                 </m.li>
               ))}
             </m.ul>
@@ -138,7 +142,7 @@ export function StudentPresenters({ presenters }: { presenters: StudentPresenter
         </div>
       </div>
 
-      <Profile p={open} onClose={() => setOpen(null)} />
+      <Profile p={open} work={open ? (workOf.get(`${open.kind}-${open.id}`) ?? null) : null} onClose={() => setOpen(null)} />
     </section>
   );
 }
@@ -152,7 +156,7 @@ function where(p: StudentPresenter) {
  * university and title. A prize winner's card has a turning metal edge, a
  * metal band with light sweeping across it, and their prize.
  */
-function PresenterCard({ p, onOpen, lift = false }: { p: StudentPresenter; onOpen: () => void; lift?: boolean }) {
+function PresenterCard({ p, onOpen, lift = false, hasWork = false }: { p: StudentPresenter; onOpen: () => void; lift?: boolean; hasWork?: boolean }) {
   const k = KIND[p.kind];
   const meta = [p.institution, p.yearOfStudy].filter(Boolean).join(", ");
   const award = p.award;
@@ -194,6 +198,11 @@ function PresenterCard({ p, onOpen, lift = false }: { p: StudentPresenter; onOpe
           </p>
         )}
         {p.presentationTitle && <p className="mt-3 line-clamp-3 font-display text-[1.05rem] italic leading-snug text-ink">&ldquo;{p.presentationTitle}&rdquo;</p>}
+        {hasWork && (
+          <p className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-full bg-electric/10 px-2.5 py-1 text-xs font-semibold text-electric-600">
+            <FileText aria-hidden className="size-3.5" /> {p.kind === "oral" ? "Slides online" : "Poster online"}
+          </p>
+        )}
         {award && p.citation && <p className="mt-3 line-clamp-3 border-l-2 border-[var(--m3)] pl-3 text-sm leading-relaxed text-slate-700">{p.citation}</p>}
         <div className="mt-auto pt-3 sm:pt-4">
           <button
@@ -227,7 +236,7 @@ function PresenterCard({ p, onOpen, lift = false }: { p: StudentPresenter; onOpe
 }
 
 /** The full profile, over the page (a sheet from the bottom on phones). */
-function Profile({ p, onClose }: { p: StudentPresenter | null; onClose: () => void }) {
+function Profile({ p, work, onClose }: { p: StudentPresenter | null; work: Work | null; onClose: () => void }) {
   const titleId = useId();
   const k = p ? KIND[p.kind] : null;
   return (
@@ -266,6 +275,21 @@ function Profile({ p, onClose }: { p: StudentPresenter | null; onClose: () => vo
                 </p>
                 {p.citation && <p className="mt-2 leading-relaxed text-slate-700">&ldquo;{p.citation}&rdquo; <span className="text-slate">From the judges</span></p>}
               </div>
+            )}
+            {work && (
+              <Link
+                href={`/presenters/work/${work.key}`}
+                className="group mt-5 flex items-stretch overflow-hidden rounded-2xl border border-navy/10 bg-paper transition-colors hover:border-navy/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric"
+              >
+                <Thumbnail p={work} width={240} className="w-32 shrink-0 self-center border-r border-navy/10 sm:w-40" />
+                <span className="flex min-w-0 flex-1 flex-col justify-center gap-1 p-4">
+                  <span className="eyebrow text-slate">{p.kind === "oral" ? "Their slides" : "Their poster"}</span>
+                  <span className="font-semibold text-ink">{p.kind === "oral" ? "Read the slides" : "Read the poster"}</span>
+                  <span className="inline-flex items-center gap-1 text-sm font-medium text-electric-600">
+                    Open here <ArrowUpRight aria-hidden className="size-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                  </span>
+                </span>
+              </Link>
             )}
             {p.bio && (
               <div className="mt-5 border-t border-navy/10 pt-5">
