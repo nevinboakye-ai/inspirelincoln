@@ -20,7 +20,6 @@ import {
   getAnnouncements,
   getEdition,
   getSiteOpen,
-  getWorkOpen,
   getSponsors,
 } from "@/lib/data/content";
 
@@ -68,13 +67,12 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [edition, announcements, siteOpen, sponsors, workOpen] =
+  const [edition, announcements, siteOpen, sponsors] =
     await Promise.all([
       getEdition(),
       getAnnouncements(),
       getSiteOpen(),
       getSponsors(),
-      getWorkOpen(),
     ]);
 
   const ribbon =
@@ -103,7 +101,6 @@ export default async function RootLayout({
             }}
             ribbon={ribbon}
             siteOpen={siteOpen}
-            workOpen={workOpen}
           />
 
           <main
@@ -117,7 +114,6 @@ export default async function RootLayout({
           <SiteFooter
             edition={edition}
             siteOpen={siteOpen}
-            workOpen={workOpen}
             sponsors={sponsors}
           />
 

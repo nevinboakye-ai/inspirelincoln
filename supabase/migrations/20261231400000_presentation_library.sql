@@ -1,10 +1,9 @@
 -- =====================================================================
 -- Slides and posters on the public website.
 --
---   * A new "Slides & posters" section (/presenters/work) shows the slides
---     and posters that presenters uploaded in My Hub > My submission, so
---     visitors can read them in the browser. Each presenter's profile on the
---     Presenters page links to theirs.
+--   * The Presenters page (/presenters) lets visitors read the slides
+--     and posters that presenters uploaded in My Hub > My submission, in
+--     the browser, from each presenter's card and profile.
 --   * Only presenters shown on the public Presenters page are included
 --     (public_student_presenters(): accepted, didn't hide themselves, not
 --     marked as "didn't present", and the Presenters page switched on).

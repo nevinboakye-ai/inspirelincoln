@@ -495,11 +495,9 @@ export async function saveShareWork(_: ActionResult, form: FormData): Promise<Ac
     return { ok: false, error: /share_presentation/.test(error.message) ? "This isn't available yet. Please try again later." : "We couldn't save that. Please try again." };
   }
   revalidatePath("/presenters");
-  revalidatePath("/presenters/work");
-  revalidatePath("/presenters/work/[key]", "page");
   revalidatePath("/portal/submission");
   return {
     ok: true,
-    message: share ? "Saved. Your work can be read on the website's Slides & posters page." : "Saved. Your work is no longer on the website. It may take a minute to disappear.",
+    message: share ? "Saved. Your work can be read from your card on the website's Presenters page." : "Saved. Your work is no longer on the website. It may take a minute to disappear.",
   };
 }

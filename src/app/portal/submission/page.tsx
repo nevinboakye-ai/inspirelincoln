@@ -113,9 +113,9 @@ export default async function SubmissionPage() {
         <section aria-labelledby="share-heading" className="rounded-xl border border-navy/10 bg-white p-6 sm:p-7">
           <h2 id="share-heading" className="font-display text-xl text-ink">Your {label.noun} on the website</h2>
           <p className="mb-5 mt-2 max-w-2xl text-sm text-slate-700">
-            The conference website has a{" "}
-            <Link href="/presenters/work" className="font-medium text-electric-600 underline underline-offset-4">Slides &amp; posters</Link> page where visitors can read
-            the presenters&apos; work, linked from each presenter&apos;s profile. It shows the latest version the committee approved (or your latest upload), with
+            On the website&apos;s{" "}
+            <Link href="/presenters" className="font-medium text-electric-600 underline underline-offset-4">Presenters page</Link>, visitors can read each
+            presenter&apos;s slides or poster from their card and profile. It shows the latest version the committee approved (or your latest upload), with
             your name and university. Your work is included unless you choose to keep it off, and you can change your mind at any time.
             {!switches.presentation_library && " The page isn't public yet."}
             {/\.key$/i.test(latest.file_name ?? "") && " Keynote files can't be shown in a browser, so upload a PDF copy above if you'd like yours on the page."}

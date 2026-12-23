@@ -8,9 +8,10 @@ import { drawPage, fileLink, inTurn, openPdf } from "./pdf";
 /**
  * The first slide or the poster itself, drawn when the card scrolls near the
  * screen. PowerPoint files can't be drawn without Microsoft's viewer, so they
- * get a cover made from the title instead.
+ * get a cover made from the title instead. With `cover`, the box is always
+ * 16:9 and a poster fills it from the top, like a peek at the page.
  */
-export function Thumbnail({ p, width = 480, className }: { p: Presentation; width?: number; className?: string }) {
+export function Thumbnail({ p, width = 480, cover = false, aspect, className }: { p: Presentation; width?: number; cover?: boolean; aspect?: string; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   const [state, setState] = useState<"idle" | "ready" | "failed">("idle");
@@ -35,7 +36,7 @@ export function Thumbnail({ p, width = 480, className }: { p: Presentation; widt
         const doc = await openPdf(p.key);
         const canvas = await drawPage(doc, 1, width, signal);
         if (signal.cancelled || !box.current) return;
-        canvas.className = "absolute inset-0 m-auto max-h-full max-w-full object-contain";
+        canvas.className = cover ? "absolute inset-0 size-full object-cover object-top" : "absolute inset-0 m-auto max-h-full max-w-full object-contain";
         box.current.querySelector("[data-canvas]")?.replaceChildren(canvas);
         setState("ready");
       }).catch(() => !signal.cancelled && setState("failed"));
@@ -43,7 +44,7 @@ export function Thumbnail({ p, width = 480, className }: { p: Presentation; widt
     return () => {
       signal.cancelled = true;
     };
-  }, [near, p.key, p.view, width]);
+  }, [near, p.key, p.view, width, cover]);
 
   const slides = p.kind === "oral";
   return (
@@ -51,7 +52,7 @@ export function Thumbnail({ p, width = 480, className }: { p: Presentation; widt
       ref={box}
       className={cn(
         "relative overflow-hidden",
-        slides ? "aspect-video" : "aspect-[4/5]",
+        aspect ?? (slides || cover ? "aspect-video" : "aspect-[4/5]"),
         p.view === "office" ? "bg-gradient-to-br from-midnight via-navy to-navy-600" : "bg-paper-200",
         className,
       )}
@@ -60,7 +61,7 @@ export function Thumbnail({ p, width = 480, className }: { p: Presentation; widt
         <Cover p={p} />
       ) : (
         <>
-          <div data-canvas className={cn("absolute inset-2 transition-opacity duration-500", state === "ready" ? "opacity-100" : "opacity-0")} />
+          <div data-canvas className={cn("absolute transition-opacity duration-500", cover ? "inset-0" : "inset-2", state === "ready" ? "opacity-100" : "opacity-0")} />
           {img && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -70,7 +71,11 @@ export function Thumbnail({ p, width = 480, className }: { p: Presentation; widt
               decoding="async"
               onLoad={() => setState("ready")}
               onError={() => setState("failed")}
-              className={cn("absolute inset-2 m-auto max-h-[calc(100%-1rem)] max-w-[calc(100%-1rem)] object-contain transition-opacity duration-500", state === "ready" ? "opacity-100" : "opacity-0")}
+              className={cn(
+                "absolute transition-opacity duration-500",
+                cover ? "inset-0 size-full object-cover object-top" : "inset-2 m-auto max-h-[calc(100%-1rem)] max-w-[calc(100%-1rem)] object-contain",
+                state === "ready" ? "opacity-100" : "opacity-0",
+              )}
             />
           )}
           {state !== "ready" && <div aria-hidden className="absolute inset-0 animate-pulse bg-gradient-to-br from-paper-200 via-white to-paper-200" />}

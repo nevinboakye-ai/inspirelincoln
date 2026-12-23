@@ -35,7 +35,7 @@ export interface Profile {
   networkEmailAsked: boolean;
   /** Oral and poster presenters: shown on the public Presenters page. */
   publicOralListed: boolean;
-  /** Their slides or poster on the public Slides & posters page: true yes, false no, null not answered (shown). */
+  /** Their slides or poster on the public Presenters page: true yes, false no, null not answered (shown). */
   sharePresentation: boolean | null;
   /** Appear on the delegate network at all. */
   /** Private code in their Delegate Card QR (null until the card code migration is run). */

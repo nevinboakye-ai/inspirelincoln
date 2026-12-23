@@ -24,13 +24,9 @@ export interface NavItem {
  * the people come first: winners and presenters, speakers and the photos.
  * The programme, map and venue pages stay up as an archive (see the footer).
  */
-/** The Slides & posters section. Menus link to it only while the site owner has it switched on. */
-export const WORK_HREF = "/presenters/work";
-
 export const NAV: NavItem[] = [
   { label: "Winners", href: "/presenters#winners" },
   { label: "Presenters", href: "/presenters" },
-  { label: "Slides & posters", href: "/presenters/work" },
   { label: "Speakers", href: "/speakers" },
   { label: "Workshops", href: "/workshops" },
   { label: "Gallery", href: "/gallery" },
@@ -41,8 +37,7 @@ export const NAV: NavItem[] = [
 export const FOOTER_LINKS = {
   explore: [
     { label: "Presenters & winners", href: "/presenters" },
-    { label: "Slides & posters", href: "/presenters/work" },
-    { label: "Speakers", href: "/speakers" },
+      { label: "Speakers", href: "/speakers" },
     { label: "Workshops", href: "/workshops" },
     { label: "Gallery", href: "/gallery" },
     { label: "Feedback", href: "/portal/after" },

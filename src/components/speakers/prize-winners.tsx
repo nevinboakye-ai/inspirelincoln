@@ -1,6 +1,6 @@
 "use client";
 import { m } from "motion/react";
-import { ArrowUpRight, Mic, Presentation, Sparkle, Trophy } from "lucide-react";
+import { ArrowUpRight, BookOpen, Mic, Presentation, Sparkle, Trophy } from "lucide-react";
 import type { ReactNode } from "react";
 import { AWARD_LABEL, PRIZE_NAME, awardsFirst, type Award } from "@/lib/awards";
 import { cn } from "@/lib/cn";
@@ -144,7 +144,7 @@ function Photo({ p, className, children }: { p: Winner; className?: string; chil
 }
 
 /** The winner of a prize: a dark card with a turning metal edge, laurels and a medal. */
-function FeatureCard({ p, onOpen, index }: { p: Winner; onOpen: () => void; index: number }) {
+function FeatureCard({ p, onOpen, onRead, index }: { p: Winner; onOpen: () => void; onRead?: () => void; index: number }) {
   const KindIcon = p.kind === "oral" ? Mic : Presentation;
   return (
     <m.article
@@ -188,16 +188,32 @@ function FeatureCard({ p, onOpen, index }: { p: Winner; onOpen: () => void; inde
           </figure>
         )}
 
-        <div className="relative mt-auto pt-4 sm:pt-6">
+        <div className="relative mt-auto flex gap-2 pt-4 sm:pt-6">
+          {onRead && (
+            <button
+              type="button"
+              onClick={onRead}
+              className={cn(
+                "award-metal award-sheen relative inline-flex min-h-11 flex-1 items-center justify-between gap-2 rounded-xl px-4 text-sm font-semibold text-midnight shadow-sm transition-transform duration-300 hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+                metalClass(p.award),
+              )}
+            >
+              <span className="relative z-[2]">{p.kind === "oral" ? "Read the slides" : "See the poster"}</span>
+              <BookOpen aria-hidden className="relative z-[2] size-4" />
+              <span className="sr-only">: {p.fullName}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onOpen}
             className={cn(
-              "award-metal award-sheen relative inline-flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-4 text-sm font-semibold text-midnight shadow-sm transition-transform duration-300 hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0",
-              metalClass(p.award),
+              "relative inline-flex min-h-11 items-center justify-between gap-2 rounded-xl text-sm font-semibold transition-transform duration-300 hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+              onRead
+                ? "border border-white/20 px-4 text-paper hover:border-white/50"
+                : cn("award-metal award-sheen w-full px-4 text-midnight shadow-sm", metalClass(p.award)),
             )}
           >
-            <span className="relative z-[2]">Read their profile</span>
+            <span className="relative z-[2]">{onRead ? "Profile" : "Read their profile"}</span>
             <ArrowUpRight aria-hidden className="relative z-[2] size-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
             <span className="sr-only">: {p.fullName}</span>
           </button>
@@ -241,7 +257,16 @@ function HonourCard({ p, onOpen, index }: { p: Winner; onOpen: () => void; index
  * The prize winners, above everyone else on the Presenters page. Winners get
  * a feature card each; runners-up and highly commended a smaller one.
  */
-export function PrizeWinners({ presenters, onOpen }: { presenters: StudentPresenter[]; onOpen: (p: StudentPresenter) => void }) {
+export function PrizeWinners({
+  presenters,
+  onOpen,
+  onRead,
+}: {
+  presenters: StudentPresenter[];
+  onOpen: (p: StudentPresenter) => void;
+  /** Opens their slides or poster, for winners whose work is on the website. */
+  onRead?: (p: StudentPresenter) => (() => void) | undefined;
+}) {
   const won = awardsFirst(presenters.filter((p): p is Winner => p.award !== null));
   if (!won.length) return null;
   const winners = won.filter((p) => p.award === "winner");
@@ -262,7 +287,7 @@ export function PrizeWinners({ presenters, onOpen }: { presenters: StudentPresen
       <SnapRow label="Prize winners" className="mt-4 md:hidden" itemClassName="w-[86%]">
         {won.map((p, i) =>
           p.award === "winner" ? (
-            <FeatureCard key={`${p.kind}-${p.id}`} p={p} index={0} onOpen={() => onOpen(p)} />
+            <FeatureCard key={`${p.kind}-${p.id}`} p={p} index={0} onOpen={() => onOpen(p)} onRead={onRead?.(p)} />
           ) : (
             <HonourCard key={`${p.kind}-${p.id}`} p={p} index={i} onOpen={() => onOpen(p)} />
           ),
@@ -274,7 +299,7 @@ export function PrizeWinners({ presenters, onOpen }: { presenters: StudentPresen
           <ul className={cn("mt-8 grid gap-5", winners.length > 1 && "grid-cols-2", winners.length > 2 && "xl:grid-cols-4")}>
             {winners.map((p, i) => (
               <li key={`${p.kind}-${p.id}`} className={cn(winners.length === 1 && "mx-auto w-full max-w-xl")}>
-                <FeatureCard p={p} index={i} onOpen={() => onOpen(p)} />
+                <FeatureCard p={p} index={i} onOpen={() => onOpen(p)} onRead={onRead?.(p)} />
               </li>
             ))}
           </ul>

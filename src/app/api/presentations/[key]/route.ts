@@ -8,8 +8,8 @@ const TTL = 60 * 60;
 const NO_STORE = { "Cache-Control": "private, no-store" };
 
 /**
- * A fresh link to one presenter's slides or poster on the Slides & posters
- * page, as JSON ({ url }). Uses the visitor's anonymous access, so storage
+ * A fresh link to one presenter's slides or poster on the Presenters page,
+ * as JSON ({ url }). Uses the visitor's anonymous access, so storage
  * rules decide: only files currently shown on the page can be opened, and
  * nothing else in the private submissions folder.
  */

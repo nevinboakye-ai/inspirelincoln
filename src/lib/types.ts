@@ -145,7 +145,7 @@ export interface StudentPresenter {
 }
 
 /**
- * A presenter's slides or poster on the public Slides & posters page. The
+ * A presenter's slides or poster readable on the public Presenters page. The
  * file itself is private; the browser asks /api/presentations/<key> for a
  * link that lasts an hour.
  */
