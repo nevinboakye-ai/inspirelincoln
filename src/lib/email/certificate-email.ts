@@ -1,5 +1,5 @@
 import { escapeHtml, renderEmail } from "./template";
-import { CERT_ORDER, certificateWording, cleanTitle, prizeOf, type CertDetail, type CertEdition, type CertKind, type CertPart } from "@/lib/certificates/kinds";
+import { CERT_ORDER, certificateWording, isExecCommittee, cleanTitle, prizeOf, type CertDetail, type CertEdition, type CertKind, type CertPart } from "@/lib/certificates/kinds";
 
 /**
  * "Your certificate is ready": one email per person, written around what
@@ -70,10 +70,10 @@ const TEAM: Record<string, string> = {
   president: "as President",
   vice_president: "as Vice President",
   executive_committee: "on the executive committee",
-  academic_team: "in the Academic Team",
-  publicity_team: "in the Publicity Team",
-  finance_team: "in the Finance Team",
-  logistics_team: "in the Logistics Team",
+  academic_team: "in the Academic Team of the supporting committee",
+  publicity_team: "in the Publicity Team of the supporting committee",
+  finance_team: "in the Finance Team of the supporting committee",
+  logistics_team: "in the Logistics Team of the supporting committee",
   supporting_committee: "on the supporting committee",
 };
 
@@ -107,7 +107,7 @@ function thanks(c: CertEmailCert, ed: CertEdition, first: boolean, positions: st
     case "committee": {
       const named = positions.length ? positions : d.position?.trim() ? [d.position.trim()] : [];
       const list = named.map((x) => `<strong>${escapeHtml(x)}</strong>`);
-      const role = list.length ? `as ${list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : list[0]} on the organising committee` : (TEAM[d.team ?? ""] ?? "on the organising committee");
+      const role = list.length ? `as ${list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : list[0]} on the ${isExec(d) ? "organising" : "supporting"} committee` : (TEAM[d.team ?? ""] ?? "on the organising committee");
       // The executive committee planned it for months; everyone else is thanked for their contribution.
       if (isExec(d))
         return `${also || "Thank you "}for everything you did ${role}. INSPIRE ${ed.year} happened because of the months of planning you and the team put in, long before and long after the day itself.`;
@@ -119,8 +119,7 @@ function thanks(c: CertEmailCert, ed: CertEdition, first: boolean, positions: st
   }
 }
 
-const EXEC_TEAMS = new Set(["president", "vice_president", "executive_committee"]);
-const isExec = (d: CertDetail) => EXEC_TEAMS.has(d.team ?? "");
+const isExec = (d: CertDetail) => isExecCommittee(d);
 
 const SUBJECT: Record<CertEmailLead, (year: number) => string> = {
   award: (y) => `Congratulations: your INSPIRE ${y} prize certificate is ready`,

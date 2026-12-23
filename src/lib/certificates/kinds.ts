@@ -126,8 +126,12 @@ const COMMITTEE_TEAM: Record<string, { label: string; phrase: string }> = {
   publicity_team: { label: "Publicity Team", phrase: "as a member of the Publicity Team" },
   finance_team: { label: "Finance Team", phrase: "as a member of the Finance Team" },
   logistics_team: { label: "Logistics Team", phrase: "as a member of the Logistics Team" },
-  supporting_committee: { label: "Organising committee", phrase: "as a member of the supporting committee" },
+  supporting_committee: { label: "Supporting committee", phrase: "" },
 };
+
+/** The executive runs the organising committee; every other team is the supporting committee. */
+const EXEC_TEAMS = new Set(["president", "vice_president", "executive_committee"]);
+export const isExecCommittee = (d: CertDetail | undefined) => EXEC_TEAMS.has(d?.team ?? "");
 
 const b = (text: string): Run => ({ text, style: "bold" });
 
@@ -218,8 +222,12 @@ export function certificateWording(c: CertContent, ed: CertEdition): CertWording
       case "committee":
         clauses.push(
           positions.length
-            ? [{ text: "served as " }, ...joinRuns(positions.map((x) => [b(x)])), { text: " on the organising committee" }]
-            : [{ text: "served on the " }, b("organising committee"), { text: ` ${(COMMITTEE_TEAM[d.team ?? ""] ?? COMMITTEE_TEAM.supporting_committee).phrase}` }],
+            ? [{ text: "served as " }, ...joinRuns(positions.map((x) => [b(x)])), { text: ` on the ${isExecCommittee(d) ? "organising" : "supporting"} committee` }]
+            : [
+                { text: "served on the " },
+                b(isExecCommittee(d) ? "organising committee" : "supporting committee"),
+                ...((COMMITTEE_TEAM[d.team ?? ""] ?? COMMITTEE_TEAM.supporting_committee).phrase ? [{ text: ` ${(COMMITTEE_TEAM[d.team ?? ""] ?? COMMITTEE_TEAM.supporting_committee).phrase}` }] : []),
+              ],
         );
         break;
       case "award": {
