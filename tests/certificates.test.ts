@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkChar, checkSerial, normaliseSerial } from "@/lib/certificates/serial";
-import { certificateFileName, certificateWording, type CertEdition } from "@/lib/certificates/kinds";
+import { certificateFileName, certificateWording, type CertEdition, type CertPart } from "@/lib/certificates/kinds";
 import { certificateEmail, certificateEmailLead } from "@/lib/email/certificate-email";
 import { renderCertificateSvg } from "@/lib/certificates/render";
 
@@ -29,57 +29,78 @@ describe("certificate numbers", () => {
   });
 });
 
+const P = (kind: CertPart["kind"], detail: CertPart["detail"] = {}, ref = ""): CertPart => ({ kind, ref, detail });
+const one = (parts: CertPart[], positions: string[] = []) => ({ parts, positions });
+
 describe("what certificates say", () => {
-  it("attendance names the conference, theme and date", () => {
-    const w = certificateWording({ kind: "attendance", detail: {} }, ed);
+  it("a delegate's names the conference, theme and date", () => {
+    const w = certificateWording(one([P("attendance")]), ed);
     expect(w.of).toBe("Attendance");
+    expect(w.kicker).toBe("Delegate");
     expect(plain(w.body)).toContain("Digital Health: From Innovation to Evidence");
     expect(plain(w.body)).toContain("Saturday 21 November 2026");
   });
-  it("prizes name the place and prize", () => {
-    const w = certificateWording({ kind: "award", detail: { presentation: "oral", award: "winner", title: "A study" } }, ed);
+  it("prizes name the prize, and the talk isn't named twice", () => {
+    const w = certificateWording(one([P("attendance"), P("presentation", { presentation: "oral", title: "A study" }, "oral"), P("award", { presentation: "oral", award: "winner", title: "A study" }, "oral")]), ed);
     expect(w.of).toBe("Achievement");
-    expect(plain(w.body)).toMatch(/Best Oral Presentation/);
+    expect(w.roles).toEqual(["Prize winner"]);
+    expect(plain(w.body)).toMatch(/won the Best Oral Presentation prize/);
+    expect(plain(w.body)).not.toMatch(/presented original research/);
     expect(w.title).toBe("A study");
   });
-  it("committee members are thanked with their position, or their team", () => {
-    const pos = certificateWording({ kind: "committee", detail: { team: "executive_committee", position: "Treasurer" } }, ed);
+  it("one certificate names every role, without 'delegate' beside a bigger one", () => {
+    const w = certificateWording(one([P("attendance"), P("presentation", { presentation: "poster", title: "Wearables" }, "poster"), P("committee", { team: "executive_committee", position: "Treasurer" })], ["Treasurer", "Finance Lead"]), ed);
+    expect(w.of).toBe("Appreciation");
+    expect(w.kicker).toBe("Treasurer · Finance Lead · Poster presenter");
+    expect(w.kicker).not.toMatch(/Delegate/);
+    expect(plain(w.body)).toContain("served as Treasurer and Finance Lead on the organising committee and presented original research as a poster presenter");
+    expect(w.title).toBe("Wearables");
+  });
+  it("committee members without a set position are thanked for their team", () => {
+    const pos = certificateWording(one([P("committee", { team: "executive_committee", position: "Treasurer" })]), ed);
     expect(pos.kicker).toBe("Treasurer");
-    expect(plain(pos.body)).toContain("served as Treasurer on the organising committee");
-    const team = certificateWording({ kind: "committee", detail: { team: "logistics_team" } }, ed);
+    const team = certificateWording(one([P("committee", { team: "logistics_team" })]), ed);
     expect(team.kicker).toBe("Logistics Team");
     expect(plain(team.body)).toContain("as a member of the Logistics Team");
   });
+  it("keynotes print what they presented; placeholder titles are left out", () => {
+    const w = certificateWording(one([P("speaker", { keynote: true, title: "From algorithm to bedside" })]), ed);
+    expect(w.title).toBe("From algorithm to bedside");
+    expect(plain(w.body)).toContain("delivered an invited keynote address");
+    expect(certificateWording(one([P("speaker", { keynote: true, title: "TBC" })]), ed).title).toBeNull();
+  });
+  it("workshop leads are named with their workshop, and judges with the rest", () => {
+    const w = certificateWording(one([P("judge"), P("workshop", { title: "Suturing" }, "w1")]), ed);
+    expect(w.kicker).toBe("Workshop lead · Judge");
+    expect(plain(w.body)).toContain("designed and led the workshop Suturing and served as a judge");
+  });
   it("file names are safe", () => {
-    expect(certificateFileName({ kind: "attendance", name: "Zoë O'Brien", serial: null, detail: {} }, 2026)).toBe("INSPIRE-2026-Certificate-Attendance-Zoe-O-Brien.pdf");
+    expect(certificateFileName({ name: "Zoë O'Brien" }, 2026)).toBe("INSPIRE-2026-Certificate-Zoe-O-Brien.pdf");
   });
 });
 
 describe("the certificate drawing", () => {
   it("draws every kind, with the number and name, and escapes what people type", () => {
-    const svg = renderCertificateSvg({ kind: "presentation", detail: { presentation: "poster", title: "Risk <script> & reward" }, name: "Amara Okafor", serial: "IL26-PRE-AB3D-EF4GH" }, ed);
+    const svg = renderCertificateSvg({ ...one([P("presentation", { presentation: "poster", title: "Risk <script> & reward" }, "poster")]), name: "Amara Okafor", serial: "IL26-PRE-AB3D-EF4GH" }, ed);
     expect(svg).toContain("IL26-PRE-AB3D-EF4GH");
     expect(svg).toContain("Amara Okafor");
     expect(svg).not.toContain("<script>");
     for (const kind of ["attendance", "award", "judge", "speaker", "workshop", "committee"] as const)
-      expect(renderCertificateSvg({ kind, detail: {}, name: "A B", serial: null }, ed)).toContain("SPECIMEN");
+      expect(renderCertificateSvg({ ...one([P(kind)]), name: "A B", serial: null }, ed)).toContain("SPECIMEN");
   });
   it("draws the foil layer and the back", () => {
-    expect(renderCertificateSvg({ kind: "attendance", detail: {}, name: "A B", serial: null }, ed, { layer: "foil" })).not.toContain("<image");
-    expect(renderCertificateSvg({ kind: "attendance", detail: {}, name: "A B", serial: "IL26-ATT-K7MQ-2XRPH" }, ed, { layer: "back" })).toContain("inspirelincoln.uk/verify");
+    expect(renderCertificateSvg({ ...one([P("attendance")]), name: "A B", serial: null }, ed, { layer: "foil" })).not.toContain("<image");
+    expect(renderCertificateSvg({ ...one([P("attendance")]), name: "A B", serial: "IL26-ATT-K7MQ-2XRPH" }, ed, { layer: "back" })).toContain("inspirelincoln.uk/verify");
   });
 });
 
 describe("the certificate-ready email", () => {
   const base = { siteUrl: "https://inspirelincoln.uk", ed };
+  const cert = (parts: CertPart[], serial: string | null = null, positions: string[] = []) => ({ parts, positions, serial });
   it("leads with a prize and congratulates, without thanking twice for the same talk", () => {
-    const certs = [
-      { kind: "attendance" as const, detail: {}, serial: "IL26-ATT-AAAA-AAAAA" },
-      { kind: "presentation" as const, detail: { presentation: "oral" as const, title: "Triage" }, serial: "IL26-PRE-AAAA-AAAAA" },
-      { kind: "award" as const, detail: { presentation: "oral" as const, award: "winner", title: "Triage" }, serial: "IL26-AWD-AAAA-AAAAA" },
-    ];
-    expect(certificateEmailLead(certs)).toBe("award");
-    const e = certificateEmail({ ...base, firstName: "Amara", certs });
+    const parts = [P("attendance"), P("presentation", { presentation: "oral", title: "Triage" }, "oral"), P("award", { presentation: "oral", award: "winner", title: "Triage" }, "oral")];
+    expect(certificateEmailLead(parts)).toBe("award");
+    const e = certificateEmail({ ...base, firstName: "Amara", cert: cert(parts, "IL26-AWD-AAAA-AAAAA") });
     expect(e.subject).toMatch(/Congratulations/);
     expect(e.html).toContain("Dear Amara");
     expect(e.html).toContain("winning the <strong>Best Oral Presentation</strong> prize");
@@ -88,19 +109,20 @@ describe("the certificate-ready email", () => {
     expect(e.html).toContain("https://inspirelincoln.uk/portal/certificates");
   });
   it("thanks each role for what they did", () => {
-    const judge = certificateEmail({ ...base, firstName: "Jo", certs: [{ kind: "judge", detail: {}, serial: null }] });
+    const judge = certificateEmail({ ...base, firstName: "Jo", cert: cert([P("judge")]) });
     expect(judge.subject).toMatch(/judging/);
-    const lead = certificateEmail({ ...base, firstName: "Wendy", certs: [{ kind: "workshop", detail: { title: "Suturing" }, serial: null }] });
+    const lead = certificateEmail({ ...base, firstName: "Wendy", cert: cert([P("workshop", { title: "Suturing" })]) });
     expect(lead.html).toContain("“Suturing”");
-    const com = certificateEmail({ ...base, firstName: "Sam", certs: [{ kind: "committee", detail: { position: "Treasurer" }, serial: null }] });
+    const com = certificateEmail({ ...base, firstName: "Nevin", cert: cert([P("attendance"), P("committee", { team: "vice_president" })], null, ["Vice President", "Academic Lead"]) });
     expect(com.subject).toMatch(/making INSPIRE 2026 happen/);
-    expect(com.html).toContain("<strong>Treasurer</strong>");
-    const both = certificateEmail({ ...base, firstName: "Kay", certs: [{ kind: "judge", detail: {}, serial: null }, { kind: "speaker", detail: { keynote: true, title: "Evidence" }, serial: null }] });
+    expect(com.html).toContain("<strong>Vice President</strong> and <strong>Academic Lead</strong>");
+    const both = certificateEmail({ ...base, firstName: "Kay", cert: cert([P("judge"), P("speaker", { keynote: true, title: "Evidence" })]) });
     expect(both.html).toMatch(/keynote/);
     expect(both.html).toMatch(/And thank you for judging/);
+    expect(both.html).toMatch(/names every part you played/);
   });
   it("escapes names and notes", () => {
-    const e = certificateEmail({ ...base, firstName: "<b>x</b>", note: "<img src=x>", certs: [{ kind: "attendance", detail: {}, serial: null }] });
+    const e = certificateEmail({ ...base, firstName: "<b>x</b>", note: "<img src=x>", cert: cert([P("attendance")]) });
     expect(e.html).not.toContain("<b>x</b>");
     expect(e.html).not.toContain("<img src=x>");
   });

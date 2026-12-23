@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAccess } from "@/lib/auth";
 import { sendBatch, sendEmail } from "@/lib/email/resend";
-import { certificateEmail, certificateEmailLead, type CertEmailCert, type CertEmailLead } from "@/lib/email/certificate-email";
+import { certificateEmail, certificateEmailLead, type CertEmailCertificate, type CertEmailLead } from "@/lib/email/certificate-email";
 import { getCertEdition, getCertificatesBoard } from "@/lib/certificates/server";
 import { getSwitches } from "@/lib/switches";
 import { SITE_URL } from "@/lib/site";
@@ -18,7 +18,7 @@ export type CertEmailRow = {
   certificates: string[];
 };
 
-type Person = { email: string; name: string; firstName: string | null; roles: AccountType[]; certs: CertEmailCert[] };
+type Person = { email: string; name: string; firstName: string | null; roles: AccountType[]; cert: CertEmailCertificate };
 
 function senderLine(profile: { fullName: string | null; accountType: AccountType; committeePosition: string | null }) {
   const role = profile.accountType === "president" ? "President" : profile.accountType === "vice_president" ? "Vice President" : profile.committeePosition;
@@ -39,16 +39,14 @@ async function audience() {
   const [board, ed, switches] = await Promise.all([getCertificatesBoard(db), getCertEdition(), getSwitches()]);
   if (!board.ready) return { ok: false as const, error: "Certificates aren't set up yet. Run the certificates migration first." };
   if (board.error) return { ok: false as const, error: "Couldn't load certificates. Please try again." };
+  // One certificate each. People without an account have no email address,
+  // so the committee sends theirs by hand.
   const people = new Map<string, Person>();
   for (const r of board.rows) {
     if (!r.eligible || !r.email) continue;
     const email = r.email.toLowerCase();
-    let p = people.get(email);
-    if (!p) {
-      p = { email, name: r.name, firstName: firstNameOf(r.accountName, r.name), roles: r.roles, certs: [] };
-      people.set(email, p);
-    }
-    p.certs.push({ kind: r.kind, detail: r.detail, serial: r.serial });
+    if (people.has(email)) continue;
+    people.set(email, { email, name: r.name, firstName: firstNameOf(r.accountName, r.name), roles: r.roles, cert: { parts: r.parts, positions: r.positions, serial: r.serial } });
   }
   return { ok: true as const, people: [...people.values()], ed, released: switches.certificates, feedbackFirst: switches.post_conference, profile };
 }
@@ -60,7 +58,7 @@ export async function listCertificateRecipients(): Promise<{ ok: true; people: C
   return {
     ok: true,
     released: a.released,
-    people: a.people.map((p) => ({ email: p.email, name: p.name, lead: certificateEmailLead(p.certs), certificates: p.certs.map((c) => c.kind) })),
+    people: a.people.map((p) => ({ email: p.email, name: p.name, lead: certificateEmailLead(p.cert.parts), certificates: [...new Set(p.cert.parts.map((c) => c.kind))] })),
   };
 }
 
@@ -74,9 +72,9 @@ export async function previewCertificateEmail(input: z.input<typeof previewSchem
   if (!a.ok) return a;
   const person = v.data.email
     ? a.people.find((p) => p.email === v.data.email!.toLowerCase())
-    : a.people.find((p) => certificateEmailLead(p.certs) === v.data.lead) ?? a.people[0];
+    : a.people.find((p) => certificateEmailLead(p.cert.parts) === v.data.lead) ?? a.people[0];
   if (!person) return { ok: false, error: "Nobody has a certificate yet." };
-  const e = certificateEmail({ siteUrl: SITE_URL, firstName: person.firstName, certs: person.certs, ed: a.ed, feedbackFirst: a.feedbackFirst, note: v.data.note, sender: senderLine(a.profile) });
+  const e = certificateEmail({ siteUrl: SITE_URL, firstName: person.firstName, cert: person.cert, ed: a.ed, feedbackFirst: a.feedbackFirst, note: v.data.note, sender: senderLine(a.profile) });
   return { ok: true, who: person.name, subject: e.subject, html: e.html };
 }
 
@@ -101,9 +99,9 @@ export async function sendCertificateEmails(_: ActionResult, form: FormData): Pr
   const sender = senderLine(a.profile);
 
   if (v.intent === "test") {
-    const sample = a.people.find((p) => certificateEmailLead(p.certs) === v.lead) ?? a.people[0];
+    const sample = a.people.find((p) => certificateEmailLead(p.cert.parts) === v.lead) ?? a.people[0];
     if (!sample) return { ok: false, error: "Nobody has a certificate yet, so there's nothing to test." };
-    const e = certificateEmail({ siteUrl: SITE_URL, firstName: a.profile.fullName?.split(" ")[0] ?? null, certs: sample.certs, ed: a.ed, feedbackFirst: a.feedbackFirst, note: v.note, sender });
+    const e = certificateEmail({ siteUrl: SITE_URL, firstName: a.profile.fullName?.split(" ")[0] ?? null, cert: sample.cert, ed: a.ed, feedbackFirst: a.feedbackFirst, note: v.note, sender });
     const ok = await sendEmail({ to: user.email!, subject: `[Test] ${e.subject}`, html: e.html, text: e.text });
     return ok
       ? { ok: true, message: `A test has been sent to ${user.email}, written as ${sample.name}'s email but addressed to you.` }
@@ -117,7 +115,7 @@ export async function sendCertificateEmails(_: ActionResult, form: FormData): Pr
 
   const delivered = await sendBatch(
     people.map((p) => {
-      const e = certificateEmail({ siteUrl: SITE_URL, firstName: p.firstName, certs: p.certs, ed: a.ed, feedbackFirst: a.feedbackFirst, note: v.note, sender });
+      const e = certificateEmail({ siteUrl: SITE_URL, firstName: p.firstName, cert: p.cert, ed: a.ed, feedbackFirst: a.feedbackFirst, note: v.note, sender });
       return { to: p.email, subject: e.subject, html: e.html, text: e.text };
     }),
   );
@@ -125,7 +123,7 @@ export async function sendCertificateEmails(_: ActionResult, form: FormData): Pr
     sent_by: user.id,
     sender_name: sender,
     subject: `Your INSPIRE ${a.ed.year} certificate is ready`,
-    body: `Certificates ready. Each person's email thanked them for their own part on the day and listed their certificates.${v.note ? `\n\nNote: ${v.note}` : ""}`,
+    body: `Certificates ready. Each person's email thanked them for their own part on the day and named every part they played.${v.note ? `\n\nNote: ${v.note}` : ""}`,
     purpose: "service",
     audience_types: [...new Set(people.flatMap((p) => p.roles))],
     audience_statuses: ["approved"],

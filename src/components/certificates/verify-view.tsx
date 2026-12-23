@@ -85,11 +85,14 @@ export function VerifyView({ entered, result, ed, invalid }: { entered: string; 
 }
 
 function Valid({ result, ed }: { result: Extract<Verification, { status: "valid" }>; ed: CertEdition }) {
-  const w = certificateWording({ kind: result.kind, detail: result.detail }, ed);
+  const w = certificateWording(result, ed);
+  const workshops = result.parts.filter((p) => p.kind === "workshop").map((p) => p.detail.title).filter(Boolean);
   const rows: [string, string][] = [
     ["Issued to", result.name],
     ["Certificate", w.label],
-    ...(w.title || (result.kind === "workshop" && result.detail.title) ? [["For", `“${w.title ?? result.detail.title}”`] as [string, string]] : []),
+    ["Roles", w.summary],
+    ...(w.title ? [["For", `“${w.title}”`] as [string, string]] : []),
+    ...(workshops.length ? [[workshops.length > 1 ? "Workshops" : "Workshop", workshops.map((t) => `“${t}”`).join(", ")] as [string, string]] : []),
     ["Conference", `${conferenceName(ed.year)}, ${ed.venueName}, ${ed.venueInstitution}`],
     ["Held on", formatCertDate(ed.date)],
     ["Number", result.serial],

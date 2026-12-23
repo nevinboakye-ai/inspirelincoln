@@ -7,7 +7,7 @@ import { getCertEdition, getCertificateBySerial, type SerialCertificate } from "
 import type { CertEdition } from "./kinds";
 
 /** Bump when the design changes, so browsers fetch certificates again. */
-export const DESIGN_VERSION = "2026-12-v7";
+export const DESIGN_VERSION = "2026-12-v8";
 
 /**
  * The certificate a download link points at, if the person asking may have
@@ -26,7 +26,7 @@ export async function certificateForRequest(raw: string): Promise<{ cert: Serial
 /** A tag that changes whenever anything printed on the certificate does. */
 export function certificateEtag(cert: SerialCertificate, ed: CertEdition, extra: string) {
   const h = createHash("sha256")
-    .update(JSON.stringify([DESIGN_VERSION, extra, cert.serial, cert.kind, cert.name, cert.detail, ed]))
+    .update(JSON.stringify([DESIGN_VERSION, extra, cert.serial, cert.kind, cert.name, cert.parts, cert.positions, ed]))
     .digest("base64url")
     .slice(0, 24);
   return `"${h}"`;

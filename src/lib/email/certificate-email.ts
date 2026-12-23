@@ -1,5 +1,5 @@
 import { escapeHtml, renderEmail } from "./template";
-import { CERT_ORDER, certificateWording, cleanTitle, prizeOf, type CertDetail, type CertEdition, type CertKind } from "@/lib/certificates/kinds";
+import { CERT_ORDER, certificateWording, cleanTitle, prizeOf, type CertDetail, type CertEdition, type CertKind, type CertPart } from "@/lib/certificates/kinds";
 
 /**
  * "Your certificate is ready": one email per person, written around what
@@ -7,19 +7,25 @@ import { CERT_ORDER, certificateWording, cleanTitle, prizeOf, type CertDetail, t
  * presenter thanked for their talk or poster by name, a keynote speaker for
  * their keynote, a workshop lead for their workshop, a judge for judging, the
  * committee for running it, and delegates for coming. Someone with several
- * parts is thanked for the two that mean most, and every certificate they
- * have is listed. Pure, so the preview and the sent email are the same.
+ * parts is thanked for the two that mean most; their one certificate names
+ * them all. Pure, so the preview and the sent email are the same.
  */
 export interface CertEmailCert {
   kind: CertKind;
   detail: CertDetail;
+}
+
+/** Someone's certificate, as the email needs it. */
+export interface CertEmailCertificate {
+  parts: CertPart[];
+  positions: string[];
   serial: string | null;
 }
 
 export interface CertEmailInput {
   siteUrl: string;
   firstName: string | null;
-  certs: CertEmailCert[];
+  cert: CertEmailCertificate;
   ed: CertEdition;
   /** The post-conference hub asks anyone who hasn't given feedback for it first, so say so. */
   feedbackFirst?: boolean;
@@ -72,7 +78,7 @@ const TEAM: Record<string, string> = {
 };
 
 /** A paragraph of thanks for one part of their day. Trusted HTML. */
-function thanks(c: CertEmailCert, ed: CertEdition, first: boolean): string {
+function thanks(c: CertEmailCert, ed: CertEdition, first: boolean, positions: string[]): string {
   const d = c.detail;
   const title = cleanTitle(d.title);
   const also = first ? "" : "And thank you ";
@@ -99,8 +105,10 @@ function thanks(c: CertEmailCert, ed: CertEdition, first: boolean): string {
     case "judge":
       return `${also || "Thank you "}for judging at INSPIRE ${ed.year}. Your careful assessment, and the feedback you gave our presenters, help students grow as researchers and make the prizes mean something.`;
     case "committee": {
-      const role = d.position?.trim() ? `as <strong>${escapeHtml(d.position.trim())}</strong>` : (TEAM[d.team ?? ""] ?? "on the organising committee");
-      return `${also || "Thank you "}for everything you did ${role} on the organising committee. INSPIRE ${ed.year} happened because of the months of work you and the team put in, long before and long after the day itself.`;
+      const named = positions.length ? positions : d.position?.trim() ? [d.position.trim()] : [];
+      const list = named.map((x) => `<strong>${escapeHtml(x)}</strong>`);
+      const role = list.length ? `as ${list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : list[0]} on the organising committee` : (TEAM[d.team ?? ""] ?? "on the organising committee");
+      return `${also || "Thank you "}for everything you did ${role}. INSPIRE ${ed.year} happened because of the months of work you and the team put in, long before and long after the day itself.`;
     }
     case "attendance":
     default:
@@ -108,21 +116,20 @@ function thanks(c: CertEmailCert, ed: CertEdition, first: boolean): string {
   }
 }
 
-const SUBJECT: Record<CertEmailLead, (year: number, many: boolean) => string> = {
+const SUBJECT: Record<CertEmailLead, (year: number) => string> = {
   award: (y) => `Congratulations: your INSPIRE ${y} prize certificate is ready`,
-  presentation_oral: (y, m) => `Thank you for presenting at INSPIRE ${y}: your certificate${m ? "s are" : " is"} ready`,
-  presentation_poster: (y, m) => `Thank you for presenting at INSPIRE ${y}: your certificate${m ? "s are" : " is"} ready`,
-  keynote: (y, m) => `Thank you for your keynote at INSPIRE ${y}: your certificate${m ? "s are" : " is"} ready`,
-  speaker: (y, m) => `Thank you for speaking at INSPIRE ${y}: your certificate${m ? "s are" : " is"} ready`,
-  workshop: (y, m) => `Thank you for leading a workshop at INSPIRE ${y}: your certificate${m ? "s are" : " is"} ready`,
-  judge: (y, m) => `Thank you for judging at INSPIRE ${y}: your certificate${m ? "s are" : " is"} ready`,
-  committee: (y, m) => `Thank you for making INSPIRE ${y} happen: your certificate${m ? "s are" : " is"} ready`,
-  attendance: (y, m) => `Your INSPIRE ${y} certificate${m ? "s are" : " is"} ready to download`,
+  presentation_oral: (y) => `Thank you for presenting at INSPIRE ${y}: your certificate is ready`,
+  presentation_poster: (y) => `Thank you for presenting at INSPIRE ${y}: your certificate is ready`,
+  keynote: (y) => `Thank you for your keynote at INSPIRE ${y}: your certificate is ready`,
+  speaker: (y) => `Thank you for speaking at INSPIRE ${y}: your certificate is ready`,
+  workshop: (y) => `Thank you for leading a workshop at INSPIRE ${y}: your certificate is ready`,
+  judge: (y) => `Thank you for judging at INSPIRE ${y}: your certificate is ready`,
+  committee: (y) => `Thank you for making INSPIRE ${y} happen: your certificate is ready`,
+  attendance: (y) => `Your INSPIRE ${y} certificate is ready to download`,
 };
 
 export function certificateEmail(input: CertEmailInput) {
-  const certs = sorted(input.certs);
-  const many = certs.length > 1;
+  const certs = sorted(input.cert.parts);
   const lead = certificateEmailLead(certs);
   const { ed, siteUrl } = input;
   const hub = `${siteUrl}/portal/certificates`;
@@ -139,22 +146,24 @@ export function certificateEmail(input: CertEmailInput) {
     if (c.kind === "presentation" && parts.some((p) => p.kind === "award" && p.detail.presentation === c.detail.presentation)) continue;
     parts.push(c);
   }
+  const w = certificateWording(input.cert, ed);
+  const several = w.roles.length > 1;
 
   const paragraphs = [
     `Dear ${escapeHtml(input.firstName?.trim() || "colleague")},`,
-    ...parts.map((c, i) => thanks(c, ed, i === 0)),
+    ...parts.map((c, i) => thanks(c, ed, i === 0, input.cert.positions)),
     ...(input.note?.trim() ? [escapeHtml(input.note.trim()).replace(/\n/g, "<br>")] : []),
-    `Your ${many ? `${certs.length} certificates are` : "certificate is"} now live in My Hub and ready to download. ${many ? "Each is" : "It's"} signed by Prof Danny McLaughlin, Nadhisha Kesavan and Nevin Essel Boakye, and carries ${many ? "its own number" : "a unique number"} so anyone can confirm ${many ? "they're" : "it's"} genuine.`,
+    `Your certificate is now live in My Hub and ready to download.${several ? " It names every part you played on the day." : ""} It's signed by Prof Danny McLaughlin, Nadhisha Kesavan and Nevin Essel Boakye, and carries a unique number so anyone can confirm it's genuine.`,
   ];
 
-  const checklist = certs.map((c) => {
-    const w = certificateWording(c, ed);
-    const what = c.kind === "attendance" ? null : cleanTitle(c.detail.title);
-    return {
-      title: w.label,
-      detail: [what ? `“${what}”` : null, c.serial ? `Certificate no. ${c.serial}` : null].filter(Boolean).join(" · ") || undefined,
-    };
-  });
+  const workshops = certs.filter((c) => c.kind === "workshop").map((c) => cleanTitle(c.detail.title)).filter(Boolean);
+  const checklist = [
+    {
+      title: `${w.label}: ${w.summary}`,
+      detail:
+        [w.title ? `“${w.title}”` : null, ...workshops.map((t) => `“${t}”`), input.cert.serial ? `Certificate no. ${input.cert.serial}` : null].filter(Boolean).join(" · ") || undefined,
+    },
+  ];
 
   const tips = [
     `<strong>Add it to LinkedIn</strong> in one click from My Hub. The certificate number and a link to check it are filled in for you.`,
@@ -176,15 +185,15 @@ export function certificateEmail(input: CertEmailInput) {
 
   const e = renderEmail({
     siteUrl,
-    preheader: many ? `Your ${certs.length} certificates from INSPIRE ${ed.year} are ready to download, print and share.` : `Your certificate from INSPIRE ${ed.year} is ready to download, print and share.`,
+    preheader: `Your certificate from INSPIRE ${ed.year} is ready to download, print and share.`,
     eyebrow: `INSPIRE ${ed.year} · Certificates`,
-    heading: lead === "award" ? "Congratulations, and thank you" : many ? "Your certificates are ready" : "Your certificate is ready",
+    heading: lead === "award" ? "Congratulations, and thank you" : "Your certificate is ready",
     paragraphs,
     checklist,
-    cta: { label: many ? "Download your certificates" : "Download your certificate", url: hub },
+    cta: { label: "Download your certificate", url: hub },
     notes: [{ title: "Make the most of it", body: `<ul style="margin:0;padding-left:18px;">${tips.map((t) => `<li style="margin:0 0 6px;">${t}</li>`).join("")}</ul>` }],
     closing,
     footnote: `You're getting this because you took part in INSPIRE ${ed.year}. Sign in with the email address this was sent to.`,
   });
-  return { subject: SUBJECT[lead](ed.year, many), lead, ...e };
+  return { subject: SUBJECT[lead](ed.year), lead, ...e };
 }

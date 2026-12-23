@@ -13,13 +13,11 @@ import { cn } from "@/lib/cn";
  */
 export function ReleaseControl({
   released,
-  people,
   certificates,
   notCheckedIn,
   counts,
 }: {
   released: boolean;
-  people: number;
   certificates: number;
   notCheckedIn: number;
   counts: { kind: string; label: string; n: number }[];
@@ -51,7 +49,7 @@ export function ReleaseControl({
             {released ? <Unlock aria-hidden className="size-3" /> : <Lock aria-hidden className="size-3" />} {released ? "Released" : "Not released"}
           </p>
           <h2 id="release-h" className="mt-2 font-display text-2xl leading-tight text-ink">
-            {certificates} certificate{certificates === 1 ? "" : "s"} for {people} {people === 1 ? "person" : "people"}
+            {certificates} certificate{certificates === 1 ? "" : "s"}, one per person
           </h2>
           <p className="mt-1 text-sm text-slate-700">
             {released
@@ -85,7 +83,7 @@ export function ReleaseControl({
           ) : (
             <div role="alertdialog" aria-labelledby="confirm-h" className="rounded-xl border border-navy/15 bg-paper p-3">
               <p id="confirm-h" className="text-sm font-semibold text-ink">
-                {released ? "Hide everyone's certificates again?" : `Release ${certificates} certificates to ${people} people now?`}
+                {released ? "Hide everyone's certificates again?" : `Release ${certificates} certificate${certificates === 1 ? "" : "s"} now?`}
               </p>
               <p className="mt-1 text-xs text-slate-700">
                 {released ? "People who've already downloaded theirs keep them, and their numbers stay valid." : "Check a few previews first. You can take them down again later."}

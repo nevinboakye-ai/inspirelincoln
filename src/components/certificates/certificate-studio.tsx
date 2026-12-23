@@ -2,10 +2,13 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import { Box, Check, Copy, Download, ExternalLink, FileText, Image as ImageIcon, RotateCcw, Repeat2, ShieldCheck } from "lucide-react";
+import { Box, Check, Copy, Download, ExternalLink, FileText, Image as ImageIcon, RotateCcw, Repeat2, ShieldCheck, ZoomIn, ZoomOut } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { Certificate3DHandle, ViewerState } from "./certificate-3d";
 import { certificateArtUrl } from "./load-art";
+
+/** As in certificate-3d (not imported, so three.js loads only with the viewer). */
+const MAX_ZOOM = 5;
 
 const Certificate3D = dynamic(() => import("./certificate-3d").then((m) => m.Certificate3D), { ssr: false });
 
@@ -35,7 +38,7 @@ function webglAvailable() {
 }
 
 /** A flat picture of the certificate, for small screens without 3D and for the thumbnails. */
-function Flat({ serial, label, className }: { serial: string; label: string; className?: string }) {
+function Flat({ serial, label, className, fit = false }: { serial: string; label: string; className?: string; fit?: boolean }) {
   const [src, setSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -51,7 +54,13 @@ function Flat({ serial, label, className }: { serial: string; label: string; cla
   if (failed) return <div className={cn("grid aspect-[297/210] place-items-center rounded-md bg-white/60 text-sm text-slate-700", className)}>Couldn&apos;t load the preview. The PDF still works.</div>;
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt={label} className={cn("aspect-[297/210] w-full rounded-[3px] bg-white object-contain", className)} draggable={false} />
+    <img
+      src={src}
+      alt={label}
+      // Sized by the picture itself, so nothing shows round its edge.
+      className={cn(fit ? "block h-auto max-h-full w-auto max-w-full rounded-[3px]" : "block aspect-[297/210] w-full rounded-[3px] object-cover", className)}
+      draggable={false}
+    />
   ) : (
     <div aria-hidden className={cn("aspect-[297/210] w-full animate-pulse rounded-[3px] bg-white/40", className)} />
   );
@@ -66,6 +75,7 @@ export function CertificateStudio({ items, admin = false }: { items: StudioCerti
   const [index, setIndex] = useState(0);
   const [mode, setMode] = useState<"3d" | "flat" | null>(null);
   const [state, setState] = useState<ViewerState>("loading");
+  const [zoom, setZoom] = useState(1);
   // If 3D can't be drawn after all (no WebGL, or the graphics card gave up), show it flat.
   const shown = state === "failed" && mode === "3d" ? "flat" : mode;
   const [copied, setCopied] = useState(false);
@@ -110,7 +120,7 @@ export function CertificateStudio({ items, admin = false }: { items: StudioCerti
           <div className="relative aspect-[4/3] w-full sm:aspect-[16/10]">
             {shown === "3d" && (
               <>
-                <Certificate3D key={cert.serial} serial={cert.serial} label={`${cert.label}, number ${cert.serial}`} onState={setState} onControls={(c) => (handle.current = c)} />
+                <Certificate3D key={cert.serial} serial={cert.serial} label={`${cert.label}, number ${cert.serial}`} onState={setState} onControls={(c) => (handle.current = c)} onZoom={setZoom} />
                 {state === "loading" && (
                   <div aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center">
                     <div className="w-[72%] animate-pulse">
@@ -121,8 +131,8 @@ export function CertificateStudio({ items, admin = false }: { items: StudioCerti
               </>
             )}
             {shown === "flat" && (
-              <div className="absolute inset-0 grid place-items-center p-4 sm:p-8">
-                <Flat key={cert.serial} serial={cert.serial} label={`${cert.label}, number ${cert.serial}`} className="max-h-full shadow-[0_30px_60px_-24px_rgba(0,0,0,0.65)]" />
+              <div className="absolute inset-0 flex items-center justify-center p-4 sm:p-8">
+                <Flat key={cert.serial} fit serial={cert.serial} label={`${cert.label}, number ${cert.serial}`} className="shadow-[0_30px_60px_-24px_rgba(0,0,0,0.65)]" />
               </div>
             )}
           </div>
@@ -158,7 +168,18 @@ export function CertificateStudio({ items, admin = false }: { items: StudioCerti
                 <button type="button" onClick={() => handle.current?.reset()} className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 font-ui text-xs font-semibold text-paper/85 ring-1 ring-white/15 hover:bg-white/10">
                   <RotateCcw aria-hidden className="size-3.5" /> Face me
                 </button>
-                <p className="ml-auto hidden text-xs text-paper/60 sm:block">Drag to turn it in the light</p>
+                <div role="group" aria-label="Zoom" className="inline-flex items-center rounded-full ring-1 ring-white/15">
+                  <button type="button" onClick={() => handle.current?.zoomOut()} disabled={zoom <= 1} aria-label="Zoom out" className="inline-flex size-9 items-center justify-center rounded-l-full text-paper/85 hover:bg-white/10 disabled:opacity-35">
+                    <ZoomOut aria-hidden className="size-4" />
+                  </button>
+                  <span aria-live="polite" className="min-w-[3.25rem] text-center font-ui text-xs font-semibold tabular-nums text-paper/80">
+                    {Math.round(zoom * 100)}%
+                  </span>
+                  <button type="button" onClick={() => handle.current?.zoomIn()} disabled={zoom >= MAX_ZOOM - 0.01} aria-label="Zoom in" className="inline-flex size-9 items-center justify-center rounded-r-full text-paper/85 hover:bg-white/10 disabled:opacity-35">
+                    <ZoomIn aria-hidden className="size-4" />
+                  </button>
+                </div>
+                <p className="ml-auto hidden text-xs text-paper/60 md:block">{zoom > 1 ? "Drag to look around · double-click to zoom out" : "Drag to turn it · scroll, pinch or double-click to zoom"}</p>
               </>
             )}
           </div>

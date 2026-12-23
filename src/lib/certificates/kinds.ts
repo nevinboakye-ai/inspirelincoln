@@ -4,7 +4,9 @@
  * the "your certificate is ready" email, so they always agree.
  *
  * Who gets which certificate is decided in the database
- * (supabase/migrations/20261231000000_certificates.sql).
+ * (supabase/migrations/20261231000000_certificates.sql, then
+ * 20261231100000_certificates_one_per_person.sql): one certificate per
+ * person, naming every part they played.
  */
 import { AWARD_LABEL, PRIZE_NAME, isAward, type Award } from "@/lib/awards";
 
@@ -12,8 +14,8 @@ export const CERT_KINDS = ["attendance", "presentation", "award", "judge", "spea
 export type CertKind = (typeof CERT_KINDS)[number];
 export const isCertKind = (v: unknown): v is CertKind => typeof v === "string" && (CERT_KINDS as readonly string[]).includes(v);
 
-/** The order certificates are listed in: the most distinctive first. */
-export const CERT_ORDER: CertKind[] = ["award", "presentation", "speaker", "workshop", "judge", "committee", "attendance"];
+/** The order roles are named in: a prize, then committee positions, then the rest, with their research last so its title follows. */
+export const CERT_ORDER: CertKind[] = ["award", "committee", "speaker", "workshop", "judge", "presentation", "attendance"];
 
 /** What the database returns about one certificate. */
 export interface CertDetail {
@@ -29,14 +31,30 @@ export interface CertDetail {
   position?: string | null;
 }
 
-export interface CertificateData {
+/** One part someone played on the day. */
+export interface CertPart {
   kind: CertKind;
+  /** Which one: 'oral' or 'poster' for presentations and prizes, the workshop's id for workshops. */
   ref: string;
-  name: string;
   detail: CertDetail;
+}
+
+/** One person's certificate, naming every part they played. */
+export interface CertificateData {
+  /** 'u:<account id>', or 'n:<name>' for someone known only from the website. */
+  holder: string;
+  /** The part it leads with (and the code in its number). */
+  kind: CertKind;
+  parts: CertPart[];
+  /** Committee positions to print, e.g. ["Vice President", "Academic Lead"]. */
+  positions: string[];
+  name: string;
   serial: string | null;
   issuedAt: string | null;
 }
+
+/** What the wording needs. */
+export type CertContent = Pick<CertificateData, "parts" | "positions">;
 
 /** The conference the certificate is for. */
 export interface CertEdition {
@@ -66,6 +84,8 @@ export interface CertWording {
   label: string;
   /** One line about what it's for, for lists and the verify page. */
   summary: string;
+  /** Each part they played, e.g. ["Treasurer", "Poster presenter"]. */
+  roles: string[];
 }
 
 export function conferenceName(year: number) {
@@ -79,9 +99,10 @@ export function formatCertDate(iso: string) {
 
 const tidy = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
 
-/** Strips quotes and a final full stop people sometimes type round titles. */
+/** Strips quotes and a final full stop people sometimes type round titles, and drops placeholders such as "Keynote 1" or "TBC". */
 export function cleanTitle(s: string | null | undefined): string | null {
   const t = tidy(s).replace(/^["'“‘]+|["'”’]+$/g, "").replace(/\.$/, "").trim();
+  if (/^(keynote|keynote speaker|speaker|talk|session|tbc|tba|to be confirmed|to be announced)\s*[0-9]*$/i.test(t)) return null;
   return t || null;
 }
 
@@ -97,9 +118,9 @@ export function prizeOf(d: CertDetail): { award: Award; prize: string; place: st
 }
 
 /** How each committee team is printed. */
-const COMMITTEE_TEAM: Record<string, { label: string; phrase: string; position?: string }> = {
-  president: { label: "President", phrase: "as President", position: "President" },
-  vice_president: { label: "Vice President", phrase: "as Vice President", position: "Vice President" },
+const COMMITTEE_TEAM: Record<string, { label: string; phrase: string }> = {
+  president: { label: "President", phrase: "as President" },
+  vice_president: { label: "Vice President", phrase: "as Vice President" },
   executive_committee: { label: "Executive committee", phrase: "as a member of the executive committee" },
   academic_team: { label: "Academic Team", phrase: "as a member of the Academic Team" },
   publicity_team: { label: "Publicity Team", phrase: "as a member of the Publicity Team" },
@@ -108,136 +129,148 @@ const COMMITTEE_TEAM: Record<string, { label: string; phrase: string; position?:
   supporting_committee: { label: "Organising committee", phrase: "as a member of the supporting committee" },
 };
 
-/** What a certificate says. */
-export function certificateWording(c: Pick<CertificateData, "kind" | "detail">, ed: CertEdition): CertWording {
+const b = (text: string): Run => ({ text, style: "bold" });
+
+/** "A", "A and B", "A, B and C", for runs. */
+function joinRuns(items: Run[][]): Run[] {
+  const out: Run[] = [];
+  items.forEach((it, i) => {
+    if (i > 0) out.push({ text: i === items.length - 1 ? " and " : ", " });
+    out.push(...it);
+  });
+  return out;
+}
+const joinText = (items: string[]) => (items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
+
+/** The parts worth printing, most distinctive first: no "delegate" beside a bigger role, no talk twice when it won a prize. */
+export function printedParts(parts: CertPart[]): CertPart[] {
+  const sorted = [...parts].sort((x, y) => CERT_ORDER.indexOf(x.kind) - CERT_ORDER.indexOf(y.kind));
+  const awards = new Set(sorted.filter((p) => p.kind === "award").map((p) => p.ref));
+  const out = sorted.filter((p) => !(p.kind === "presentation" && awards.has(p.ref)));
+  return out.some((p) => p.kind !== "attendance") ? out.filter((p) => p.kind !== "attendance") : out.slice(0, 1);
+}
+
+/** A short name for one part, for the line above the title and for lists. */
+export function partLabel(p: CertPart, positions: string[]): string[] {
+  const d = p.detail ?? {};
+  switch (p.kind) {
+    case "committee":
+      return positions.length ? positions : [tidy(d.position) || (COMMITTEE_TEAM[d.team ?? ""] ?? COMMITTEE_TEAM.supporting_committee).label];
+    case "award": {
+      const prize = prizeOf(d);
+      return [prize?.award === "highly_commended" ? "Highly commended" : prize?.award === "runner_up" ? "Runner-up" : "Prize winner"];
+    }
+    case "presentation":
+      return [d.presentation === "poster" ? "Poster presenter" : "Oral presenter"];
+    case "speaker":
+      return [d.keynote === false ? "Invited speaker" : "Keynote speaker"];
+    case "workshop":
+      return ["Workshop lead"];
+    case "judge":
+      return ["Judge"];
+    default:
+      return ["Delegate"];
+  }
+}
+
+/** What a certificate says: every part they played, in one sentence. */
+export function certificateWording(c: CertContent, ed: CertEdition): CertWording {
   const conf = conferenceName(ed.year);
   const at = `${tidy(ed.venueName)}${ed.venueInstitution ? `, ${tidy(ed.venueInstitution)}` : ""}`;
   const on = `on ${formatCertDate(ed.date)}`;
-  const d = c.detail ?? {};
-  const title = cleanTitle(d.title);
-  const pkind = d.presentation === "poster" ? "poster" : "oral";
+  const parts = printedParts(c.parts ?? []);
+  const positions = (c.positions ?? []).map(tidy).filter(Boolean);
+  const roles = [...new Set(parts.flatMap((p) => partLabel(p, positions)))];
+  const kicker = roles.join(" · ") || "Delegate";
+  const has = (k: CertKind) => parts.some((p) => p.kind === k);
+  const of: CertWording["of"] = has("award") ? "Achievement" : parts.some((p) => ["speaker", "workshop", "judge", "committee"].includes(p.kind)) ? "Appreciation" : has("presentation") ? "Presentation" : "Attendance";
+  const label = `Certificate of ${of}`;
+  const sealLabel = (roles[0] ?? "Delegate").toUpperCase();
 
-  switch (c.kind) {
-    case "presentation":
-      return {
-        kicker: pkind === "oral" ? "Oral presenter" : "Poster presenter",
-        of: "Presentation",
-        sealLabel: "PRESENTER",
-        body: [
-          { text: `presented original research as ${pkind === "oral" ? "an" : "a"} ` },
-          { text: PRESENTER[pkind], style: "bold" },
-          { text: ` at the ${conf}, hosted at ${at}, ${on}${title ? ":" : "."}` },
-        ],
-        title,
-        label: `Certificate of Presentation (${pkind})`,
-        summary: pkind === "oral" ? "Oral presentation" : "Poster presentation",
-      };
-    case "award": {
-      const p = prizeOf(d);
-      const place = p?.place ?? "Prize";
-      const prize = p?.prize ?? (pkind === "oral" ? "Best Oral Presentation" : "Best Poster");
-      const lead: Run[] =
-        p?.award === "highly_commended"
-          ? [{ text: "was " }, { text: "Highly Commended", style: "bold" }, { text: " for the " }, { text: prize, style: "bold" }, { text: " prize" }]
-          : [{ text: "was awarded " }, { text: place, style: "bold" }, { text: " of the " }, { text: prize, style: "bold" }, { text: " prize" }];
-      return {
-        kicker: p?.award === "highly_commended" ? "Highly commended" : place,
-        of: "Achievement",
-        sealLabel: (p?.award === "highly_commended" ? "HIGHLY COMMENDED" : place).toUpperCase(),
-        body: [...lead, { text: ` at the ${conf}, hosted at ${at}, ${on}${title ? ", for:" : "."}` }],
-        title,
-        label: `${place}: ${prize}`,
-        summary: `${place}, ${prize}`,
-      };
-    }
-    case "judge":
-      return {
-        kicker: "Judge",
-        of: "Appreciation",
-        sealLabel: "JUDGE",
-        body: [
-          { text: "served as a " },
-          { text: "judge", style: "bold" },
-          { text: ` at the ${conf}, giving their time and expertise to assess original research presented by medical students and early\u2011career researchers, at ${at}, ${on}.` },
-        ],
-        title: null,
-        label: "Certificate of Appreciation (judge)",
-        summary: "Judge",
-      };
-    case "speaker":
-      return d.keynote === false
-        ? {
-            kicker: "Invited speaker",
-            of: "Appreciation",
-            sealLabel: "SPEAKER",
-            body: [{ text: "contributed as an invited " }, { text: "speaker", style: "bold" }, { text: ` at the ${conf}, hosted at ${at}, ${on}.` }],
-            title: null,
-            label: "Certificate of Appreciation (speaker)",
-            summary: "Invited speaker",
-          }
-        : {
-            kicker: "Keynote speaker",
-            of: "Appreciation",
-            sealLabel: "SPEAKER",
-            body: [{ text: "delivered an invited " }, { text: "keynote address", style: "bold" }, { text: ` at the ${conf}, hosted at ${at}, ${on}${title ? ":" : "."}` }],
-            title,
-            label: "Certificate of Appreciation (keynote)",
-            summary: "Keynote speaker",
-          };
-    case "workshop":
-      return {
-        kicker: "Workshop lead",
-        of: "Appreciation",
-        sealLabel: "WORKSHOP LEAD",
-        body: title
-          ? [{ text: "designed and led the workshop " }, { text: title, style: "bold" }, { text: ` at the ${conf}, hosted at ${at}, ${on}.` }]
-          : [{ text: "designed and led a " }, { text: "workshop", style: "bold" }, { text: ` at the ${conf}, hosted at ${at}, ${on}.` }],
-        title: null,
-        label: "Certificate of Appreciation (workshop)",
-        summary: title ? `Workshop lead: ${title}` : "Workshop lead",
-      };
-    case "committee": {
-      const team = COMMITTEE_TEAM[d.team ?? ""] ?? COMMITTEE_TEAM.supporting_committee;
-      const position = tidy(d.position) || team.position || null;
-      return {
-        kicker: position ?? team.label,
-        of: "Appreciation",
-        sealLabel: "ORGANISING COMMITTEE",
-        body: position
-          ? [
-              { text: "served as " },
-              { text: position, style: "bold" },
-              { text: " on the organising committee of the " },
-              { text: conf, style: "bold" },
-              { text: `, and helped to bring it to life at ${at}, ${on}.` },
-            ]
-          : [
-              { text: "served on the " },
-              { text: "organising committee", style: "bold" },
-              { text: ` of the ${conf}, ${team.phrase}, and helped to bring it to life at ${at}, ${on}.` },
-            ],
-        title: null,
-        label: "Certificate of Appreciation (committee)",
-        summary: position ? `${position}, organising committee` : `${team.label}, organising committee`,
-      };
-    }
-    case "attendance":
-    default:
-      return {
-        kicker: "Delegate",
-        of: "Attendance",
-        sealLabel: "DELEGATE",
-        body: [
-          { text: "attended the " },
-          { text: conf, style: "bold" },
-          ...(tidy(ed.theme) ? [{ text: ", " }, { text: tidy(ed.theme), style: "italic" as const }] : []),
-          { text: `, hosted by the INSPIRE Society at ${at}, ${on}.` },
-        ],
-        title: null,
-        label: "Certificate of Attendance",
-        summary: "Attendance",
-      };
+  // A delegate: the conference, its theme and where it was held.
+  if (!parts.length || (parts.length === 1 && parts[0].kind === "attendance")) {
+    return {
+      kicker: "Delegate",
+      of: "Attendance",
+      sealLabel: "DELEGATE",
+      body: [
+        { text: "attended the " },
+        b(conf),
+        ...(tidy(ed.theme) ? [{ text: ", " }, { text: tidy(ed.theme), style: "italic" as const }] : []),
+        { text: `, hosted by the INSPIRE Society at ${at}, ${on}.` },
+      ],
+      title: null,
+      label: "Certificate of Attendance",
+      summary: "Delegate",
+      roles: ["Delegate"],
+    };
   }
+
+  const single = parts.length === 1;
+  const clauses: Run[][] = [];
+  const workshops = parts.filter((p) => p.kind === "workshop");
+  let doneWorkshops = false;
+  for (const p of parts) {
+    const d = p.detail ?? {};
+    switch (p.kind) {
+      case "committee":
+        clauses.push(
+          positions.length
+            ? [{ text: "served as " }, ...joinRuns(positions.map((x) => [b(x)])), { text: " on the organising committee" }]
+            : [{ text: "served on the " }, b("organising committee"), { text: ` ${(COMMITTEE_TEAM[d.team ?? ""] ?? COMMITTEE_TEAM.supporting_committee).phrase}` }],
+        );
+        break;
+      case "award": {
+        const prize = prizeOf(d);
+        const name = prize?.prize ?? (d.presentation === "poster" ? "Best Poster" : "Best Oral Presentation");
+        clauses.push(
+          prize?.award === "winner" || !prize
+            ? [{ text: "won the " }, b(name), { text: " prize" }]
+            : [{ text: "was " }, b(prize.award === "highly_commended" ? "Highly Commended" : "Runner-up"), { text: " for the " }, b(name), { text: " prize" }],
+        );
+        break;
+      }
+      case "presentation":
+        clauses.push([{ text: `presented original research as ${d.presentation === "poster" ? "a" : "an"} ` }, b(PRESENTER[d.presentation === "poster" ? "poster" : "oral"])]);
+        break;
+      case "speaker":
+        clauses.push(d.keynote === false ? [{ text: "contributed as an invited " }, b("speaker")] : [{ text: "delivered an invited " }, b("keynote address")]);
+        break;
+      case "workshop": {
+        if (doneWorkshops) break;
+        doneWorkshops = true;
+        const titles = workshops.map((w) => cleanTitle(w.detail?.title)).filter((t): t is string => Boolean(t));
+        clauses.push(
+          titles.length
+            ? [{ text: `designed and led the workshop${titles.length > 1 ? "s" : ""} ` }, ...joinRuns(titles.map((t) => [b(t)]))]
+            : [{ text: "designed and led a " }, b("workshop")],
+        );
+        break;
+      }
+      case "judge":
+        clauses.push(
+          single
+            ? [{ text: "served as a " }, b("judge"), { text: ", giving their time and expertise to assess original research presented by medical students and early\u2011career researchers" }]
+            : [{ text: "served as a " }, b("judge") ],
+        );
+        break;
+    }
+  }
+
+  // The title of what they presented: their talk or poster, or their keynote.
+  const shown = parts.find((p) => (p.kind === "award" || p.kind === "presentation") && cleanTitle(p.detail?.title)) ?? parts.find((p) => p.kind === "speaker" && p.detail?.keynote !== false && cleanTitle(p.detail?.title));
+  const title = shown ? cleanTitle(shown.detail.title) : null;
+
+  return {
+    kicker,
+    of,
+    sealLabel,
+    body: [...joinRuns(clauses), { text: ` at the ${conf}, hosted at ${at}, ${on}${title ? ":" : "."}` }],
+    title,
+    label,
+    summary: joinText(roles),
+    roles,
+  };
 }
 
 /** A short name for each kind, for filters and counts. */
@@ -252,14 +285,13 @@ export const CERT_KIND_LABEL: Record<CertKind, { one: string; many: string }> = 
 };
 
 /** The file name a certificate downloads as. */
-export function certificateFileName(c: Pick<CertificateData, "kind" | "name" | "serial" | "detail">, year: number) {
+export function certificateFileName(c: Pick<CertificateData, "name">, year: number) {
   const who = c.name
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^A-Za-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
-  const what = { attendance: "Attendance", presentation: "Presentation", award: "Prize", judge: "Judge", speaker: "Speaker", workshop: "Workshop-Lead", committee: "Committee" }[c.kind];
-  return `INSPIRE-${year}-Certificate-${what}-${who || "Certificate"}.pdf`;
+  return `INSPIRE-${year}-Certificate${who ? `-${who}` : ""}.pdf`;
 }
 
 /** A LinkedIn "Add licence or certification" link, filled in. */

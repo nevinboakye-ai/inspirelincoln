@@ -3,7 +3,7 @@ import { cache } from "react";
 import { getEdition } from "@/lib/data/content";
 import { createPublicClient } from "@/lib/supabase/server";
 import type { AccountType } from "@/lib/types";
-import { CERT_ORDER, isCertKind, type CertDetail, type CertEdition, type CertKind, type CertificateData } from "./kinds";
+import { isCertKind, type CertDetail, type CertEdition, type CertKind, type CertPart, type CertificateData } from "./kinds";
 
 type Db = NonNullable<Awaited<ReturnType<typeof import("@/lib/supabase/server").createClient>>>;
 
@@ -15,10 +15,31 @@ export const getCertEdition = cache(async (): Promise<CertEdition> => {
 
 const detailOf = (v: unknown): CertDetail => (v && typeof v === "object" && !Array.isArray(v) ? (v as CertDetail) : {});
 const str = (v: unknown) => (typeof v === "string" && v ? v : null);
+const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.trim() !== "") : []);
+
+/** The parts someone played, as the database lists them. */
+export function partsOf(v: unknown): CertPart[] {
+  return (Array.isArray(v) ? v : [])
+    .filter((p): p is Record<string, unknown> => Boolean(p) && typeof p === "object" && isCertKind((p as Record<string, unknown>).kind))
+    .map((p) => ({ kind: p.kind as CertKind, ref: String(p.ref ?? ""), detail: detailOf(p.detail) }));
+}
 
 /** True when the database doesn't have certificates yet (the migration hasn't been run). */
 export function missingMigration(error: { code?: string; message?: string } | null | undefined) {
-  return Boolean(error && (error.code === "PGRST202" || error.code === "42883" || /does not exist|Could not find the function/i.test(error.message ?? "")));
+  return Boolean(error && (error.code === "PGRST202" || error.code === "42883" || error.code === "42703" || /does not exist|Could not find the function/i.test(error.message ?? "")));
+}
+
+function certificateOf(r: Record<string, unknown>): CertificateData | null {
+  if (!isCertKind(r.kind)) return null;
+  return {
+    holder: String(r.holder ?? ""),
+    kind: r.kind,
+    parts: partsOf(r.parts),
+    positions: strings(r.positions),
+    name: String(r.name ?? ""),
+    serial: str(r.serial),
+    issuedAt: str(r.issued_at),
+  };
 }
 
 export interface MyCertificate extends CertificateData {
@@ -33,37 +54,44 @@ export interface MyCertificates {
   checkedIn: boolean;
   /** The name they chose to print, if they changed it. */
   certificateName: string | null;
-  items: MyCertificate[];
+  /** Their certificate, if they have one. */
+  certificate: MyCertificate | null;
 }
 
-/** The signed-in person's certificates. Numbers come back only once they're released. */
+/** The signed-in person's certificate. Its number comes back only once released. */
 export async function getMyCertificates(db: Db): Promise<MyCertificates> {
   const { data, error } = await db.rpc("my_certificates");
   if (error || !data) {
     if (error && !missingMigration(error)) console.error("[certificates] my_certificates", error.message);
-    return { ready: !missingMigration(error), released: false, checkedIn: false, certificateName: null, items: [] };
+    return { ready: !missingMigration(error), released: false, checkedIn: false, certificateName: null, certificate: null };
   }
   const d = data as Record<string, unknown>;
-  const items = (Array.isArray(d.items) ? d.items : [])
-    .map((r: Record<string, unknown>): MyCertificate | null =>
-      isCertKind(r.kind)
-        ? { kind: r.kind, ref: String(r.ref ?? ""), name: String(r.name ?? ""), detail: detailOf(r.detail), serial: str(r.serial), issuedAt: str(r.issued_at), eligible: Boolean(r.eligible) }
-        : null,
-    )
-    .filter((r): r is MyCertificate => r !== null)
-    .sort((a, b) => CERT_ORDER.indexOf(a.kind) - CERT_ORDER.indexOf(b.kind));
-  return { ready: true, released: Boolean(d.released), checkedIn: Boolean(d.checked_in), certificateName: str(d.certificate_name), items };
+  const first = (Array.isArray(d.items) ? d.items : [])[0] as Record<string, unknown> | undefined;
+  const c = first ? certificateOf(first) : null;
+  return {
+    ready: true,
+    released: Boolean(d.released),
+    checkedIn: Boolean(d.checked_in),
+    certificateName: str(d.certificate_name),
+    certificate: c ? { ...c, eligible: Boolean(first!.eligible) } : null,
+  };
 }
 
 export interface BoardRow extends CertificateData {
-  userId: string;
+  userId: string | null;
   accountName: string | null;
   email: string | null;
   roles: AccountType[];
   checkedInAt: string | null;
-  /** true: issued even though they weren't checked in. false: held back. null: follows check-in. */
+  /** Only delegates and presenters need to have been checked in. */
+  needsCheckIn: boolean;
+  /** true: issued even though they weren't checked in. false: held back. null: the usual rule. */
   overrideInclude: boolean | null;
   overrideNote: string | null;
+  /** The name the committee set (people without an account). */
+  overrideName: string | null;
+  /** The committee positions the committee set. */
+  overridePositions: string[] | null;
   eligible: boolean;
 }
 
@@ -75,32 +103,32 @@ export async function getCertificatesBoard(db: Db): Promise<{ ready: boolean; ro
     console.error("[certificates] board", error.message);
     return { ready: true, rows: [], error: error.message };
   }
-  const rows = ((data ?? []) as Record<string, unknown>[])
-    .filter((r) => isCertKind(r.kind))
-    .map(
-      (r): BoardRow => ({
-        userId: String(r.user_id),
-        kind: r.kind as CertKind,
-        ref: String(r.ref ?? ""),
-        name: String(r.name ?? ""),
-        detail: detailOf(r.detail),
-        serial: str(r.serial),
-        issuedAt: str(r.issued_at),
+  const rows = ((data ?? []) as Record<string, unknown>[]).flatMap((r): BoardRow[] => {
+    const c = certificateOf({ ...r, kind: r.main_kind });
+    if (!c) return [];
+    return [
+      {
+        ...c,
+        userId: str(r.user_id),
         accountName: str(r.account_name),
         email: str(r.email),
         roles: (Array.isArray(r.roles) ? r.roles : []) as AccountType[],
         checkedInAt: str(r.checked_in_at),
+        needsCheckIn: Boolean(r.needs_check_in),
         overrideInclude: typeof r.override_include === "boolean" ? r.override_include : null,
         overrideNote: str(r.override_note),
+        overrideName: str(r.override_name),
+        overridePositions: Array.isArray(r.override_positions) ? strings(r.override_positions) : null,
         eligible: Boolean(r.eligible),
-      }),
-    );
+      },
+    ];
+  });
   return { ready: true, rows };
 }
 
 export interface SerialCertificate extends CertificateData {
   serial: string;
-  userId: string;
+  userId: string | null;
   eligible: boolean;
   released: boolean;
   /** The signed-in person's own. */
@@ -115,23 +143,13 @@ export async function getCertificateBySerial(db: Db, serial: string): Promise<Se
     return null;
   }
   const r = data as Record<string, unknown> | null;
-  if (!r || !isCertKind(r.kind)) return null;
-  return {
-    serial: String(r.serial),
-    issuedAt: str(r.issued_at),
-    userId: String(r.user_id),
-    kind: r.kind,
-    ref: String(r.ref ?? ""),
-    name: String(r.name ?? ""),
-    detail: detailOf(r.detail),
-    eligible: Boolean(r.eligible),
-    released: Boolean(r.released),
-    mine: Boolean(r.mine),
-  };
+  const c = r ? certificateOf(r) : null;
+  if (!r || !c) return null;
+  return { ...c, serial: String(r.serial), userId: str(r.user_id), eligible: Boolean(r.eligible), released: Boolean(r.released), mine: Boolean(r.mine) };
 }
 
 export type Verification =
-  | { status: "valid"; serial: string; kind: CertKind; name: string; issuedAt: string | null; detail: CertDetail }
+  | { status: "valid"; serial: string; kind: CertKind; name: string; issuedAt: string | null; parts: CertPart[]; positions: string[] }
   | { status: "not_released" | "not_found" | "withdrawn" | "unavailable" };
 
 /** Checks a certificate number for anyone, signed in or not. */
@@ -145,7 +163,7 @@ export async function verifyCertificate(serial: string): Promise<Verification> {
   }
   const r = data as Record<string, unknown>;
   if (r.status === "valid" && isCertKind(r.kind)) {
-    return { status: "valid", serial: String(r.serial), kind: r.kind, name: String(r.name ?? ""), issuedAt: str(r.issued_at), detail: detailOf(r.detail) };
+    return { status: "valid", serial: String(r.serial), kind: r.kind, name: String(r.name ?? ""), issuedAt: str(r.issued_at), parts: partsOf(r.parts), positions: strings(r.positions) };
   }
   return { status: r.status === "not_released" || r.status === "withdrawn" ? r.status : "not_found" };
 }

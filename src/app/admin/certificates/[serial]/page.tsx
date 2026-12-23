@@ -27,12 +27,12 @@ export default async function CertificatePreviewPage({ params }: { params: Promi
       <AdminHeader
         back={{ href: "/admin/certificates", label: "Certificates" }}
         title={cert.name}
-        description={`${w.label}${cert.detail.title ? `: “${cert.detail.title}”` : ""}. Number ${cert.serial}.`}
+        description={`${w.label} · ${w.summary}${w.title ? `: “${w.title}”` : ""}. Number ${cert.serial}.`}
       />
       {!cert.released && <Notice title="Not released yet">Only people who manage certificates can see this. It&apos;s exactly what {cert.name} will download.</Notice>}
       {!cert.eligible && (
         <Notice tone="warning" title="Not issued">
-          {cert.name} wasn&apos;t checked in, or their certificates are held back, so they can&apos;t download this. Use Issue anyway on the certificates page if they should have it.
+          {cert.name} wasn&apos;t checked in, or their certificate is held back, so they can&apos;t download this. Use Change… on the certificates page on the certificates page if they should have it.
         </Notice>
       )}
       <CertificateStudio
@@ -42,7 +42,7 @@ export default async function CertificatePreviewPage({ params }: { params: Promi
             serial: cert.serial,
             label: w.label,
             kicker: w.kicker,
-            summary: cert.detail.title && cert.kind !== "attendance" ? `“${cert.detail.title}”` : w.summary,
+            summary: w.title ? `“${w.title}”` : w.summary,
             fileName: certificateFileName(cert, ed.year),
             verifyUrl: `${SITE_URL}/verify/${cert.serial}`,
           },

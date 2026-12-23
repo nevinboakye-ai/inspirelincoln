@@ -12,7 +12,7 @@ const MM = 72 / 25.4;
  * sharp at any size, with real (selectable, searchable) text in the
  * certificate's own fonts.
  */
-export async function renderCertificatePdf(cert: Pick<CertificateData, "kind" | "detail" | "name" | "serial" | "issuedAt">, ed: CertEdition): Promise<Buffer> {
+export async function renderCertificatePdf(cert: Pick<CertificateData, "parts" | "positions" | "name" | "serial" | "issuedAt">, ed: CertEdition): Promise<Buffer> {
   const a = certificateAssets();
   const wd = certificateWording(cert, ed);
   const svg = renderCertificateSvg(cert, ed, { layer: "colour", fonts: "none" });

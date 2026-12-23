@@ -38,7 +38,13 @@ export type ViewerState = "loading" | "ready" | "failed";
 export interface Certificate3DHandle {
   flip: () => void;
   reset: () => void;
+  /** Zoom in or out a step, towards the middle of the view. */
+  zoomIn: () => void;
+  zoomOut: () => void;
 }
+
+/** How far in you can zoom: enough to read the microtext round the card. */
+export const MAX_ZOOM = 5;
 
 /**
  * The certificate as a sheet of card you can turn in your hands. Drag (or
@@ -46,6 +52,9 @@ export interface Certificate3DHandle {
  * towards you. The gold foil (the seal, rules and ribbon) is metal, so it
  * catches the light as it turns; the paper is matt with a slight sheen, and
  * the foil is pressed very slightly into the surface.
+ *
+ * Zoom with the wheel, a pinch, a double-click, the + and − keys or the
+ * buttons, towards wherever you point; drag to look around once zoomed in.
  *
  * Draws only while something is moving, stops when it's off screen, and
  * keeps still for people who've asked for reduced motion.
@@ -55,6 +64,7 @@ export function Certificate3D({
   label,
   onState,
   onControls,
+  onZoom,
 }: {
   serial: string;
   /** Read out to screen readers. */
@@ -62,18 +72,23 @@ export function Certificate3D({
   onState?: (s: ViewerState) => void;
   /** Called with the turn-over and face-me controls once it's set up, and null when it goes. */
   onControls?: (c: Certificate3DHandle | null) => void;
+  /** Called with the zoom level (1 is the whole sheet) when it changes. */
+  onZoom?: (zoom: number) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const report = useRef(onState);
   const controls = useRef(onControls);
+  const zoomed = useRef(onZoom);
   useEffect(() => {
     report.current = onState;
     controls.current = onControls;
+    zoomed.current = onZoom;
   });
 
   useEffect(() => {
     const setState = (s: ViewerState) => report.current?.(s);
     setState("loading");
+    zoomed.current?.(1);
     const el = host.current;
     if (!el) return;
     let disposed = false;
@@ -98,6 +113,7 @@ export function Certificate3D({
     canvas.style.width = "100%";
     canvas.style.height = "100%";
     canvas.style.touchAction = "pan-y";
+    canvas.style.userSelect = "none";
     canvas.setAttribute("aria-hidden", "true");
     el.appendChild(canvas);
     cleanups.push(() => {
@@ -150,15 +166,24 @@ export function Certificate3D({
     scene.add(sheet);
 
     // ---- Size ----------------------------------------------------------------
+    const tanHalf = Math.tan((camera.fov * Math.PI) / 360);
+    // The camera distance that fits the whole sheet; zooming divides it.
+    let baseZ = 0.62;
+    // Zoom and pan: where the view is, and where it's easing to.
+    const view = { z: 1, x: 0, y: 0 };
+    const target = { z: 1, x: 0, y: 0 };
+    let reportedZoom = 1;
+    const placeCamera = () => camera.position.set(view.x, view.y, baseZ / view.z);
     const resize = () => {
       const w = el.clientWidth || 1;
       const h = el.clientHeight || 1;
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       // Fit the sheet, with room to turn, whatever the shape of the box.
-      const fitH = (H * 1.42) / 2 / Math.tan((camera.fov * Math.PI) / 360);
-      const fitW = (W * 1.32) / 2 / Math.tan((camera.fov * Math.PI) / 360) / camera.aspect;
-      camera.position.z = Math.max(fitH, fitW);
+      const fitH = (H * 1.42) / 2 / tanHalf;
+      const fitW = (W * 1.32) / 2 / tanHalf / camera.aspect;
+      baseZ = Math.max(fitH, fitW);
+      placeCamera();
       camera.updateProjectionMatrix();
       wake();
     };
@@ -186,6 +211,17 @@ export function Certificate3D({
       lastFrame = now;
       let moving = false;
 
+      // Ease the zoom and pan towards where they're headed.
+      {
+        const e = reduced.matches ? 1 : 1 - Math.exp(-dt * 14);
+        view.z += (target.z - view.z) * e;
+        view.x += (target.x - view.x) * e;
+        view.y += (target.y - view.y) * e;
+        if (Math.abs(target.z - view.z) > 1e-4 || Math.abs(target.x - view.x) + Math.abs(target.y - view.y) > 1e-6) moving = true;
+        else Object.assign(view, target);
+        placeCamera();
+      }
+
       if (!dragging) {
         // Inertia, then a spring back to rest (the nearest face).
         const k = reduced.matches ? 60 : 9;
@@ -200,7 +236,7 @@ export function Certificate3D({
       // A gentle breathing sway while nobody touches it.
       let swayY = 0;
       let swayP = 0;
-      if (!reduced.matches && !dragging && now - lastInput > 2500) {
+      if (!reduced.matches && !dragging && target.z < 1.02 && now - lastInput > 2500) {
         idleT += dt;
         const ramp = Math.min(1, (now - lastInput - 2500) / 2000);
         swayY = Math.sin(idleT * 0.55) * 0.13 * ramp;
@@ -256,25 +292,117 @@ export function Certificate3D({
       const ny = ((e.clientY - r.top) / r.height) * 2 - 1;
       lightTarget.set(nx * 0.9, -ny * 0.7 + 0.15, 1).normalize();
     };
+    // ---- Zoom ----------------------------------------------------------------------
+    // Keeps the view over the sheet: the further in, the further you can look around.
+    const clampPan = () => {
+      const sx = (W / 2) * (1 - 1 / target.z) * 1.08;
+      const sy = (H / 2) * (1 - 1 / target.z) * 1.12;
+      target.x = Math.max(-sx, Math.min(sx, target.x));
+      target.y = Math.max(-sy, Math.min(sy, target.y));
+    };
+    const tellZoom = () => {
+      const z = Math.round(target.z * 100) / 100;
+      if (z === reportedZoom) return;
+      reportedZoom = z;
+      canvas.style.touchAction = z > 1.01 ? "none" : "pan-y";
+      canvas.style.cursor = z > 1.01 ? "move" : "grab";
+      zoomed.current?.(z);
+    };
+    /** Zooms by `factor`, keeping the point under (nx, ny) (-1 to 1, up is +) where it is. */
+    const zoomAt = (factor: number, nx = 0, ny = 0) => {
+      const next = Math.max(1, Math.min(MAX_ZOOM, target.z * factor));
+      if (next === target.z) return;
+      const z0 = baseZ / target.z;
+      const z1 = baseZ / next;
+      const wx = target.x + nx * z0 * tanHalf * camera.aspect;
+      const wy = target.y + ny * z0 * tanHalf;
+      target.x = wx - nx * z1 * tanHalf * camera.aspect;
+      target.y = wy - ny * z1 * tanHalf;
+      target.z = next;
+      if (next <= 1.001) {
+        target.z = 1;
+        target.x = 0;
+        target.y = 0;
+      }
+      clampPan();
+      // Zoomed in, the sheet turns to face you and holds still.
+      if (target.z > 1) {
+        rest = { yaw: Math.round(rot.yaw / Math.PI) * Math.PI, pitch: 0 };
+        idleT = 0;
+      }
+      lastInput = performance.now();
+      tellZoom();
+      wake();
+    };
+    const ndc = (x: number, y: number) => {
+      const r = canvas.getBoundingClientRect();
+      return { nx: ((x - r.left) / r.width) * 2 - 1, ny: -(((y - r.top) / r.height) * 2 - 1) };
+    };
+    /** Moves the view by a drag of (dx, dy) pixels. */
+    const panBy = (dx: number, dy: number) => {
+      const perPx = (2 * (baseZ / target.z) * tanHalf) / Math.max(1, canvas.clientHeight);
+      target.x -= dx * perPx;
+      target.y += dy * perPx;
+      clampPan();
+      wake();
+    };
+
+    const touches = new Map<number, { x: number; y: number }>();
+    let pinch: { dist: number; zoom: number; mid: { x: number; y: number } } | null = null;
+    const pinchState = () => {
+      const [a, b] = [...touches.values()];
+      return { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+    };
+
     const down = (e: PointerEvent) => {
       if (e.button !== 0) return;
-      dragging = true;
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      canvas.setPointerCapture(e.pointerId);
       lastInput = performance.now();
       idleT = 0;
+      if (touches.size === 2) {
+        // Two fingers: pinch to zoom, and move together to look around.
+        const p = pinchState();
+        pinch = { dist: p.dist, zoom: target.z, mid: p.mid };
+        if (dragging) {
+          dragging = false;
+          settle();
+        }
+        wake();
+        return;
+      }
+      if (touches.size > 2) return;
+      dragging = true;
       last = { x: e.clientX, y: e.clientY, t: performance.now() };
       rot.vy = 0;
       rot.vp = 0;
-      canvas.setPointerCapture(e.pointerId);
-      canvas.style.cursor = "grabbing";
+      canvas.style.cursor = target.z > 1.01 ? "move" : "grabbing";
       wake();
     };
     const move = (e: PointerEvent) => {
       point(e);
       lastInput = performance.now();
+      if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && touches.size === 2) {
+        const p = pinchState();
+        const at = ndc(p.mid.x, p.mid.y);
+        zoomAt((pinch.zoom * p.dist) / pinch.dist / target.z, at.nx, at.ny);
+        if (target.z > 1) panBy(p.mid.x - pinch.mid.x, p.mid.y - pinch.mid.y);
+        pinch.mid = p.mid;
+        e.preventDefault();
+        return;
+      }
       if (dragging) {
         const now = performance.now();
         const dx = e.clientX - last.x;
         const dy = e.clientY - last.y;
+        if (target.z > 1.01) {
+          // Zoomed in: drag to look around.
+          panBy(dx, dy);
+          last = { x: e.clientX, y: e.clientY, t: now };
+          e.preventDefault();
+          return;
+        }
         const dt = Math.max(1, now - last.t) / 1000;
         const per = 3.2 / Math.max(320, canvas.clientWidth);
         rot.yaw += dx * per;
@@ -288,12 +416,23 @@ export function Certificate3D({
       wake();
     };
     const up = (e: PointerEvent) => {
+      touches.delete(e.pointerId);
+      if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+      if (pinch) {
+        if (touches.size < 2) pinch = null;
+        // Carry on with the finger that's left as a fresh drag.
+        const left = [...touches.values()][0];
+        if (left) {
+          dragging = true;
+          last = { x: left.x, y: left.y, t: performance.now() };
+        }
+        return;
+      }
       if (!dragging) return;
       dragging = false;
-      canvas.style.cursor = "grab";
-      if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+      canvas.style.cursor = target.z > 1.01 ? "move" : "grab";
       // A flick turns it further, then it settles face on.
-      if (!reduced.matches) rot.yaw += rot.vy * 0.18;
+      if (!reduced.matches && target.z <= 1.01) rot.yaw += rot.vy * 0.18;
       settle();
       lastInput = performance.now();
       wake();
@@ -302,16 +441,28 @@ export function Certificate3D({
       lightTarget.set(0.4, 0.5, 1).normalize();
       wake();
     };
+    // The wheel (or a trackpad pinch) zooms towards the pointer.
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+      const at = ndc(e.clientX, e.clientY);
+      zoomAt(Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0022)), at.nx, at.ny);
+    };
     canvas.style.cursor = "grab";
     canvas.addEventListener("pointerdown", down);
     canvas.addEventListener("pointermove", move);
     canvas.addEventListener("pointerup", up);
     canvas.addEventListener("pointercancel", up);
     canvas.addEventListener("pointerleave", leave);
-    const dbl = () => {
-      rest = { yaw: 0, pitch: 0 };
-      rot.yaw = ((rot.yaw % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
-      wake();
+    canvas.addEventListener("wheel", wheel, { passive: false });
+    // Double-click (or double-tap) zooms in there, or back out.
+    const dbl = (e: MouseEvent) => {
+      if (target.z > 1.01) zoomAt(1 / target.z);
+      else {
+        const at = ndc(e.clientX, e.clientY);
+        rot.yaw = ((rot.yaw % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
+        zoomAt(2.5, at.nx, at.ny);
+      }
     };
     canvas.addEventListener("dblclick", dbl);
     cleanups.push(() => {
@@ -320,21 +471,31 @@ export function Certificate3D({
       canvas.removeEventListener("pointerup", up);
       canvas.removeEventListener("pointercancel", up);
       canvas.removeEventListener("pointerleave", leave);
+      canvas.removeEventListener("wheel", wheel);
       canvas.removeEventListener("dblclick", dbl);
     });
 
-    // Keyboard: arrows turn it, Home puts it back. The host element is focusable.
+    // Keyboard: arrows turn it (or look around, zoomed in), + and − zoom,
+    // Home puts it back. The host element is focusable.
     const keyDown = (e: KeyboardEvent) => {
       const step = 0.35;
-      if (e.key === "ArrowLeft") rot.yaw -= step;
+      if (e.key === "+" || e.key === "=") zoomAt(1.5);
+      else if (e.key === "-" || e.key === "_") zoomAt(1 / 1.5);
+      else if (e.key === "0") zoomAt(1 / target.z);
+      else if (target.z > 1.01 && e.key.startsWith("Arrow")) {
+        const d = 60;
+        panBy(e.key === "ArrowLeft" ? d : e.key === "ArrowRight" ? -d : 0, e.key === "ArrowUp" ? d : e.key === "ArrowDown" ? -d : 0);
+      } else if (e.key === "ArrowLeft") rot.yaw -= step;
       else if (e.key === "ArrowRight") rot.yaw += step;
       else if (e.key === "ArrowUp") rot.pitch = Math.max(-0.75, rot.pitch - step / 2);
       else if (e.key === "ArrowDown") rot.pitch = Math.min(0.75, rot.pitch + step / 2);
-      else if (e.key === "Home" || e.key === "Escape") rest = { yaw: 0, pitch: 0 };
-      else return;
+      else if (e.key === "Home" || e.key === "Escape") {
+        rest = { yaw: 0, pitch: 0 };
+        zoomAt(1 / target.z);
+      } else return;
       e.preventDefault();
       lastInput = performance.now();
-      if (e.key.startsWith("Arrow")) {
+      if (e.key.startsWith("Arrow") && target.z <= 1.01) {
         rest = { yaw: Math.round(rot.yaw / Math.PI) * Math.PI, pitch: 0 };
         // Hold the tilt for a moment so you can see the light move.
         rot.vy = 0;
@@ -348,6 +509,7 @@ export function Certificate3D({
     {
       controls.current?.({
         flip: () => {
+          zoomAt(1 / target.z);
           rest = { yaw: rest.yaw + Math.PI, pitch: 0 };
           lastInput = performance.now();
           wake();
@@ -355,9 +517,12 @@ export function Certificate3D({
         reset: () => {
           rot.yaw = ((rot.yaw % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
           rest = { yaw: 0, pitch: 0 };
+          zoomAt(1 / target.z);
           lastInput = performance.now();
           wake();
         },
+        zoomIn: () => zoomAt(1.6),
+        zoomOut: () => zoomAt(1 / 1.6),
       });
       cleanups.push(() => controls.current?.(null));
     }
@@ -493,7 +658,7 @@ export function Certificate3D({
     <div
       ref={host}
       role="img"
-      aria-label={`${label}. Drag to turn it over; arrow keys turn it, Home puts it back.`}
+      aria-label={`${label}. Drag to turn it over; arrow keys turn it, plus and minus zoom in and out, Home puts it back.`}
       tabIndex={0}
       className="relative size-full outline-none focus-visible:ring-2 focus-visible:ring-electric-500 focus-visible:ring-offset-2 rounded-2xl"
     />
