@@ -266,7 +266,7 @@ type PresentationRow = {
 };
 
 /**
- * The slides and posters on the public Slides & posters page, in the
+ * The slides and posters readable on the public Presenters page, in its
  * Presenters page's order (talks in running order, then posters by name).
  * The database decides what is shown: only presenters on the Presenters
  * page, minus anyone who took their work off in My Hub, and nothing at all
@@ -596,14 +596,6 @@ export const getConferenceBundle = cache(async () => {
 });
 
 /** Whether the public website is open (the owner's switch). Open if the switch can't be read. */
-/** Whether the site owner has switched on the Slides & posters section (menus only link to it then). */
-export const getWorkOpen = cache(async (): Promise<boolean> => {
-  const db = createPublicClient();
-  if (!db) return seed.seedPresentations.length > 0;
-  const { data, error } = await db.from("site_switches").select("enabled").eq("key", "presentation_library").maybeSingle();
-  return !error && Boolean(data?.enabled);
-});
-
 export const getSiteOpen = cache(async (): Promise<boolean> => {
   const db = createPublicClient();
   if (!db) return true;

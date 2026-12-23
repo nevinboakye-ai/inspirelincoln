@@ -56,8 +56,8 @@ export function ShareWorkForm({ current, noun, live }: { current: boolean | null
           {pending && <Loader2 aria-hidden className="size-4 animate-spin" />} Save my choice
         </button>
         {live && saved === "yes" && (
-          <Link href="/presenters/work" className="text-sm font-medium text-electric-600 underline underline-offset-4">
-            See the Slides &amp; posters page
+          <Link href="/presenters#everyone" className="text-sm font-medium text-electric-600 underline underline-offset-4">
+            See the Presenters page
           </Link>
         )}
       </div>

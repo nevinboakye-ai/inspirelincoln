@@ -21,12 +21,13 @@ import { drawPage, fileLink, inTurn, openPdf, pageSizes } from "./pdf";
 
 type Size = { w: number; h: number };
 
-/** The width and height of an element's content box, kept up to date. */
+/** The width and height of an element's content box (inside its padding), kept up to date. */
 function useBox(el: HTMLElement | null) {
   const [box, setBox] = useState({ w: 0, h: 0 });
   useEffect(() => {
     if (!el) return;
-    const ro = new ResizeObserver(() => setBox({ w: Math.floor(el.clientWidth), h: Math.floor(el.clientHeight) }));
+    // The content box, inside any padding, so a page never spills past it.
+    const ro = new ResizeObserver(([e]) => e && setBox({ w: Math.floor(e.contentRect.width), h: Math.floor(e.contentRect.height) }));
     ro.observe(el);
     return () => ro.disconnect();
   }, [el]);
@@ -149,7 +150,7 @@ function Btn({ label, onClick, disabled, dark, children }: { label: string; onCl
 // ---------------------------------------------------------------------------
 // Slides
 
-function Deck({ p, full, setFull, attempt, retry }: ViewProps) {
+function Deck({ p, full, setFull, attempt, retry, canFull }: ViewProps) {
   const { doc, sizes, failed } = usePdf(p.key, attempt);
   const [n, setN] = useState(1);
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
@@ -258,7 +259,7 @@ function Deck({ p, full, setFull, attempt, retry }: ViewProps) {
           <ChevronRight aria-hidden className="size-5" />
         </Btn>
         <span className="flex-1" />
-        <FullButton full={full} setFull={setFull} dark={dark} />
+        {canFull && <FullButton full={full} setFull={setFull} dark={dark} />}
       </div>
 
       {doc && count > 1 && (
@@ -299,7 +300,7 @@ function Deck({ p, full, setFull, attempt, retry }: ViewProps) {
 
 const ZOOMS = [1, 1.5, 2, 3, 4, 6];
 
-function Poster({ p, full, setFull, attempt, retry }: ViewProps) {
+function Poster({ p, full, setFull, attempt, retry, canFull }: ViewProps) {
   const pdf = p.view === "pdf";
   const { doc, sizes, failed: pdfFailed } = usePdf(pdf ? p.key : null, attempt);
   const [img, setImg] = useState<{ url: string; size: Size } | null>(null);
@@ -460,7 +461,7 @@ function Poster({ p, full, setFull, attempt, retry }: ViewProps) {
         </Btn>
         <p className={cn("hidden flex-1 truncate px-2 text-xs sm:block", dark ? "text-paper/60" : "text-slate")}>Double-click to zoom in, then drag to move around.</p>
         <span className="flex-1 sm:hidden" />
-        <FullButton full={full} setFull={setFull} dark={dark} />
+        {canFull && <FullButton full={full} setFull={setFull} dark={dark} />}
       </div>
     </div>
   );
@@ -469,7 +470,7 @@ function Poster({ p, full, setFull, attempt, retry }: ViewProps) {
 // ---------------------------------------------------------------------------
 // PowerPoint
 
-function Office({ p, full, setFull, attempt, retry }: ViewProps) {
+function Office({ p, full, setFull, attempt, retry, canFull }: ViewProps) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -502,7 +503,7 @@ function Office({ p, full, setFull, attempt, retry }: ViewProps) {
       </div>
       <div className={cn("flex items-center gap-1 px-1.5 py-1", dark ? "text-paper" : "border-t border-navy/10 bg-white")}>
         <p className={cn("flex-1 px-2 text-xs", dark ? "text-paper/60" : "text-slate")}>PowerPoint file, shown with Microsoft&apos;s viewer. Use its arrows to move between slides.</p>
-        <FullButton full={full} setFull={setFull} dark={dark} />
+        {canFull && <FullButton full={full} setFull={setFull} dark={dark} />}
       </div>
     </div>
   );
@@ -510,7 +511,7 @@ function Office({ p, full, setFull, attempt, retry }: ViewProps) {
 
 // ---------------------------------------------------------------------------
 
-type ViewProps = { p: Presentation; full: boolean; setFull: (v: boolean) => void; attempt: number; retry: () => void };
+type ViewProps = { p: Presentation; full: boolean; setFull: (v: boolean) => void; attempt: number; retry: () => void; canFull: boolean };
 
 function FullButton({ full, setFull, dark }: { full: boolean; setFull: (v: boolean) => void; dark: boolean }) {
   return (
@@ -520,8 +521,13 @@ function FullButton({ full, setFull, dark }: { full: boolean; setFull: (v: boole
   );
 }
 
-export function PresentationViewer({ p }: { p: Presentation }) {
-  const [full, setFull] = useState(false);
+/**
+ * `fill`: the viewer fills its parent on a dark background (the reader on the
+ * Presenters page), with no full-screen button of its own.
+ */
+export function PresentationViewer({ p, fill = false }: { p: Presentation; fill?: boolean }) {
+  const [fullState, setFull] = useState(false);
+  const full = fill || fullState;
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((a) => a + 1), []);
   const root = useRef<HTMLDivElement>(null);
@@ -529,7 +535,7 @@ export function PresentationViewer({ p }: { p: Presentation }) {
   // Full screen covers the page (it works the same on iPhones, which don't
   // let a page element go truly full screen). Escape closes it.
   useEffect(() => {
-    if (!full) return;
+    if (!fullState) return;
     const release = lockScroll();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setFull(false);
     document.addEventListener("keydown", onKey);
@@ -538,25 +544,27 @@ export function PresentationViewer({ p }: { p: Presentation }) {
       release();
       document.removeEventListener("keydown", onKey);
     };
-  }, [full]);
+  }, [fullState]);
 
   const deck = p.kind === "oral" && p.view === "pdf";
-  const props: ViewProps = { p, full, setFull, attempt, retry };
+  const props: ViewProps = { p, full, setFull, attempt, retry, canFull: !fill };
   return (
     <div
       ref={root}
       tabIndex={-1}
-      role={full ? "dialog" : "group"}
-      aria-modal={full || undefined}
+      role={fullState ? "dialog" : "group"}
+      aria-modal={fullState || undefined}
       aria-label={`${p.fullName}'s ${p.kind === "oral" ? "slides" : "poster"}`}
       className={cn(
         "outline-none",
-        full
-          ? "fixed inset-0 z-[90] flex flex-col bg-midnight pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]"
-          : "overflow-hidden rounded-2xl border border-navy/10 bg-white shadow-[0_1px_2px_rgba(15,27,46,0.06),0_24px_60px_-30px_rgba(15,27,46,0.45)]",
+        fill
+          ? "flex min-h-0 flex-1 flex-col"
+          : fullState
+            ? "fixed inset-0 z-[90] flex flex-col bg-midnight pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]"
+            : "overflow-hidden rounded-2xl border border-navy/10 bg-white shadow-[0_1px_2px_rgba(15,27,46,0.06),0_24px_60px_-30px_rgba(15,27,46,0.45)]",
       )}
     >
-      {full && (
+      {fullState && (
         <p className="truncate px-4 pb-1 pt-3 text-center text-sm text-paper/70">
           <span className="font-semibold text-paper">{p.title ?? (p.kind === "oral" ? "Slides" : "Poster")}</span> · {p.fullName}
         </p>

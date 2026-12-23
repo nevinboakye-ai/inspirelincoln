@@ -75,7 +75,7 @@ export default async function PresentersPageAdmin({ searchParams }: { searchPara
     db.rpc("presenter_outcomes_board"),
     judgingRanks(db, profile.id),
     db.from("site_switches").select("enabled").eq("key", "oral_presenters_public").maybeSingle(),
-    // Their slides or poster on the Slides & posters page (nothing before that setup SQL).
+    // Their slides or poster, readable on the Presenters page (nothing before that setup SQL).
     db.rpc("presentation_library_board"),
     db.from("site_switches").select("enabled").eq("key", "presentation_library").maybeSingle(),
   ]);
@@ -124,7 +124,7 @@ export default async function PresentersPageAdmin({ searchParams }: { searchPara
       {pageOn && workReady && !workOn && !needsSql && (
         <p className="mb-6 rounded-xl border border-navy/15 bg-white p-4 text-sm text-slate-700">
           <FileText aria-hidden className="mr-1.5 inline size-4 text-navy" />
-          The Slides &amp; posters page is switched off. Once presenters have been told their work will be shared (and how to opt out in My Hub &gt; My submission), switch on &ldquo;Slides &amp; posters&rdquo; under Settings.
+          Slides and posters aren&apos;t readable on the Presenters page yet. Once presenters have been told their work will be shared (and how to opt out in My Hub &gt; My submission), switch on &ldquo;Slides &amp; posters&rdquo; under Settings.
         </p>
       )}
       {needsSql ? (
@@ -233,7 +233,7 @@ export default async function PresentersPageAdmin({ searchParams }: { searchPara
                               <EyeOff aria-hidden className="size-3" /> Hid themselves
                             </Badge>
                           )}
-                          {workReady && <WorkBadge w={work.get(`${r.id}:${kind}`)} k={kind} href={`/presenters/work/${kind}-${r.id}`} live={workOn} />}
+                          {workReady && <WorkBadge w={work.get(`${r.id}:${kind}`)} k={kind} href={`/presenters?read=${kind}-${r.id}`} live={workOn} />}
                           {kind === "oral" && (r.room_name || r.talk) && <Badge tone="neutral">{[r.room_name, r.talk ? `talk ${r.talk}` : null].filter(Boolean).join(", ")}</Badge>}
                           {rank && rank.average !== null && (
                             <Badge tone={rank.rank && rank.rank <= 3 ? "electric" : "neutral"}>
@@ -258,7 +258,7 @@ export default async function PresentersPageAdmin({ searchParams }: { searchPara
   );
 }
 
-/** Whether their slides or poster are on the Slides & posters page, and why not. */
+/** Whether their slides or poster can be read on the Presenters page, and why not. */
 function WorkBadge({ w, k, href, live }: { w?: { has_file: boolean; keynote_only: boolean; share_presentation: boolean | null; shown: boolean }; k: Kind; href: string; live: boolean }) {
   const noun = k === "oral" ? "Slides" : "Poster";
   if (!w || (!w.has_file && !w.keynote_only))

@@ -118,7 +118,18 @@ export function CardDeck({ cards, label, noun = "card", tone = "light", classNam
         <button type="button" onClick={() => go(at - 1)} className={arrow} aria-label={`Previous ${noun}`}>
           <ChevronLeft aria-hidden className="size-5" />
         </button>
-        <div className={cn("flex items-center", n > 4 ? "gap-0" : "gap-1")}>
+        {n > 8 ? (
+          // Too many for dots on a phone: a counter and a progress line instead.
+          <div aria-hidden className="flex flex-1 flex-col items-center gap-1.5 px-2">
+            <span className={cn("font-ui text-sm tabular-nums", dark ? "text-paper/80" : "text-slate-700")}>
+              <span className={cn("font-semibold", dark ? "text-paper" : "text-ink")}>{at + 1}</span> / {n}
+            </span>
+            <span className={cn("relative h-1 w-full max-w-40 overflow-hidden rounded-full", dark ? "bg-white/15" : "bg-navy/10")}>
+              <span className={cn("absolute inset-y-0 left-0 rounded-full transition-[width] duration-500 ease-[var(--ease-out-expo)]", cards[at]?.dot)} style={{ width: `${((at + 1) / n) * 100}%` }} />
+            </span>
+          </div>
+        ) : (
+          <div className={cn("flex items-center", n > 4 ? "gap-0" : "gap-1")}>
           {cards.map((c, i) => (
             <button
               key={c.key}
@@ -139,6 +150,7 @@ export function CardDeck({ cards, label, noun = "card", tone = "light", classNam
             </button>
           ))}
         </div>
+        )}
         <button type="button" onClick={() => go(at + 1)} className={arrow} aria-label={`Next ${noun}`}>
           <ChevronRight aria-hidden className="size-5" />
         </button>

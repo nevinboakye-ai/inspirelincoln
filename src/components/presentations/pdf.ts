@@ -2,7 +2,7 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
 /*
- * The browser side of the Slides & posters page: fresh links to the private
+ * The browser side of reading slides and posters on the Presenters page: fresh links to the private
  * files, and PDF.js, loaded only when a PDF is on screen. Links and opened
  * PDFs are kept for the visit, so going from a thumbnail to the viewer (or
  * back) doesn't download anything twice.
