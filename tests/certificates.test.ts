@@ -117,6 +117,11 @@ describe("the certificate-ready email", () => {
     const com = certificateEmail({ ...base, firstName: "Nevin", cert: cert([P("attendance"), P("committee", { team: "vice_president" })], null, ["Vice President", "Academic Lead"]) });
     expect(com.subject).toMatch(/making INSPIRE 2026 happen/);
     expect(com.html).toContain("<strong>Vice President</strong> and <strong>Academic Lead</strong>");
+    expect(com.html).toContain("months of planning");
+    const team = certificateEmail({ ...base, firstName: "Lee", cert: cert([P("committee", { team: "publicity_team" })]) });
+    expect(team.subject).toMatch(/your contribution to INSPIRE 2026/);
+    expect(team.html).toContain("Thank you for your contribution in the Publicity Team");
+    expect(team.html).not.toContain("months of planning");
     const both = certificateEmail({ ...base, firstName: "Kay", cert: cert([P("judge"), P("speaker", { keynote: true, title: "Evidence" })]) });
     expect(both.html).toMatch(/keynote/);
     expect(both.html).toMatch(/And thank you for judging/);
