@@ -463,13 +463,18 @@ export const seedTimeline: TimelineEvent[] = [
     description:
       "The 2026 conference, Digital Health: From Innovation to Evidence, is hosted at Lincoln Medical School in collaboration with the participating medical school community.",
   },
-  // https://app.medall.org/event-listings/inspire-conference-2023
+  // Host confirmed by the INSPIRE committee (Nevin, December 2026); no public record found.
+  { id: "t-2025", year: "2025", title: "Back to Norwich", description: "The University of East Anglia hosted the 2025 conference in Norwich, the last stop in the rotation before INSPIRE came to Lincoln in 2026." },
+  // Host confirmed by the INSPIRE committee (Nevin, December 2026); no public record found.
+  { id: "t-2024", year: "2024", title: "Nottingham's turn", description: "The University of Nottingham hosted the 2024 conference, taking its turn in the rotation between the partner medical schools that has run since INSPIRE began." },
+  // https://app.medall.org/event-listings/inspire-conference-2023 (Grand Hotel dinner)
+  // https://app.medall.org/c/leicester-inspire ("this year it is in Leicester")
   {
     id: "t-2023",
     year: "2023",
-    title: "Four universities, one conference",
+    title: "Leicester: four universities, one conference",
     description:
-      "The INSPIRE Conference on 18 November 2023 was run by a collaboration of the Universities of Leicester, Nottingham, Lincoln and East Anglia. It was free for medical students of every year group, with oral and poster presentations, workshops, keynote speakers and prizes, followed by a three-course dinner at the Grand Hotel.",
+      "Leicester hosted the INSPIRE Conference on 18 November 2023, run by a collaboration of the Universities of Leicester, Nottingham, Lincoln and East Anglia. It was free for medical students of every year group, with oral and poster presentations, workshops, keynote speakers and prizes, followed by a three-course dinner at the Grand Hotel in Leicester.",
   },
   // https://stayhappening.com/e/national-medical-research-conference-2022-E2ISUXREDA1
   {
