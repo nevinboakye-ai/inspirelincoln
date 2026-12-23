@@ -25,7 +25,6 @@ export interface NavItem {
  * The programme, map and venue pages stay up as an archive (see the footer).
  */
 export const NAV: NavItem[] = [
-  { label: "Winners", href: "/presenters#winners" },
   { label: "Presenters", href: "/presenters" },
   { label: "Speakers", href: "/speakers" },
   { label: "Workshops", href: "/workshops" },
