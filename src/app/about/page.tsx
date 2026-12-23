@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
-import { ArrowUpRight, Award, BookOpen, Compass, Eye, History, Lightbulb, MapPin, School, Target, Users2, Zap } from "lucide-react";
+import { ArrowUpRight, Award, Compass, Eye, Lightbulb, MapPin, Target, Users2, Zap } from "lucide-react";
 import { PageHero } from "@/components/layout/page-hero";
 import { SocietyCrest } from "@/components/layout/logo";
-import { Tabs } from "@/components/ui/tabs";
-import { CommitteeDirectory } from "@/components/about/committee";
+import { ExecutiveCommittee, SupportingCommittee } from "@/components/about/committee";
 import { PurposeDeck } from "@/components/about/purpose-deck";
 import { HistoryTimeline } from "@/components/about/timeline";
 import { STORY } from "@/content/story";
 import { schoolDetails } from "@/content/schools";
 import { getCommittee, getPartners, getTimeline } from "@/lib/data/content";
+import type { ReactNode } from "react";
 
 export const revalidate = 300;
 
@@ -31,10 +31,13 @@ const VALUES = [
 
 export default async function AboutPage() {
   const [committee, partners, timeline] = await Promise.all([getCommittee(), getPartners(), getTimeline()]);
+  const executive = committee.filter((m) => m.group === "executive");
+  const supporting = committee.filter((m) => m.group === "supporting");
   const story = (
-    <div className="grid gap-5 lg:grid-cols-12 lg:gap-12">
+    <div className="grid gap-6 lg:grid-cols-12 lg:gap-12">
       <div className="lg:col-span-4">
-        <h2 className="font-display text-[1.6rem] font-normal leading-tight text-ink sm:text-4xl">
+        <p className="eyebrow text-electric-600">Our story</p>
+        <h2 className="mt-2 font-display text-[1.6rem] font-normal leading-tight text-ink sm:text-4xl">
           More than a decade of <em className="text-electric-600">student research</em>
         </h2>
         <div className="mt-4 flex items-center gap-3">
@@ -42,10 +45,19 @@ export default async function AboutPage() {
           <p className="max-w-[16rem] text-xs leading-snug text-slate-700 sm:text-sm">The INSPIRE society crest. Each year&apos;s conference has a logo of its own.</p>
         </div>
       </div>
-      <div className="prose-inspire text-[0.98rem] leading-relaxed lg:col-span-7 lg:col-start-6 [&>p]:mb-3">
-        {STORY.map((ch) => (
-          <p key={ch.label}>{ch.text}</p>
-        ))}
+      <div className="lg:col-span-8">
+        <div className="prose-inspire text-[0.98rem] leading-relaxed [&>p]:mb-3">
+          {STORY.map((ch) => (
+            <p key={ch.label}>{ch.text}</p>
+          ))}
+        </div>
+        <div id="history" className="relative mt-6 scroll-mt-[calc(var(--header-h)+16px)] overflow-hidden rounded-3xl bg-midnight p-5 text-paper sm:mt-8 sm:p-10">
+          <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="font-display text-2xl font-normal sm:text-3xl">History</h3>
+            <p className="text-sm text-paper/60">Only verified milestones are shown.</p>
+          </div>
+          <HistoryTimeline events={timeline} />
+        </div>
       </div>
     </div>
   );
@@ -103,20 +115,6 @@ export default async function AboutPage() {
     </ul>
   );
 
-  const team = (
-    <div>
-      <p className="mb-4 text-sm text-slate-700 sm:text-base">The team who organise INSPIRE, from programme to prizes.</p>
-      <CommitteeDirectory members={committee} />
-    </div>
-  );
-
-  const history = (
-    <div className="relative overflow-hidden rounded-3xl bg-midnight p-5 text-paper sm:p-10">
-      <p className="mb-4 text-sm text-paper/70">Only verified milestones are shown.</p>
-      <HistoryTimeline events={timeline} />
-    </div>
-  );
-
   return (
     <>
       <PageHero
@@ -129,20 +127,56 @@ export default async function AboutPage() {
         }
         intro="A national medical research conference and community, run by and for medical students who want to explore research and connect with the people shaping healthcare."
       />
-      <section className="bg-paper pb-10 pt-3 sm:pb-20 sm:pt-8">
-        <div className="container-page">
-          <Tabs
-            label="About INSPIRE"
-            items={[
-              { id: "story", label: "Our story", icon: <BookOpen aria-hidden />, content: story },
-              { id: "values", label: "Mission & values", icon: <Compass aria-hidden />, content: purpose },
-              { id: "committee", label: "Committee", icon: <Users2 aria-hidden />, content: team },
-              { id: "schools", label: "Medical schools", icon: <School aria-hidden />, content: schools },
-              { id: "history", label: "History", icon: <History aria-hidden />, content: history },
-            ]}
-          />
-        </div>
-      </section>
+      <div className="bg-paper">
+        <nav aria-label="On this page" className="border-b border-navy/10">
+          <ul className="container-page snap-row flex gap-5 overflow-x-auto py-3 font-ui text-sm font-semibold text-slate-700 sm:gap-7">
+            {JUMPS.filter((j) => j.id !== "supporting" || supporting.length).map((j) => (
+              <li key={j.id} className="shrink-0">
+                <a href={`#${j.id}`} className="inline-flex min-h-10 items-center hover:text-ink">
+                  {j.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <Section id="committee" className="pt-6 sm:pt-12">
+          <ExecutiveCommittee members={executive} />
+        </Section>
+        <Section id="story">{story}</Section>
+        {supporting.length > 0 && (
+          <Section id="supporting">
+            <SupportingCommittee members={supporting} />
+          </Section>
+        )}
+        <Section id="values">{purpose}</Section>
+        <Section id="schools" className="pb-12 pt-12 sm:pb-24 sm:pt-20">
+          <div className="mb-4 sm:mb-6">
+            <p className="eyebrow text-electric-600">Medical schools</p>
+            <h2 className="mt-2 font-display text-[1.6rem] font-normal leading-tight text-ink sm:text-4xl">
+              The schools behind <em className="text-electric-600">INSPIRE</em>
+            </h2>
+          </div>
+          {schools}
+        </Section>
+      </div>
     </>
+  );
+}
+
+const JUMPS = [
+  { id: "committee", label: "Executive committee" },
+  { id: "story", label: "Our story" },
+  { id: "history", label: "History" },
+  { id: "supporting", label: "Supporting committee" },
+  { id: "values", label: "Mission & values" },
+  { id: "schools", label: "Medical schools" },
+];
+
+/** One block of the About page; its id is also the old tab's address, so /about#history still lands here. */
+function Section({ id, className, children }: { id: string; className?: string; children: ReactNode }) {
+  return (
+    <section id={id} className={`scroll-mt-[calc(var(--header-h)+8px)] ${className ?? "pt-12 sm:pt-20"}`}>
+      <div className="container-page">{children}</div>
+    </section>
   );
 }

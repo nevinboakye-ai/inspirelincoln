@@ -441,11 +441,11 @@ export const seedSponsors: Sponsor[] = [
 
 /** Committee profiles are added through the admin dashboard. */
 export const seedCommittee: CommitteeMember[] = [
-  { id: "c-nadhisha", name: "Nadhisha", role: "President", institution: null, bio: null, photoUrl: "/committee/nadhisha.webp", links: [] },
-  { id: "c-nevin", name: "Nevin", role: "Vice-President", institution: null, bio: null, photoUrl: "/committee/nevin.webp", links: [] },
-  { id: "c-abeeraam", name: "Abeeraam", role: "Treasurer", institution: null, bio: null, photoUrl: "/committee/abeeraam.webp", links: [] },
-  { id: "c-faiza", name: "Faiza", role: "Education Secretary", institution: null, bio: null, photoUrl: "/committee/faiza.webp", links: [] },
-  { id: "c-haneen", name: "Haneen", role: "Operations Secretary", institution: null, bio: null, photoUrl: "/committee/haneen.webp", links: [] },
+  { id: "c-nadhisha", name: "Nadhisha", role: "President", group: "executive", contributions: null, institution: null, bio: null, photoUrl: "/committee/nadhisha.webp", links: [] },
+  { id: "c-nevin", name: "Nevin", role: "Vice-President", group: "executive", contributions: null, institution: null, bio: null, photoUrl: "/committee/nevin.webp", links: [] },
+  { id: "c-abeeraam", name: "Abeeraam", role: "Treasurer", group: "executive", contributions: null, institution: null, bio: null, photoUrl: "/committee/abeeraam.webp", links: [] },
+  { id: "c-faiza", name: "Faiza", role: "Education Secretary", group: "executive", contributions: null, institution: null, bio: null, photoUrl: "/committee/faiza.webp", links: [] },
+  { id: "c-haneen", name: "Haneen", role: "Operations Secretary", group: "executive", contributions: null, institution: null, bio: null, photoUrl: "/committee/haneen.webp", links: [] },
 ];
 
 /**
