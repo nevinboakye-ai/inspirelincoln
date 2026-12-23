@@ -118,7 +118,7 @@ export function NetworkCardForm({ profile }: { profile: CardProfile }) {
           </label>
         )}
       </fieldset>
-      <button type="submit" disabled={pending} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-[3px] bg-navy px-6 font-ui font-semibold text-paper hover:bg-navy-700 disabled:opacity-60 sm:w-auto">
+      <button type="submit" disabled={pending} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[3px] bg-navy px-6 font-ui font-semibold text-paper hover:bg-navy-700 disabled:opacity-60 sm:w-auto">
         {pending && <Loader2 aria-hidden className="size-4 animate-spin" />} Save my card
       </button>
     </form>

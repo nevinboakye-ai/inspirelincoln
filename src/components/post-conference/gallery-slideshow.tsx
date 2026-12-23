@@ -371,7 +371,7 @@ function ReportDialog({ photoId, onClose }: { photoId: string; onClose: () => vo
           <button type="button" onClick={() => {
               dialog.current?.close();
               router.refresh();
-            }} className="tap inline-flex min-h-12 w-full items-center justify-center rounded-full bg-navy px-5 font-ui text-sm font-semibold text-paper">
+            }} className="tap inline-flex min-h-11 w-full items-center justify-center rounded-full bg-navy px-5 font-ui text-sm font-semibold text-paper">
             Done
           </button>
         </div>
@@ -398,7 +398,7 @@ function ReportDialog({ photoId, onClose }: { photoId: string; onClose: () => vo
               {msg.text}
             </p>
           )}
-          <button type="button" onClick={send} disabled={pending} className="tap inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-navy px-5 font-ui text-sm font-semibold text-paper disabled:opacity-60">
+          <button type="button" onClick={send} disabled={pending} className="tap inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-navy px-5 font-ui text-sm font-semibold text-paper disabled:opacity-60">
             {pending && <Loader2 aria-hidden className="size-4 animate-spin" />} Hide it and tell the committee
           </button>
         </div>

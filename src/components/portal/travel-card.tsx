@@ -173,7 +173,7 @@ export function TravelCard({ answer }: { answer: TravelAnswer }) {
             <button
               type="submit"
               disabled={pending}
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-[3px] bg-navy px-5 font-ui text-sm font-semibold text-paper transition-colors hover:bg-navy-700 disabled:opacity-60 sm:w-auto"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[3px] bg-navy px-5 font-ui text-sm font-semibold text-paper transition-colors hover:bg-navy-700 disabled:opacity-60 sm:w-auto"
             >
               {pending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Check aria-hidden className="size-4" />}
               Save my answer
@@ -187,7 +187,7 @@ export function TravelCard({ answer }: { answer: TravelAnswer }) {
                   setMoved(true);
                   setEditing(false);
                 }}
-                className="inline-flex min-h-12 w-full items-center justify-center rounded-[3px] px-5 font-ui text-sm font-semibold text-slate-700 hover:text-ink sm:w-auto"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-[3px] px-5 font-ui text-sm font-semibold text-slate-700 hover:text-ink sm:w-auto"
               >
                 Keep my answer
               </button>

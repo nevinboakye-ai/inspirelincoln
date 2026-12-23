@@ -220,15 +220,15 @@ function ItemAlert({ titleId, item, personal, now, onClose }: { titleId: string;
         {item.note && personal && <p className="rounded-md bg-paper p-3 text-sm text-ink">{item.note}</p>}
         <div className="grid gap-2 sm:grid-cols-2">
           {item.mapHref ? (
-            <Link href={item.mapHref} onClick={onClose} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[3px] bg-navy px-5 font-ui text-sm font-semibold text-paper">
+            <Link href={item.mapHref} onClick={onClose} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[3px] bg-navy px-5 font-ui text-sm font-semibold text-paper">
               <Navigation aria-hidden className="size-4" /> Show me on the map
             </Link>
           ) : personal ? (
-            <Link href="/portal/my-day" onClick={onClose} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[3px] bg-navy px-5 font-ui text-sm font-semibold text-paper">
+            <Link href="/portal/my-day" onClick={onClose} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[3px] bg-navy px-5 font-ui text-sm font-semibold text-paper">
               <CalendarClock aria-hidden className="size-4" /> My day
             </Link>
           ) : null}
-          <button type="button" data-autofocus onClick={onClose} className={`inline-flex min-h-12 items-center justify-center rounded-[3px] border border-navy/15 px-5 font-ui text-sm font-semibold text-ink hover:bg-paper-200 ${item.mapHref || personal ? "" : "sm:col-span-2"}`}>
+          <button type="button" data-autofocus onClick={onClose} className={`inline-flex min-h-11 items-center justify-center rounded-[3px] border border-navy/15 px-5 font-ui text-sm font-semibold text-ink hover:bg-paper-200 ${item.mapHref || personal ? "" : "sm:col-span-2"}`}>
             Got it
           </button>
         </div>
@@ -258,11 +258,11 @@ function BroadcastAlert({ titleId, alert, onClose }: { titleId: string; alert: L
         )}
         <div className="grid gap-2 sm:grid-cols-2">
           {alert.mapHref && (
-            <Link href={alert.mapHref} onClick={onClose} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[3px] bg-navy px-5 font-ui text-sm font-semibold text-paper">
+            <Link href={alert.mapHref} onClick={onClose} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[3px] bg-navy px-5 font-ui text-sm font-semibold text-paper">
               <Navigation aria-hidden className="size-4" /> Show me on the map
             </Link>
           )}
-          <button type="button" data-autofocus onClick={onClose} className={`inline-flex min-h-12 items-center justify-center rounded-[3px] border border-navy/15 px-5 font-ui text-sm font-semibold text-ink hover:bg-paper-200 ${alert.mapHref ? "" : "sm:col-span-2"}`}>
+          <button type="button" data-autofocus onClick={onClose} className={`inline-flex min-h-11 items-center justify-center rounded-[3px] border border-navy/15 px-5 font-ui text-sm font-semibold text-ink hover:bg-paper-200 ${alert.mapHref ? "" : "sm:col-span-2"}`}>
             Got it
           </button>
         </div>

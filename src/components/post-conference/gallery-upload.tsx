@@ -320,7 +320,7 @@ export function GalleryUpload({ userId, moderator }: { userId: string; moderator
               Tick the box to confirm the photos are fine to share.
             </p>
           )}
-          <button type="button" onClick={send} disabled={busy} className="tap inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-navy px-6 font-ui text-sm font-semibold text-paper disabled:opacity-60 sm:w-auto">
+          <button type="button" onClick={send} disabled={busy} className="tap inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-navy px-6 font-ui text-sm font-semibold text-paper disabled:opacity-60 sm:w-auto">
             {busy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Upload aria-hidden className="size-4" />}
             {busy ? "Sending…" : `Send ${waiting.length} photo${waiting.length === 1 ? "" : "s"}`}
           </button>

@@ -57,11 +57,11 @@ function Registration({ edition }: { edition: Edition }) {
         </div>
         <div className="flex flex-wrap gap-3">
           {s !== "registration_closed" && s !== "concluded" && (
-            <Link href="/signup" className="inline-flex min-h-14 items-center gap-2 rounded-[3px] border border-white/20 px-7 font-ui font-medium hover:border-white/40">
+            <Link href="/signup" className="inline-flex min-h-12 items-center gap-2 rounded-[3px] border border-white/20 px-5 font-ui font-medium hover:border-white/40">
               Register
             </Link>
           )}
-          <AuthLink className="order-first inline-flex min-h-14 items-center gap-2 rounded-[3px] bg-gold px-7 font-ui font-semibold text-midnight hover:bg-gold-300" />
+          <AuthLink className="order-first inline-flex min-h-12 items-center gap-2 rounded-[3px] bg-gold px-5 font-ui font-semibold text-midnight hover:bg-gold-300" />
         </div>
       </div>
     </div>
@@ -196,7 +196,7 @@ export default async function ConferencePage() {
           ))}
         </dl>
         <div className="mt-4 flex flex-wrap items-start gap-2 sm:mt-8 sm:gap-3">
-          <Link href="/map" className="inline-flex min-h-12 items-center gap-2 rounded-[4px] bg-paper px-5 font-ui font-semibold text-midnight hover:bg-white">
+          <Link href="/map" className="inline-flex min-h-11 items-center gap-2 rounded-[4px] bg-paper px-5 font-ui font-semibold text-midnight hover:bg-white">
             Campus map <ArrowRight aria-hidden className="size-4" />
           </Link>
           {edition.status !== "concluded" && (

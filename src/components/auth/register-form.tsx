@@ -268,12 +268,12 @@ export function RegisterForm({ next, disabled }: { next: string; disabled: boole
       {/* Navigation */}
       <div className="flex items-center gap-3">
         {step > 0 && (
-          <button type="button" onClick={() => setStep((s) => s - 1)} className="inline-flex min-h-12 items-center gap-2 rounded-[3px] border border-navy/15 px-5 font-ui font-semibold text-ink hover:border-navy/40">
+          <button type="button" onClick={() => setStep((s) => s - 1)} className="inline-flex min-h-11 items-center gap-2 rounded-[3px] border border-navy/15 px-5 font-ui font-semibold text-ink hover:border-navy/40">
             <ArrowLeft aria-hidden className="size-4" /> Back
           </button>
         )}
         {step < STEPS.length - 1 ? (
-          <button type="button" onClick={goNext} className="ml-auto inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-[3px] bg-navy px-6 font-ui font-semibold text-paper hover:bg-navy-700 sm:flex-none">
+          <button type="button" onClick={goNext} className="ml-auto inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-[3px] bg-navy px-6 font-ui font-semibold text-paper hover:bg-navy-700 sm:flex-none">
             Continue <ArrowRight aria-hidden className="size-4" />
           </button>
         ) : (
@@ -287,7 +287,7 @@ export function RegisterForm({ next, disabled }: { next: string; disabled: boole
                   setErrors(errs);
                 }
               }}
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-[3px] bg-navy px-6 font-ui font-semibold text-paper hover:bg-navy-700 disabled:opacity-60"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[3px] bg-navy px-6 font-ui font-semibold text-paper hover:bg-navy-700 disabled:opacity-60"
             >
               {pending && <Loader2 aria-hidden className="size-4 animate-spin" />} Create account
             </button>

@@ -350,14 +350,14 @@ export function MarkForm({
           </div>
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
             {next ? (
-              <Link href={next.href} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-success">
+              <Link href={next.href} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-success">
                 Next: {next.label ? `${next.label} · ` : ""}
                 {next.name} <ArrowRight aria-hidden className="size-4" />
               </Link>
             ) : (
               <p className="flex min-h-12 items-center justify-center rounded-xl bg-white/15 px-4 text-sm font-semibold">That&apos;s everyone on your list!</p>
             )}
-            <Link href="/judge" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-white/40 px-4 text-sm font-semibold">
+            <Link href="/judge" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/40 px-4 text-sm font-semibold">
               Back to the list
             </Link>
           </div>
@@ -449,7 +449,7 @@ export function MarkForm({
             onClick={submit}
             disabled={submitting || (status === "submitted" && !dirty)}
             className={cn(
-              "shine mt-3 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl text-base font-semibold transition-[transform,background-color] active:scale-[0.99] disabled:opacity-60",
+              "shine mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-base font-semibold transition-[transform,background-color] active:scale-[0.99] disabled:opacity-60",
               complete ? "bg-navy text-paper" : "bg-navy/85 text-paper",
             )}
           >

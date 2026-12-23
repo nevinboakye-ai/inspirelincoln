@@ -93,7 +93,7 @@ export default async function CertificatesPage() {
           <p className="mt-2 max-w-2xl text-sm text-slate-700 sm:text-base">
             Certificates go to everyone who was checked in at registration on {new Date(`${ed.date}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" })}. If you were there but weren&apos;t scanned in, tell us and we&apos;ll put it right.
           </p>
-          <Link href="/portal/enquiries?topic=request" className="tap mt-4 inline-flex min-h-12 items-center gap-2 rounded-full bg-navy px-5 font-ui text-sm font-semibold text-paper">
+          <Link href="/portal/enquiries?topic=request" className="tap mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-navy px-5 font-ui text-sm font-semibold text-paper">
             <MessagesSquare aria-hidden className="size-4" /> I was there: ask the committee
           </Link>
         </section>
@@ -103,7 +103,7 @@ export default async function CertificatesPage() {
           <p className="mt-2 max-w-2xl text-sm text-slate-700 sm:text-base">
             If you think you should have one, for attending, presenting, judging, speaking or leading a workshop, let us know.
           </p>
-          <Link href="/portal/enquiries?topic=request" className="tap mt-4 inline-flex min-h-12 items-center gap-2 rounded-full bg-navy px-5 font-ui text-sm font-semibold text-paper">
+          <Link href="/portal/enquiries?topic=request" className="tap mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-navy px-5 font-ui text-sm font-semibold text-paper">
             <MessagesSquare aria-hidden className="size-4" /> Ask the committee
           </Link>
         </section>

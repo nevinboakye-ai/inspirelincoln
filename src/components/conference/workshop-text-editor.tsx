@@ -64,10 +64,10 @@ export function WorkshopTextEditor({ workshop, onDone, onCancel }: { workshop: E
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <button className="inline-flex min-h-12 items-center gap-2 rounded-[3px] bg-navy px-6 font-ui text-sm font-semibold text-paper hover:bg-navy-700 disabled:opacity-60" disabled={pending}>
+        <button className="inline-flex min-h-11 items-center gap-2 rounded-[3px] bg-navy px-6 font-ui text-sm font-semibold text-paper hover:bg-navy-700 disabled:opacity-60" disabled={pending}>
           {pending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Check aria-hidden className="size-4" />} Save changes
         </button>
-        <button type="button" onClick={onCancel} className={cn("min-h-12 rounded-[3px] border border-navy/20 bg-white px-5 font-ui text-sm font-semibold text-ink hover:bg-paper-200")}>
+        <button type="button" onClick={onCancel} className={cn("min-h-11 rounded-[3px] border border-navy/20 bg-white px-5 font-ui text-sm font-semibold text-ink hover:bg-paper-200")}>
           Cancel
         </button>
       </div>

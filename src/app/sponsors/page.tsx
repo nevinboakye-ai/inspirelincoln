@@ -70,7 +70,7 @@ export default async function SponsorsPage() {
               <h2 className="font-display text-xl font-normal sm:text-2xl">Would your organisation like to support INSPIRE?</h2>
               <p className="mt-2 max-w-xl text-paper/75">We&apos;d love to hear from you. Prizes, resources and materials all make a real difference to our delegates.</p>
             </div>
-            <Link href="/contact" className="inline-flex min-h-12 shrink-0 items-center gap-2 self-start rounded-[4px] bg-gold hover:bg-gold-300 px-5 font-ui font-semibold text-midnight hover:bg-gold-300 sm:self-auto">
+            <Link href="/contact" className="inline-flex min-h-11 shrink-0 items-center gap-2 self-start rounded-[4px] bg-gold hover:bg-gold-300 px-5 font-ui font-semibold text-midnight hover:bg-gold-300 sm:self-auto">
               Get in touch <ArrowRight aria-hidden className="size-4" />
             </Link>
           </div>

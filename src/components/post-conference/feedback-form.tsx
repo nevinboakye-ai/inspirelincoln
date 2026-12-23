@@ -313,7 +313,7 @@ export function FeedbackForm({
 
       <div className="flex items-center gap-3">
         {at > 0 && (
-          <button type="button" onClick={() => go(at - 1)} className="tap inline-flex min-h-12 items-center gap-2 rounded-full border border-navy/15 bg-white px-5 font-ui text-sm font-semibold text-ink">
+          <button type="button" onClick={() => go(at - 1)} className="tap inline-flex min-h-11 items-center gap-2 rounded-full border border-navy/15 bg-white px-5 font-ui text-sm font-semibold text-ink">
             <ArrowLeft aria-hidden className="size-4" /> Back
           </button>
         )}
@@ -323,7 +323,7 @@ export function FeedbackForm({
             onClick={next}
             disabled={saving}
             className={cn(
-              "tap ml-auto inline-flex min-h-12 items-center gap-2 rounded-full px-6 font-ui text-sm font-semibold disabled:opacity-60",
+              "tap ml-auto inline-flex min-h-11 items-center gap-2 rounded-full px-6 font-ui text-sm font-semibold disabled:opacity-60",
               last ? "bg-gradient-to-r from-navy to-navy-600 text-paper shadow-[0_10px_24px_-12px_rgba(12,24,44,0.8)]" : "bg-navy text-paper",
             )}
           >

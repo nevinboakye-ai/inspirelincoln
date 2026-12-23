@@ -34,7 +34,7 @@ export function WhatsAppCard({ previewNote }: { previewNote?: string | null }) {
             href={WHATSAPP_GROUP_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="tap inline-flex min-h-12 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#25D366] px-4 font-ui text-sm font-semibold text-[#06301a] hover:bg-[#1fbd5a]"
+            className="tap inline-flex min-h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#25D366] px-4 font-ui text-sm font-semibold text-[#06301a] hover:bg-[#1fbd5a]"
           >
             Join group
             <ArrowUpRight aria-hidden className="size-4" />

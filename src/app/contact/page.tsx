@@ -28,7 +28,7 @@ export default function ContactPage() {
                   <p className="mt-3 text-paper/75">For anything about INSPIRE, email us and the team will get back to you.</p>
                   <a
                     href={`mailto:${CONTACT_EMAIL}`}
-                    className="mt-6 inline-flex min-h-12 max-w-full items-center gap-2 rounded-[3px] bg-gold px-5 font-ui font-semibold text-midnight [overflow-wrap:anywhere] hover:bg-gold-300"
+                    className="mt-6 inline-flex min-h-11 max-w-full items-center gap-2 rounded-[3px] bg-gold px-5 font-ui font-semibold text-midnight [overflow-wrap:anywhere] hover:bg-gold-300"
                   >
                     {CONTACT_EMAIL}
                   </a>

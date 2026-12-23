@@ -54,10 +54,10 @@ export async function GuestHub({ db, profile }: { db: SupabaseClient; profile: P
             </div>
           </div>
           <div className="relative mt-4 grid grid-cols-2 gap-2">
-            <Link href="/judge" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gold px-3 text-sm font-semibold text-midnight">
+            <Link href="/judge" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gold px-3 text-sm font-semibold text-midnight">
               Judging portal <ArrowRight aria-hidden className="size-4" />
             </Link>
-            <Link href="/judge/scan" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/25 px-3 text-sm font-semibold">
+            <Link href="/judge/scan" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/25 px-3 text-sm font-semibold">
               <ScanLine aria-hidden className="size-4" /> Scan a card
             </Link>
           </div>

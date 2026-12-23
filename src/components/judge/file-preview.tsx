@@ -208,7 +208,7 @@ export function FilePreview({
         </p>
         <a
           href={downloadUrl}
-          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-navy/15 bg-paper px-4 text-sm font-semibold text-ink transition-colors hover:border-navy/40"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-navy/15 bg-paper px-4 text-sm font-semibold text-ink transition-colors hover:border-navy/40"
         >
           <Download aria-hidden className="size-4" /> Download the {noun}
           <span className="truncate font-normal text-slate">({name})</span>

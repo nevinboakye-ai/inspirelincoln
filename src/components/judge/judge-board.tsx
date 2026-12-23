@@ -156,13 +156,13 @@ export function JudgeBoard({
           <div className="relative mt-5 grid grid-cols-2 gap-2">
             <Link
               href={`/judge/${nextUp.presenterId}/${nextUp.kind}`}
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gold px-3 text-sm font-semibold text-midnight transition-transform active:scale-[0.98]"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gold px-3 text-sm font-semibold text-midnight transition-transform active:scale-[0.98]"
             >
               Mark next <ChevronRight aria-hidden className="size-4" />
             </Link>
             <Link
               href="/judge/scan"
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/5 px-3 text-sm font-semibold text-paper transition-transform active:scale-[0.98]"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/5 px-3 text-sm font-semibold text-paper transition-transform active:scale-[0.98]"
             >
               <ScanLine aria-hidden className="size-4" /> Scan a card
             </Link>

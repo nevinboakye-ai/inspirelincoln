@@ -133,13 +133,13 @@ export function IntroGate({ edition, winners = [] }: { edition: Edition; winners
               />
             </svg>
 
-            <div className="enter-up mt-3 grid w-full max-w-sm gap-2 [animation-delay:1050ms] sm:mt-5 sm:max-w-md sm:gap-2.5">
+            <div className="enter-up mt-3 grid w-full max-w-[19rem] gap-2 [animation-delay:1050ms] sm:mt-5 sm:max-w-sm sm:gap-2.5">
               {/* The main way in: closes the gate and shows the website. */}
               <button
                 type="button"
                 data-gate="enter"
                 autoFocus
-                className="shine group flex min-h-[3.75rem] items-center justify-center gap-2.5 rounded-[4px] bg-gold px-6 font-display text-[1.2rem] font-normal text-midnight transition-[transform,box-shadow,background-color] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:bg-gold-300 hover:shadow-[0_24px_60px_-24px_rgba(212,175,90,0.7)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-300 sm:min-h-[4.25rem] sm:text-[1.35rem]"
+                className="shine group flex min-h-12 items-center justify-center gap-2.5 rounded-[4px] bg-gold px-6 font-display text-[1.05rem] font-normal text-midnight transition-[transform,box-shadow,background-color] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:bg-gold-300 hover:shadow-[0_24px_60px_-24px_rgba(212,175,90,0.7)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-300 sm:min-h-[3.25rem] sm:text-[1.15rem]"
               >
                 Visit the website
                 <ArrowRight aria-hidden className="size-5 transition-transform duration-300 group-hover:translate-x-1" />
@@ -150,7 +150,7 @@ export function IntroGate({ edition, winners = [] }: { edition: Edition; winners
                 <Link
                   href="/presenters#winners"
                   data-gate="winners"
-                  className="group flex min-h-12 items-center justify-center gap-2 rounded-[4px] border border-white/25 bg-white/[0.06] px-3 font-ui text-sm font-semibold text-paper backdrop-blur-sm transition-[transform,border-color,background-color] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:border-white/60 hover:bg-white/[0.1] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-300 sm:min-h-14"
+                  className="group flex min-h-11 items-center justify-center gap-2 rounded-[4px] border border-white/25 bg-white/[0.06] px-3 font-ui text-sm font-semibold text-paper backdrop-blur-sm transition-[transform,border-color,background-color] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:border-white/60 hover:bg-white/[0.1] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-300 sm:min-h-12"
                 >
                   {faces.length > 0 ? (
                     <span aria-hidden className="flex shrink-0 -space-x-2">
@@ -173,7 +173,7 @@ export function IntroGate({ edition, winners = [] }: { edition: Edition; winners
                 <Link
                   href="/login"
                   data-gate="signin"
-                  className="gate-guest group flex min-h-12 items-center justify-center gap-2 rounded-[4px] border border-white/25 bg-white/[0.06] px-4 font-ui text-sm font-semibold text-paper backdrop-blur-sm transition-[transform,border-color,background-color] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:border-white/60 hover:bg-white/[0.1] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-300 sm:min-h-14"
+                  className="gate-guest group flex min-h-11 items-center justify-center gap-2 rounded-[4px] border border-white/25 bg-white/[0.06] px-4 font-ui text-sm font-semibold text-paper backdrop-blur-sm transition-[transform,border-color,background-color] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:border-white/60 hover:bg-white/[0.1] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-300 sm:min-h-12"
                 >
                   <LogIn aria-hidden className="size-4 text-gold-300" /> Log in
                 </Link>
@@ -181,7 +181,7 @@ export function IntroGate({ edition, winners = [] }: { edition: Edition; winners
                 <Link
                   href="/portal"
                   data-gate="hub"
-                  className="gate-member-only group flex min-h-12 items-center justify-center gap-2 rounded-[4px] border border-white/25 bg-white/[0.06] px-4 font-ui text-sm font-semibold text-paper backdrop-blur-sm transition-[transform,border-color,background-color] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:border-white/60 hover:bg-white/[0.1] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-300 sm:min-h-14"
+                  className="gate-member-only group flex min-h-11 items-center justify-center gap-2 rounded-[4px] border border-white/25 bg-white/[0.06] px-4 font-ui text-sm font-semibold text-paper backdrop-blur-sm transition-[transform,border-color,background-color] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:border-white/60 hover:bg-white/[0.1] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-300 sm:min-h-12"
                 >
                   <LayoutDashboard aria-hidden className="size-4 text-gold-300" /> My Hub
                 </Link>

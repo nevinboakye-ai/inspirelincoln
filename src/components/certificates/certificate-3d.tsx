@@ -2,9 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import {
-  BoxGeometry,
   CanvasTexture,
-  Color,
   DirectionalLight,
   Group,
   LinearFilter,
@@ -12,7 +10,6 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
-  MeshStandardMaterial,
   NeutralToneMapping,
   NoColorSpace,
   PerspectiveCamera,
@@ -26,12 +23,11 @@ import {
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { certificateImage } from "./load-art";
+import { buildFrame, frameOuter } from "./frame";
 
 /** A4 landscape, in metres. */
 const W = 0.297;
 const H = 0.21;
-/** Card stock, a little thicker than life so the edge catches the light. */
-const DEPTH = 0.0011;
 
 export type ViewerState = "loading" | "ready" | "failed";
 
@@ -44,7 +40,10 @@ export interface Certificate3DHandle {
 }
 
 /** How far in you can zoom: enough to read the microtext round the card. */
-export const MAX_ZOOM = 5;
+export const MAX_ZOOM = 8;
+
+/** The framed certificate's outside size. */
+const OUTER = frameOuter({ w: W, h: H });
 
 /**
  * The certificate as a sheet of card you can turn in your hands. Drag (or
@@ -102,7 +101,9 @@ export function Certificate3D({
       setState("failed");
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // Phones have very dense screens; 1.5× looks the same there and draws far fewer pixels.
+    const phone = window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 700;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, phone ? 1.5 : 2));
     renderer.outputColorSpace = SRGBColorSpace;
     // Neutral tone mapping keeps the navy and gold true to the printed colours.
     renderer.toneMapping = NeutralToneMapping;
@@ -157,9 +158,9 @@ export function Certificate3D({
       return new CanvasTexture(c);
     })();
     const shadowMat = new MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false });
-    const shadow = new Mesh(new PlaneGeometry(W * 1.35, H * 0.55), shadowMat);
+    const shadow = new Mesh(new PlaneGeometry(OUTER.w * 1.3, OUTER.h * 0.45), shadowMat);
     shadow.rotation.x = -Math.PI / 2;
-    shadow.position.set(0, -H / 2 - 0.035, 0);
+    shadow.position.set(0, -OUTER.h / 2 - 0.03, 0);
     scene.add(shadow);
 
     const sheet = new Group();
@@ -180,8 +181,8 @@ export function Certificate3D({
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       // Fit the sheet, with room to turn, whatever the shape of the box.
-      const fitH = (H * 1.42) / 2 / tanHalf;
-      const fitW = (W * 1.32) / 2 / tanHalf / camera.aspect;
+      const fitH = (OUTER.h * 1.3) / 2 / tanHalf;
+      const fitW = (OUTER.w * 1.22) / 2 / tanHalf / camera.aspect;
       baseZ = Math.max(fitH, fitW);
       placeCamera();
       camera.updateProjectionMatrix();
@@ -233,12 +234,14 @@ export function Certificate3D({
         if (Math.abs(rot.vy) + Math.abs(rot.vp) + Math.abs(rest.yaw - rot.yaw) + Math.abs(rest.pitch - rot.pitch) > 0.0004) moving = true;
       } else moving = true;
 
-      // A gentle breathing sway while nobody touches it.
+      // A gentle breathing sway while nobody touches it, which fades out
+      // after a while so it isn't drawing (and using battery) for ever.
       let swayY = 0;
       let swayP = 0;
-      if (!reduced.matches && !dragging && target.z < 1.02 && now - lastInput > 2500) {
+      const idle = now - lastInput;
+      if (!reduced.matches && !dragging && target.z < 1.02 && idle > 2500 && idle < 16000) {
         idleT += dt;
-        const ramp = Math.min(1, (now - lastInput - 2500) / 2000);
+        const ramp = Math.min(1, (idle - 2500) / 2000) * Math.min(1, (16000 - idle) / 3000);
         swayY = Math.sin(idleT * 0.55) * 0.13 * ramp;
         swayP = Math.sin(idleT * 0.37 + 1.1) * 0.05 * ramp;
         moving = true;
@@ -295,8 +298,8 @@ export function Certificate3D({
     // ---- Zoom ----------------------------------------------------------------------
     // Keeps the view over the sheet: the further in, the further you can look around.
     const clampPan = () => {
-      const sx = (W / 2) * (1 - 1 / target.z) * 1.08;
-      const sy = (H / 2) * (1 - 1 / target.z) * 1.12;
+      const sx = (OUTER.w / 2) * (1 - 1 / target.z);
+      const sy = (OUTER.h / 2) * (1 - 1 / target.z);
       target.x = Math.max(-sx, Math.min(sx, target.x));
       target.y = Math.max(-sy, Math.min(sy, target.y));
     };
@@ -461,7 +464,7 @@ export function Certificate3D({
       else {
         const at = ndc(e.clientX, e.clientY);
         rot.yaw = ((rot.yaw % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
-        zoomAt(2.5, at.nx, at.ny);
+        zoomAt(3, at.nx, at.ny);
       }
     };
     canvas.addEventListener("dblclick", dbl);
@@ -528,7 +531,7 @@ export function Certificate3D({
     }
 
     // ---- The sheet ---------------------------------------------------------------
-    const maxTex = Math.min(renderer.capabilities.maxTextureSize, window.innerWidth < 700 ? 2048 : 4096);
+    const maxTex = Math.min(renderer.capabilities.maxTextureSize, phone ? 2048 : 4096);
     const texW = maxTex;
     const texH = Math.round((maxTex * H) / W);
     const aniso = renderer.capabilities.getMaxAnisotropy();
@@ -552,84 +555,80 @@ export function Certificate3D({
       return t;
     };
 
+    // In two steps, so it appears quickly: the printed colours first (on
+    // matt paper), then the foil's shine and the label on the back.
     (async () => {
       try {
-        const [front, foil, back] = await Promise.all([certificateImage(serial, "colour"), certificateImage(serial, "foil"), certificateImage(serial, "back")]);
+        const front = await certificateImage(serial, "colour");
         if (disposed) return;
-
         const frontTex = texture(paint(front, texW, texH), true);
-        const backTex = texture(paint(back, texW / 2, texH / 2), true);
-
-        // From the foil drawing: roughness in green and metalness in blue
-        // (how three.js reads them), and a height map for the pressed foil.
-        const fw = texW / 2;
-        const fh = texH / 2;
-        const foilCanvas = paint(foil, fw, fh);
-        const fg = foilCanvas.getContext("2d")!;
-        const px = fg.getImageData(0, 0, fw, fh);
-        const rm = new ImageData(fw, fh);
-        const bump = new ImageData(fw, fh);
-        // A fine, random tooth like the surface of card.
-        let seed = 7;
-        const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-        for (let i = 0; i < px.data.length; i += 4) {
-          const f = px.data[i] / 255; // 1 where it's foil
-          const grain = rand();
-          rm.data[i] = 255;
-          rm.data[i + 1] = Math.round(255 * (0.82 + grain * 0.08 - f * 0.6)); // paper ~0.85 (matt), foil ~0.25
-          rm.data[i + 2] = Math.round(255 * f);
-          rm.data[i + 3] = 255;
-          const hgt = 128 + grain * 10 - f * 40; // foil is stamped into the card
-          bump.data[i] = bump.data[i + 1] = bump.data[i + 2] = hgt;
-          bump.data[i + 3] = 255;
-        }
-        const rmCanvas = document.createElement("canvas");
-        rmCanvas.width = fw;
-        rmCanvas.height = fh;
-        rmCanvas.getContext("2d")!.putImageData(rm, 0, 0);
-        const bumpCanvas = document.createElement("canvas");
-        bumpCanvas.width = fw;
-        bumpCanvas.height = fh;
-        bumpCanvas.getContext("2d")!.putImageData(bump, 0, 0);
-        const rmTex = texture(rmCanvas, false);
-        const bumpTex = texture(bumpCanvas, false);
-
-        const frontMat = new MeshPhysicalMaterial({
-          map: frontTex,
-          roughness: 1,
-          metalness: 1,
-          roughnessMap: rmTex,
-          metalnessMap: rmTex,
-          bumpMap: bumpTex,
-          bumpScale: 0.55,
-          specularIntensity: 0.5,
-          sheen: 0.15,
-          sheenRoughness: 0.9,
-          sheenColor: new Color(0xffffff),
-        });
-        const backMat = new MeshStandardMaterial({ map: backTex, roughness: 0.72, metalness: 0 });
-        const edgeMat = new MeshStandardMaterial({ color: 0xf3f1ea, roughness: 0.85, metalness: 0 });
-
-        // A box bent very slightly, as a sheet of card is when you hold it.
-        const geo = new BoxGeometry(W, H, DEPTH, 96, 8, 1);
-        const pos = geo.attributes.position;
-        for (let i = 0; i < pos.count; i++) {
-          const x = pos.getX(i) / (W / 2);
-          pos.setZ(i, pos.getZ(i) - 0.006 * x * x);
-        }
-        geo.computeVertexNormals();
-        const mesh = new Mesh(geo, [edgeMat, edgeMat, edgeMat, edgeMat, frontMat, backMat]);
-        sheet.add(mesh);
+        const frontMat = new MeshPhysicalMaterial({ map: frontTex, roughness: 0.85, metalness: 0, specularIntensity: 0.5 });
+        // The certificate lies flat behind glass, so a plane is enough.
+        const geo = new PlaneGeometry(W, H);
+        sheet.add(new Mesh(geo, frontMat));
+        const frame = buildFrame({ w: W, h: H });
+        sheet.add(frame.group);
         cleanups.push(() => {
           geo.dispose();
-          for (const m of [frontMat, backMat, edgeMat]) m.dispose();
-          for (const t of [frontTex, backTex, rmTex, bumpTex]) t.dispose();
+          frame.dispose();
+          frontMat.dispose();
+          frontTex.dispose();
         });
         // Start a quarter-turn away, so it swings round to face you.
         rot.yaw = reduced.matches ? 0 : -0.9;
         rot.pitch = reduced.matches ? 0 : 0.18;
         setState("ready");
         lastInput = performance.now();
+        wake();
+
+        const [foil, back] = await Promise.all([certificateImage(serial, "foil"), certificateImage(serial, "back")]);
+        if (disposed) return;
+        // Let the first frames draw before the heavier work.
+        await new Promise((r) => setTimeout(r, 120));
+        if (disposed) return;
+        const backTex = texture(paint(back, texW / 2, texH / 2), true);
+        frame.setLabel(backTex);
+        cleanups.push(() => backTex.dispose());
+
+        // From the foil drawing: roughness in green and metalness in blue
+        // (how three.js reads them), and a height map for the pressed foil.
+        const fw = texW / 2;
+        const fh = texH / 2;
+        const px = paint(foil, fw, fh, () => {}).getContext("2d")!.getImageData(0, 0, fw, fh);
+        const rm = new ImageData(fw, fh);
+        const bump = new ImageData(fw, fh);
+        const src = px.data;
+        const rd = rm.data;
+        const bd = bump.data;
+        // A fine, random tooth like the surface of card.
+        let seed = 7;
+        for (let i = 0; i < src.length; i += 4) {
+          seed = (seed * 16807) % 2147483647;
+          const grain = seed / 2147483647;
+          const f = src[i] / 255; // 1 where it's foil
+          rd[i] = 255;
+          rd[i + 1] = 255 * (0.82 + grain * 0.08 - f * 0.6); // paper ~0.85 (matt), foil ~0.25
+          rd[i + 2] = 255 * f;
+          rd[i + 3] = 255;
+          bd[i] = bd[i + 1] = bd[i + 2] = 128 + grain * 10 - f * 40; // foil is stamped into the card
+          bd[i + 3] = 255;
+        }
+        const toCanvas = (d: ImageData) => {
+          const c = document.createElement("canvas");
+          c.width = fw;
+          c.height = fh;
+          c.getContext("2d")!.putImageData(d, 0, 0);
+          return c;
+        };
+        const rmTex = texture(toCanvas(rm), false);
+        const bumpTex = texture(toCanvas(bump), false);
+        cleanups.push(() => {
+          rmTex.dispose();
+          bumpTex.dispose();
+        });
+        if (disposed) return;
+        Object.assign(frontMat, { roughness: 1, metalness: 1, roughnessMap: rmTex, metalnessMap: rmTex, bumpMap: bumpTex, bumpScale: 0.55 });
+        frontMat.needsUpdate = true;
         wake();
       } catch {
         if (!disposed) setState("failed");

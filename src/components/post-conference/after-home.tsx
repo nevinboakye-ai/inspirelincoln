@@ -185,10 +185,10 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
               {formatEventDate(edition.date, { weekday: "long", month: "long" })} at {edition.venueName} is done. Here&apos;s your day to look back on, and everything that follows from it.
             </p>
             <div className="mt-5 flex flex-wrap gap-2">
-              <Link href="/portal/gallery" className="tap inline-flex min-h-12 items-center gap-2 rounded-full bg-ink px-5 font-ui text-sm font-semibold text-paper shadow-[0_10px_24px_-12px_rgba(12,24,44,0.8)]">
+              <Link href="/portal/gallery" className="tap inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-5 font-ui text-sm font-semibold text-paper shadow-[0_10px_24px_-12px_rgba(12,24,44,0.8)]">
                 <Images aria-hidden className="size-4" /> See the photos
               </Link>
-              <Link href="/portal/gallery#add" className="tap inline-flex min-h-12 items-center gap-2 rounded-full bg-white px-5 font-ui text-sm font-semibold text-ink ring-1 ring-navy/15">
+              <Link href="/portal/gallery#add" className="tap inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 font-ui text-sm font-semibold text-ink ring-1 ring-navy/15">
                 <Upload aria-hidden className="size-4" /> Add yours
               </Link>
             </div>
@@ -236,7 +236,7 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
                 About {STAGE_LABEL.post.minutes} minutes, open until {formatWhen(windowOf(research.settings, "post").closes)}. It&apos;s separate from your feedback and shows whether conferences like INSPIRE make a difference.
               </p>
             </div>
-            <Link href="/portal/research/post" className="tap inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-navy px-6 font-ui text-sm font-semibold text-paper">
+            <Link href="/portal/research/post" className="tap inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-navy px-6 font-ui text-sm font-semibold text-paper">
               Start the study <ArrowRight aria-hidden className="size-4" />
             </Link>
           </div>
@@ -359,10 +359,10 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
                   })}
                 </Link>
                 <div className="flex flex-wrap items-center gap-2 p-4 sm:p-5">
-                  <Link href="/portal/gallery" className="tap inline-flex min-h-12 items-center gap-2 rounded-full bg-gold px-5 font-ui text-sm font-semibold text-midnight">
+                  <Link href="/portal/gallery" className="tap inline-flex min-h-11 items-center gap-2 rounded-full bg-gold px-5 font-ui text-sm font-semibold text-midnight">
                     Flick through <ArrowRight aria-hidden className="size-4" />
                   </Link>
-                  <Link href="/portal/gallery#add" className="tap inline-flex min-h-12 items-center gap-2 rounded-full px-4 font-ui text-sm font-semibold text-paper ring-1 ring-white/20 hover:bg-white/10">
+                  <Link href="/portal/gallery#add" className="tap inline-flex min-h-11 items-center gap-2 rounded-full px-4 font-ui text-sm font-semibold text-paper ring-1 ring-white/20 hover:bg-white/10">
                     <Upload aria-hidden className="size-4" /> Add photos
                   </Link>
                   {after.moderator && (

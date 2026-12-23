@@ -740,7 +740,7 @@ function PlaceDetail({
           href={directionsUrl(target)}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-12 items-center gap-2 rounded-[3px] bg-paper px-5 font-ui text-sm font-semibold text-navy hover:bg-white"
+          className="inline-flex min-h-11 items-center gap-2 rounded-[3px] bg-paper px-5 font-ui text-sm font-semibold text-navy hover:bg-white"
         >
           Walking directions <ArrowUpRight aria-hidden className="size-4" />
           <span className="sr-only">(opens Google Maps)</span>

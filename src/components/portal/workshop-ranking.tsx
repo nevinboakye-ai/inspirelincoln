@@ -414,7 +414,7 @@ export function WorkshopRanking({
                 setOrder(start);
                 setAnnounce("Order reset.");
               }}
-              className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-[3px] border border-navy/20 bg-white px-6 font-ui text-sm font-semibold text-ink hover:bg-paper-200"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-[3px] border border-navy/20 bg-white px-6 font-ui text-sm font-semibold text-ink hover:bg-paper-200"
             >
               <RotateCcw aria-hidden className="size-4" /> Reset the order
             </button>
@@ -442,7 +442,7 @@ export function WorkshopRanking({
               type="button"
               onClick={save}
               disabled={pending || !dirty}
-              className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-[3px] bg-navy px-6 font-ui text-sm font-semibold text-paper hover:bg-navy-700 disabled:opacity-60"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-[3px] bg-navy px-6 font-ui text-sm font-semibold text-paper hover:bg-navy-700 disabled:opacity-60"
             >
               {pending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Check aria-hidden className="size-4" />}
               {saved ? "Save changes" : "Save my ranking"}

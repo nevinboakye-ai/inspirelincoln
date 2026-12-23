@@ -198,7 +198,7 @@ export function SubmissionUpload({ kind, userId, defaultTitle, isUpdate }: { kin
         </div>
       )}
 
-      <button type="submit" disabled={busy} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-[3px] bg-navy px-6 font-ui font-semibold text-paper hover:bg-navy-700 disabled:opacity-60 sm:w-auto">
+      <button type="submit" disabled={busy} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[3px] bg-navy px-6 font-ui font-semibold text-paper hover:bg-navy-700 disabled:opacity-60 sm:w-auto">
         {busy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <UploadCloud aria-hidden className="size-4" />}
         {isUpdate ? "Submit new version" : `Submit ${SUBMISSION_LABEL[kind].noun}`}
       </button>

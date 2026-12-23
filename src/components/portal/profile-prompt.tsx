@@ -183,15 +183,15 @@ export function ProfilePrompt({ gaps, name, photo, email }: { gaps: ProfileGap[]
 
         <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           {onlyEmail ? (
-            <button type="button" onClick={close} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[3px] bg-navy px-5 font-ui text-sm font-semibold text-paper hover:bg-navy-700">
+            <button type="button" onClick={close} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[3px] bg-navy px-5 font-ui text-sm font-semibold text-paper hover:bg-navy-700">
               {shared === null ? "Not now" : "Done"}
             </button>
           ) : (
             <>
-              <button type="button" onClick={close} className="min-h-12 rounded-[3px] px-5 font-ui text-sm font-semibold text-slate-700 hover:text-ink">
+              <button type="button" onClick={close} className="min-h-11 rounded-[3px] px-5 font-ui text-sm font-semibold text-slate-700 hover:text-ink">
                 Not now
               </button>
-              <button type="button" onClick={() => go(gaps[0]?.href ?? "/portal/profile")} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[3px] bg-navy px-5 font-ui text-sm font-semibold text-paper hover:bg-navy-700">
+              <button type="button" onClick={() => go(gaps[0]?.href ?? "/portal/profile")} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[3px] bg-navy px-5 font-ui text-sm font-semibold text-paper hover:bg-navy-700">
                 Complete my profile <ArrowRight aria-hidden className="size-4" />
               </button>
             </>

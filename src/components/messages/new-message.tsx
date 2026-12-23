@@ -206,7 +206,7 @@ export function NewMessage({ contacts, committee, unavailable }: { contacts: Con
           <button
             type="button"
             onClick={() => setComposing(true)}
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-navy font-ui text-sm font-semibold text-paper shadow-[0_12px_30px_-14px_rgba(12,24,44,0.8)] hover:bg-navy-700"
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-navy font-ui text-sm font-semibold text-paper shadow-[0_12px_30px_-14px_rgba(12,24,44,0.8)] hover:bg-navy-700"
           >
             Write to {picked.size} {picked.size === 1 ? "person" : "people"} <ChevronRight aria-hidden className="size-4" />
           </button>
@@ -308,7 +308,7 @@ function GroupCompose({ people, onBack, onSent }: { people: Contact[]; onBack: (
           </span>
           <p className="mt-4 font-display text-2xl text-ink">Sent to {done} {done === 1 ? "person" : "people"}</p>
           <p className="mt-1.5 max-w-sm text-sm text-slate-700">Each person has it in their own conversation with you, and their replies come straight to your messages.</p>
-          <button type="button" onClick={() => router.push("/portal/messages")} className="mt-6 min-h-12 rounded-xl bg-navy px-6 font-ui text-sm font-semibold text-paper hover:bg-navy-700">
+          <button type="button" onClick={() => router.push("/portal/messages")} className="mt-6 min-h-11 rounded-xl bg-navy px-6 font-ui text-sm font-semibold text-paper hover:bg-navy-700">
             Back to messages
           </button>
         </div>
@@ -362,7 +362,7 @@ function GroupCompose({ people, onBack, onSent }: { people: Contact[]; onBack: (
             <button
               type="submit"
               disabled={pending || !body.trim()}
-              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-navy font-ui text-sm font-semibold text-paper hover:bg-navy-700 disabled:opacity-50"
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-navy font-ui text-sm font-semibold text-paper hover:bg-navy-700 disabled:opacity-50"
             >
               {pending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <SendHorizontal aria-hidden className="size-4" />}
               Send to {people.length} {people.length === 1 ? "person" : "people"}

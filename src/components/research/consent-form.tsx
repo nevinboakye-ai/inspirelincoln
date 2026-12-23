@@ -82,7 +82,7 @@ export function ConsentForm({ statements, preview = false, declinedBefore = fals
           onClick={() => decide("consented")}
           disabled={pending}
           aria-disabled={!allRequired}
-          className={cn("tap inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 font-ui text-sm font-semibold", allRequired ? "bg-navy text-paper" : "bg-navy/40 text-paper")}
+          className={cn("tap inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 font-ui text-sm font-semibold", allRequired ? "bg-navy text-paper" : "bg-navy/40 text-paper")}
         >
           {pending && choice === "consented" ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Check aria-hidden className="size-4" />}
           Take part

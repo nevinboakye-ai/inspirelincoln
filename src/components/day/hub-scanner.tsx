@@ -73,7 +73,7 @@ export function HubScanner({ workshops, sessions, canCheckIn }: { workshops: Day
             <h2 id={`${ids}-h`} className="font-display text-lg leading-tight">On-the-day scanner</h2>
             <p className="text-sm text-paper/75">Scan a Delegate Card to see their day, direct them, and mark them in at workshops.</p>
           </div>
-          <button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-[3px] bg-gold px-5 font-ui text-sm font-semibold text-midnight hover:bg-gold-300 sm:w-auto">
+          <button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[3px] bg-gold px-5 font-ui text-sm font-semibold text-midnight hover:bg-gold-300 sm:w-auto">
             <Camera aria-hidden className="size-4" /> Scan a card
           </button>
         </div>
