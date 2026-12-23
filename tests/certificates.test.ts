@@ -61,7 +61,14 @@ describe("what certificates say", () => {
     expect(pos.kicker).toBe("Treasurer");
     const team = certificateWording(one([P("committee", { team: "logistics_team" })]), ed);
     expect(team.kicker).toBe("Logistics Team");
-    expect(plain(team.body)).toContain("as a member of the Logistics Team");
+    expect(plain(team.body)).toContain("served on the supporting committee as a member of the Logistics Team");
+    const officer = certificateWording(one([P("committee", { team: "logistics_team", position: "Logistics Officer" })], ["Logistics Officer"]), ed);
+    expect(plain(officer.body)).toContain("served as Logistics Officer on the supporting committee");
+    const exec = certificateWording(one([P("committee", { team: "vice_president" })], ["Vice President", "Academic Lead"]), ed);
+    expect(plain(exec.body)).toContain("served as Vice President and Academic Lead on the organising committee");
+    const support = certificateWording(one([P("committee", { team: "supporting_committee" })]), ed);
+    expect(support.kicker).toBe("Supporting committee");
+    expect(plain(support.body)).toContain("served on the supporting committee at the");
   });
   it("keynotes print what they presented; placeholder titles are left out", () => {
     const w = certificateWording(one([P("speaker", { keynote: true, title: "From algorithm to bedside" })]), ed);
