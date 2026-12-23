@@ -10,7 +10,7 @@ const dbFetch = timedFetch(PROXY_DB_TIMEOUT_MS);
 const PROTECTED = ["/portal", "/admin", "/review", "/judge"];
 
 /** Pages that stay reachable while the public website is closed. */
-const ALWAYS_OPEN = /^\/(m|login|signup|auth|portal|admin|review|judge|view-as|privacy|cookies|terms|accessibility|contact|api|search-index|opengraph-image|robots\.txt|sitemap\.xml|icon|apple-icon)(\/|$|\.)/;
+const ALWAYS_OPEN = /^\/(m|login|signup|auth|portal|admin|review|judge|view-as|verify|certificates|privacy|cookies|terms|accessibility|contact|api|search-index|opengraph-image|robots\.txt|sitemap\.xml|icon|apple-icon)(\/|$|\.)/;
 
 // The "website open" switch, remembered for a short while so most requests
 // don't wait on the database.

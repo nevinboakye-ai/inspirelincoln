@@ -1,0 +1,245 @@
+"use client";
+import Link from "next/link";
+import { useActionState, useEffect, useMemo, useState } from "react";
+import { Award, Eye, Loader2, Lock, Send, X } from "lucide-react";
+import { listCertificateRecipients, previewCertificateEmail, sendCertificateEmails, type CertEmailRow } from "@/app/admin/certificate-email-actions";
+import type { ActionResult } from "@/app/portal/actions";
+import { ResultBanner } from "@/components/portal/profile-forms";
+import { Field, inputClass } from "@/components/forms/field";
+import { submitWithoutReset } from "@/lib/use-action-form";
+import { CERT_EMAIL_LEADS, type CertEmailLead } from "@/lib/email/certificate-email";
+import { CERT_KIND_LABEL, type CertKind } from "@/lib/certificates/kinds";
+import { cn } from "@/lib/cn";
+import { btn } from "./ui";
+
+const LEAD_LABEL = Object.fromEntries(CERT_EMAIL_LEADS.map((l) => [l.id, l.label])) as Record<CertEmailLead, string>;
+
+/**
+ * "Your certificate is ready": everyone with a certificate gets their own
+ * email, thanking them for what they did on the day. See how each group's
+ * email reads, check who gets it, send yourself a test, then send.
+ */
+export function CertificateEmailForm() {
+  const [people, setPeople] = useState<CertEmailRow[] | null>(null);
+  const [released, setReleased] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const [excluded, setExcluded] = useState<Set<string>>(new Set());
+  const [query, setQuery] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [lead, setLead] = useState<CertEmailLead | "">("");
+  const [preview, setPreview] = useState<{ who: string; subject: string; html: string } | null>(null);
+  const [previewing, setPreviewing] = useState<string | null>(null);
+  const [state, action, pending] = useActionState<ActionResult, FormData>(sendCertificateEmails, null);
+
+  useEffect(() => {
+    let live = true;
+    listCertificateRecipients().then((r) => {
+      if (!live) return;
+      setPeople(r.ok ? r.people : []);
+      setReleased(r.ok && r.released);
+      setLoadError(r.ok ? null : r.error);
+    });
+    return () => {
+      live = false;
+    };
+  }, [state]);
+
+  const all = useMemo(() => people ?? [], [people]);
+  const groups = useMemo(() => {
+    const c = new Map<CertEmailLead, number>();
+    for (const p of all) c.set(p.lead, (c.get(p.lead) ?? 0) + 1);
+    return CERT_EMAIL_LEADS.filter((l) => c.has(l.id)).map((l) => ({ ...l, n: c.get(l.id)! }));
+  }, [all]);
+  const q = query.trim().toLowerCase();
+  const shown = all.filter((p) => (!lead || p.lead === lead) && (!q || [p.name, p.email].some((v) => v.toLowerCase().includes(q))));
+  const sending = all.filter((p) => !excluded.has(p.email));
+
+  const show = async (args: { email: string | null; lead?: CertEmailLead }) => {
+    setPreviewing(args.email ?? args.lead ?? "sample");
+    const r = await previewCertificateEmail({ email: args.email, lead: args.lead, note });
+    setPreviewing(null);
+    if (r.ok) setPreview({ who: r.who, subject: r.subject, html: r.html });
+    else setLoadError(r.error);
+  };
+
+  const flip = (email: string) => {
+    const next = new Set(excluded);
+    if (next.has(email)) next.delete(email);
+    else next.add(email);
+    setExcluded(next);
+    setConfirming(false);
+  };
+
+  return (
+    <form onSubmit={submitWithoutReset(action)} className="space-y-6" onChange={() => setConfirming(false)}>
+      <ResultBanner state={state} />
+      <input type="hidden" name="lead" value={lead} />
+      {[...excluded].map((e) => (
+        <input key={e} type="hidden" name="exclude" value={e} />
+      ))}
+
+      {people !== null && !released && !loadError && (
+        <p className="flex items-start gap-2 rounded-lg border border-warning/25 bg-warning/[0.06] p-3 text-sm text-slate-700">
+          <Lock aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+          <span>
+            Certificates aren&apos;t released yet, so you can preview and send yourself a test, but not send to everyone.{" "}
+            <Link href="/admin/certificates" className="font-semibold text-electric-600 underline">
+              Release them
+            </Link>{" "}
+            first so the link in the email works.
+          </span>
+        </p>
+      )}
+
+      {groups.length > 0 && (
+        <fieldset>
+          <legend className="mb-2 text-sm font-semibold text-ink">Each group&apos;s email is written for them. Choose one to see it.</legend>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {groups.map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => {
+                  setLead(lead === g.id ? "" : g.id);
+                  void show({ email: null, lead: g.id });
+                }}
+                className={cn(
+                  "flex items-center gap-3 rounded-lg border p-3 text-left text-sm transition-colors",
+                  lead === g.id ? "border-navy bg-paper ring-1 ring-navy" : "border-navy/15 bg-white hover:border-navy/40",
+                )}
+              >
+                <Award aria-hidden className="size-4 shrink-0 text-gold-700" />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-ink">{g.label}</span>
+                  <span className="text-slate-700">
+                    {g.n} {g.n === 1 ? "person" : "people"}
+                  </span>
+                </span>
+                {previewing === g.id ? <Loader2 aria-hidden className="size-4 animate-spin text-slate" /> : <Eye aria-hidden className="size-4 text-electric-600" />}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-slate-700">People with more than one part (a presenter who also judged, say) are thanked for both, and every certificate they have is listed.</p>
+        </fieldset>
+      )}
+
+      <Field id="cert-note" label="Add a line from the committee (optional)" error={state?.fieldErrors?.note} hint="Shown in everyone's email after the thanks. For example, news about next year.">
+        <textarea id="cert-note" name="note" rows={3} maxLength={1500} value={note} onChange={(e) => setNote(e.target.value)} className={inputClass} />
+      </Field>
+
+      {preview && (
+        <section aria-label="Email preview" className="overflow-hidden rounded-xl border border-navy/15 bg-white">
+          <div className="flex items-start justify-between gap-3 border-b border-navy/10 bg-paper p-3">
+            <div className="min-w-0 text-sm">
+              <p className="text-slate">Preview for {preview.who}</p>
+              <p className="font-semibold text-ink">{preview.subject}</p>
+            </div>
+            <button type="button" onClick={() => setPreview(null)} className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-[3px] text-slate-700 hover:bg-white" aria-label="Close preview">
+              <X aria-hidden className="size-5" />
+            </button>
+          </div>
+          <iframe title={`Email preview for ${preview.who}`} srcDoc={preview.html} sandbox="" className="h-[42rem] w-full bg-paper" />
+        </section>
+      )}
+
+      <section aria-labelledby="cert-recipients" className="rounded-xl border border-navy/15 bg-paper/60">
+        <div className="p-4" aria-live="polite">
+          <h3 id="cert-recipients" className="font-semibold text-ink">
+            {people === null ? (
+              <>
+                Finding everyone with a certificate <Loader2 aria-label="Loading" className="ml-1 inline size-4 animate-spin text-slate" />
+              </>
+            ) : (
+              `${sending.length} ${sending.length === 1 ? "person" : "people"} will get this`
+            )}
+          </h3>
+          {people !== null && !loadError && <p className="mt-1 text-sm text-slate-700">{all.length ? "Everyone with an issued certificate. Untick anyone you want to leave out." : "Nobody has an issued certificate yet."}</p>}
+          {loadError && <p className="mt-1 text-sm font-medium text-danger">{loadError}</p>}
+        </div>
+        {all.length > 0 && (
+          <div className="border-t border-navy/10">
+            <div className="flex flex-wrap items-center gap-2 p-3">
+              <label htmlFor="cert-search" className="sr-only">
+                Search the list
+              </label>
+              <input
+                id="cert-search"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+                placeholder="Search by name or email"
+                className="min-h-10 min-w-0 flex-1 rounded-[3px] border border-navy/15 bg-white px-3 text-sm"
+              />
+              {lead && (
+                <button type="button" onClick={() => setLead("")} className="min-h-10 px-2 text-sm font-semibold text-electric-600">
+                  Show everyone
+                </button>
+              )}
+              {excluded.size > 0 && (
+                <button type="button" onClick={() => setExcluded(new Set())} className="min-h-10 px-2 text-sm font-semibold text-electric-600">
+                  Tick everyone again
+                </button>
+              )}
+            </div>
+            <ul className="max-h-[28rem] divide-y divide-navy/5 overflow-y-auto bg-white">
+              {shown.map((p) => {
+                const on = !excluded.has(p.email);
+                return (
+                  <li key={p.email} className={cn("flex items-start gap-3 px-4 py-3", !on && "bg-paper/70")}>
+                    <input type="checkbox" checked={on} onChange={() => flip(p.email)} aria-label={`Send to ${p.name}`} className="mt-1 size-4 shrink-0 accent-navy" />
+                    <div className="min-w-0 flex-1">
+                      <p className={cn("font-medium text-ink", !on && "text-slate line-through")}>{p.name}</p>
+                      <p className="break-all text-xs text-slate">
+                        {p.email} · leads with {LEAD_LABEL[p.lead].toLowerCase()}
+                      </p>
+                      <ul className="mt-2 flex flex-wrap gap-1" aria-label="Certificates">
+                        {p.certificates.map((k, i) => (
+                          <li key={k + i} className="rounded-full bg-paper-200 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                            {CERT_KIND_LABEL[k as CertKind]?.one ?? k}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => show({ email: p.email })}
+                      disabled={previewing !== null}
+                      className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-[3px] px-2 text-sm font-semibold text-electric-600 hover:bg-paper disabled:opacity-60"
+                    >
+                      {previewing === p.email ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Eye aria-hidden className="size-4" />}
+                      <span className="sr-only sm:not-sr-only">Preview</span>
+                    </button>
+                  </li>
+                );
+              })}
+              {!shown.length && <li className="px-4 py-6 text-center text-sm text-slate-700">Nobody matches.</li>}
+            </ul>
+          </div>
+        )}
+      </section>
+
+      <div className="flex flex-wrap items-center gap-2 border-t border-navy/10 pt-5">
+        <button name="intent" value="test" disabled={pending || !all.length} className={btn.secondary}>
+          Send me a test{lead ? ` (${LEAD_LABEL[lead].toLowerCase()})` : ""}
+        </button>
+        {confirming ? (
+          <>
+            <button name="intent" value="send" disabled={pending || !sending.length || !released} className={btn.primary}>
+              {pending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Send aria-hidden className="size-4" />} Yes, send to {sending.length} {sending.length === 1 ? "person" : "people"}
+            </button>
+            <button type="button" onClick={() => setConfirming(false)} className="min-h-11 px-3 text-sm font-medium text-slate-700">
+              Cancel
+            </button>
+          </>
+        ) : (
+          <button type="button" onClick={() => setConfirming(true)} disabled={pending || !sending.length || !released} className={btn.primary}>
+            <Send aria-hidden className="size-4" /> Send to {sending.length} {sending.length === 1 ? "person" : "people"}
+          </button>
+        )}
+      </div>
+      {confirming && <p className="text-sm text-slate-700">Emails can&apos;t be recalled. Each person gets their own email; nobody sees anyone else&apos;s address.</p>}
+    </form>
+  );
+}

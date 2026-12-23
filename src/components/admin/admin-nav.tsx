@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   CalendarCog, ClipboardCheck, Eye, FileStack, Gauge, HelpCircle, Inbox, Mail, MapPin, Megaphone, Mic, QrCode, ScrollText, Settings2,
-  Ticket, UserCheck, MessageCircle, BellRing, GraduationCap, ListOrdered, CalendarCheck2, Users, Wrench, DoorOpen, Trophy, ShieldCheck, UserRound, LayoutDashboard, Activity, BarChart3, HandHeart, Car, FileDown, LayoutGrid, X, History, FlaskConical, Presentation, Images, MessageSquareHeart, Medal,
+  Ticket, UserCheck, MessageCircle, BellRing, GraduationCap, ListOrdered, CalendarCheck2, Users, Wrench, DoorOpen, Trophy, ShieldCheck, UserRound, LayoutDashboard, Activity, BarChart3, HandHeart, Car, FileDown, LayoutGrid, X, History, FlaskConical, Presentation, Images, MessageSquareHeart, Medal, Award,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { Access, Capability } from "@/lib/accounts";
@@ -52,6 +52,7 @@ const GROUPS: { title: string; links: LinkDef[] }[] = [
       { href: "/admin/presenters", label: "Presenters page", icon: Medal, need: "manage_judging" },
       { href: "/admin/gallery", label: "Photo gallery", icon: Images, need: "moderate_gallery" },
       { href: "/admin/feedback", label: "Conference feedback", icon: MessageSquareHeart, need: "view_feedback" },
+      { href: "/admin/certificates", label: "Certificates", icon: Award, need: "manage_certificates" },
     ],
   },
   {

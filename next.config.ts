@@ -17,7 +17,15 @@ const nextConfig: NextConfig = {
   cacheComponents: false,
   poweredByHeader: false,
   // The logo printed on Excel and Word downloads is read from disk.
-  outputFileTracingIncludes: { "/admin/downloads/file": ["./public/brand/conference-logo-navy.png"] },
+  // So do the fonts, signatures and logos drawn on certificates.
+  outputFileTracingIncludes: {
+    "/admin/downloads/file": ["./public/brand/conference-logo-navy.png"],
+    "/certificates/[serial]/pdf": ["./src/lib/certificates/assets/**/*"],
+    "/certificates/[serial]/svg": ["./src/lib/certificates/assets/**/*"],
+    "/certificates/fonts.css": ["./src/lib/certificates/assets/**/*"],
+  },
+  // PDFKit reads its own font metrics from disk.
+  serverExternalPackages: ["pdfkit", "svg-to-pdfkit", "fontkit"],
   // Import only the parts of these libraries each page uses.
   experimental: {
     optimizePackageImports: ["motion", "motion/react", "lucide-react"],

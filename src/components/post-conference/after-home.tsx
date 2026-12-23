@@ -104,6 +104,7 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
   const postDone = research.done.includes("post");
   const studyOpen = research.eligible && research.settings.enabled && (research.decision !== "declined" || research.canJoin);
   const year = edition.year;
+  const certificates = switches.certificates;
 
   // The to-do list after the day, in the order people tend to do them.
   const todo: { label: string; detail?: string; done: boolean; href: string | null; soon?: boolean; icon: LucideIcon; tone: string }[] = [
@@ -124,7 +125,15 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
     ...(presenter
       ? [{ label: "Read the judges' feedback", done: false, href: released ? "/portal/feedback" : null, soon: !released, icon: MessageSquareQuote, tone: "tone-gold" }]
       : []),
-    { label: "Download your certificate", done: false, href: null, soon: true, icon: Award, tone: "tone-plum" },
+    {
+      label: certificates ? "Download your certificates" : "Download your certificate",
+      detail: certificates ? "Ready now, with a number anyone can check" : undefined,
+      done: false,
+      href: certificates ? "/portal/certificates" : null,
+      soon: !certificates,
+      icon: Award,
+      tone: "tone-plum",
+    },
   ];
   const doneCount = todo.filter((t) => t.done).length;
 
@@ -373,7 +382,13 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
                   Coming to your hub
                 </h2>
                 <div className={cn("grid gap-3 sm:grid-cols-2", presenter && "lg:grid-cols-3")}>
-                  <Coming icon={Award} tone="tone-gold" title="Certificate" body={`Attendance${presenter ? " and presentation" : ""}, ready for your portfolio.`} />
+                  <Coming
+                    icon={Award}
+                    tone="tone-gold"
+                    title={certificates ? "Your certificates" : "Certificate"}
+                    body={certificates ? "Ready to download, print and add to LinkedIn." : `Attendance${presenter ? " and presentation" : ""}, ready for your portfolio.`}
+                    href={certificates ? "/portal/certificates" : undefined}
+                  />
                   <Coming icon={BookOpen} tone="tone-plum" title="Conference booklet" body="Abstracts, prize winners and highlights in one place." />
                   {presenter && (
                     <Coming

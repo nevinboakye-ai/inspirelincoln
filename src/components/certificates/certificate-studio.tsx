@@ -1,0 +1,238 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useEffect, useRef, useState } from "react";
+import { Box, Check, Copy, Download, ExternalLink, FileText, Image as ImageIcon, RotateCcw, Repeat2, ShieldCheck } from "lucide-react";
+import { cn } from "@/lib/cn";
+import type { Certificate3DHandle, ViewerState } from "./certificate-3d";
+import { certificateArtUrl } from "./load-art";
+
+const Certificate3D = dynamic(() => import("./certificate-3d").then((m) => m.Certificate3D), { ssr: false });
+
+export interface StudioCertificate {
+  serial: string;
+  /** "Certificate of Presentation (oral)" */
+  label: string;
+  /** Small capitals above the title: "Oral presenter". */
+  kicker: string;
+  /** What it's for, in one line: a talk title, a prize. */
+  summary: string;
+  /** The PDF's file name. */
+  fileName: string;
+  /** LinkedIn "add certification" link. Owners only. */
+  linkedIn?: string | null;
+  /** Public page that confirms the certificate. */
+  verifyUrl: string;
+}
+
+function webglAvailable() {
+  try {
+    const c = document.createElement("canvas");
+    return Boolean(c.getContext("webgl2") ?? c.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
+
+/** A flat picture of the certificate, for small screens without 3D and for the thumbnails. */
+function Flat({ serial, label, className }: { serial: string; label: string; className?: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    certificateArtUrl(serial).then(
+      (u) => live && setSrc(u),
+      () => live && setFailed(true),
+    );
+    return () => {
+      live = false;
+    };
+  }, [serial]);
+  if (failed) return <div className={cn("grid aspect-[297/210] place-items-center rounded-md bg-white/60 text-sm text-slate-700", className)}>Couldn&apos;t load the preview. The PDF still works.</div>;
+  return src ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt={label} className={cn("aspect-[297/210] w-full rounded-[3px] bg-white object-contain", className)} draggable={false} />
+  ) : (
+    <div aria-hidden className={cn("aspect-[297/210] w-full animate-pulse rounded-[3px] bg-white/40", className)} />
+  );
+}
+
+/**
+ * Someone's certificates: the selected one in a lit stage you can turn in
+ * 3D (or flat, if 3D isn't available or they prefer it), with what they can
+ * do with it beside it, and the others underneath to switch between.
+ */
+export function CertificateStudio({ items, admin = false }: { items: StudioCertificate[]; admin?: boolean }) {
+  const [index, setIndex] = useState(0);
+  const [mode, setMode] = useState<"3d" | "flat" | null>(null);
+  const [state, setState] = useState<ViewerState>("loading");
+  // If 3D can't be drawn after all (no WebGL, or the graphics card gave up), show it flat.
+  const shown = state === "failed" && mode === "3d" ? "flat" : mode;
+  const [copied, setCopied] = useState(false);
+  const handle = useRef<Certificate3DHandle | null>(null);
+  const cert = items[Math.min(index, items.length - 1)];
+
+  useEffect(() => {
+    // 3D where the browser can draw it, flat otherwise or if they chose flat
+    // before. Read after the first render, as the server can't know.
+    let saved: string | null = null;
+    try {
+      saved = window.localStorage.getItem("certificate-view");
+    } catch {}
+    const m = !webglAvailable() || saved === "flat" ? "flat" : "3d";
+    queueMicrotask(() => setMode(m));
+  }, []);
+
+  const choose = (m: "3d" | "flat") => {
+    setMode(m);
+    try {
+      window.localStorage.setItem("certificate-view", m);
+    } catch {}
+  };
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(cert.serial);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {}
+  };
+
+  if (!cert) return null;
+  const pdf = `/certificates/${encodeURIComponent(cert.serial)}/pdf`;
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_19rem]">
+        {/* The stage */}
+        <section aria-label="Your certificate" className="relative isolate overflow-hidden rounded-2xl bg-midnight text-paper shadow-[var(--shadow-soft)]">
+          <div aria-hidden className="cert-stage-light absolute inset-0 -z-10" />
+          <div className="relative aspect-[4/3] w-full sm:aspect-[16/10]">
+            {shown === "3d" && (
+              <>
+                <Certificate3D key={cert.serial} serial={cert.serial} label={`${cert.label}, number ${cert.serial}`} onState={setState} onControls={(c) => (handle.current = c)} />
+                {state === "loading" && (
+                  <div aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center">
+                    <div className="w-[72%] animate-pulse">
+                      <div className="aspect-[297/210] rounded-[3px] bg-white/10" />
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+            {shown === "flat" && (
+              <div className="absolute inset-0 grid place-items-center p-4 sm:p-8">
+                <Flat key={cert.serial} serial={cert.serial} label={`${cert.label}, number ${cert.serial}`} className="max-h-full shadow-[0_30px_60px_-24px_rgba(0,0,0,0.65)]" />
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 border-t border-white/10 px-3 py-2.5 sm:px-4">
+            <div role="group" aria-label="How to show it" className="inline-flex rounded-full bg-white/10 p-0.5 ring-1 ring-white/10">
+              {(
+                [
+                  ["3d", "3D", Box],
+                  ["flat", "Flat", ImageIcon],
+                ] as const
+              ).map(([m, text, Icon]) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={shown === m}
+                  disabled={m === "3d" && state === "failed"}
+                  onClick={() => choose(m)}
+                  className={cn(
+                    "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 font-ui text-xs font-semibold transition-colors disabled:opacity-40",
+                    shown === m ? "bg-paper text-ink" : "text-paper/80 hover:text-paper",
+                  )}
+                >
+                  <Icon aria-hidden className="size-3.5" /> {text}
+                </button>
+              ))}
+            </div>
+            {shown === "3d" && state === "ready" && (
+              <>
+                <button type="button" onClick={() => handle.current?.flip()} className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 font-ui text-xs font-semibold text-paper/85 ring-1 ring-white/15 hover:bg-white/10">
+                  <Repeat2 aria-hidden className="size-3.5" /> Turn over
+                </button>
+                <button type="button" onClick={() => handle.current?.reset()} className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 font-ui text-xs font-semibold text-paper/85 ring-1 ring-white/15 hover:bg-white/10">
+                  <RotateCcw aria-hidden className="size-3.5" /> Face me
+                </button>
+                <p className="ml-auto hidden text-xs text-paper/60 sm:block">Drag to turn it in the light</p>
+              </>
+            )}
+          </div>
+        </section>
+
+        {/* What you can do with it */}
+        <aside aria-label="Download and share" className="flex flex-col gap-3 rounded-2xl border border-navy/10 bg-white p-4 sm:p-5">
+          <div>
+            <p className="font-ui text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-gold-700">{cert.kicker}</p>
+            <h2 className="mt-1 font-display text-xl leading-tight text-ink">{cert.label}</h2>
+            {cert.summary && cert.summary !== cert.kicker && <p className="mt-1 text-sm text-slate-700">{cert.summary}</p>}
+          </div>
+
+          <div className="rounded-xl bg-paper px-3 py-2.5">
+            <p className="font-ui text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-slate">Certificate number</p>
+            <div className="mt-0.5 flex items-center justify-between gap-2">
+              <code className="font-ui text-[0.95rem] font-semibold tracking-wide text-navy">{cert.serial}</code>
+              <button type="button" onClick={copy} className="inline-flex min-h-9 items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-electric-600 hover:bg-white" aria-live="polite">
+                {copied ? <Check aria-hidden className="size-3.5" /> : <Copy aria-hidden className="size-3.5" />} {copied ? "Copied" : "Copy"}
+              </button>
+            </div>
+          </div>
+
+          <a href={`${pdf}?download=1`} download={cert.fileName} className="tap inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-navy px-5 font-ui text-sm font-semibold text-paper hover:bg-navy-700">
+            <Download aria-hidden className="size-4" /> Download PDF
+          </a>
+          <a href={pdf} target="_blank" rel="noopener" className="tap inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-navy/15 px-5 font-ui text-sm font-semibold text-ink hover:border-navy/35">
+            <FileText aria-hidden className="size-4" /> Open to print
+          </a>
+          {cert.linkedIn && (
+            <a href={cert.linkedIn} target="_blank" rel="noopener noreferrer" className="tap inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-navy/15 px-5 font-ui text-sm font-semibold text-ink hover:border-navy/35">
+              <LinkedInMark /> Add to LinkedIn
+            </a>
+          )}
+          <a href={cert.verifyUrl} target="_blank" rel="noopener" className="inline-flex min-h-10 items-center justify-center gap-1.5 text-sm font-semibold text-electric-600 hover:underline">
+            <ShieldCheck aria-hidden className="size-4" /> {admin ? "Public check page" : "How others can check it"} <ExternalLink aria-hidden className="size-3.5" />
+          </a>
+          <p className="mt-auto text-xs leading-relaxed text-slate">
+            Printed in colour on A4 landscape. Anyone can confirm it&apos;s genuine by entering the number at inspirelincoln.uk/verify.
+          </p>
+        </aside>
+      </div>
+
+      {items.length > 1 && (
+        <nav aria-label="Your certificates" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {items.map((c, i) => (
+            <button
+              key={c.serial}
+              type="button"
+              aria-current={i === index ? "true" : undefined}
+              onClick={() => {
+                setIndex(i);
+                setState("loading");
+              }}
+              className={cn(
+                "tap group rounded-xl border bg-white p-2 text-left transition-colors",
+                i === index ? "border-navy ring-2 ring-navy/15" : "border-navy/10 hover:border-navy/30",
+              )}
+            >
+              <Flat serial={c.serial} label="" className="pointer-events-none" />
+              <span className="mt-2 block px-1 font-ui text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-gold-700">{c.kicker}</span>
+              <span className="block px-1 pb-1 text-sm font-semibold leading-snug text-ink">{c.label}</span>
+            </button>
+          ))}
+        </nav>
+      )}
+    </div>
+  );
+}
+
+function LinkedInMark() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="size-4 fill-[#0a66c2]">
+      <path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28ZM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13ZM7.12 20.45H3.56V9h3.56v11.45ZM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0Z" />
+    </svg>
+  );
+}

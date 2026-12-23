@@ -196,6 +196,7 @@ export const CAPABILITIES = [
   "research_data",
   "moderate_gallery",
   "view_feedback",
+  "manage_certificates",
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -234,6 +235,7 @@ export const CAPABILITY_LABEL: Record<Capability, { label: string; description: 
   research_data: { label: "Research study", description: "Run the research study: its settings and switch, response numbers, reminders and the de-identified data export. Give it only to the named research team." },
   moderate_gallery: { label: "Photo gallery", description: "Accept or reject the photos people add to the gallery in My Hub, and take photos down." },
   view_feedback: { label: "Conference feedback", description: "Read everyone's conference feedback, without names, and download it." },
+  manage_certificates: { label: "Certificates", description: "See and download everyone's certificates before they're released, issue or hold back someone's certificates, and release them." },
   manage_platform: { label: "Platform dashboard", description: "Site switches, who can do what, individual access, sign-in activity and website metrics. Site roles and View as stay with the site owner." },
 };
 
@@ -254,7 +256,7 @@ export const CAPABILITY_GROUPS: { title: string; hint: string; caps: Capability[
     hint: "The judging portal and its results",
     caps: ["judge_presentations", "manage_judging"],
   },
-  { title: "After the conference", hint: "The photo gallery and conference feedback", caps: ["moderate_gallery", "view_feedback"] },
+  { title: "After the conference", hint: "The photo gallery, conference feedback and certificates", caps: ["moderate_gallery", "view_feedback", "manage_certificates"] },
   { title: "Records", hint: "Personal data and the history of changes", caps: ["manage_people", "view_audit_log"] },
   {
     title: "Website",
@@ -291,6 +293,7 @@ export const CAPABILITY_PARENT: Partial<Record<Capability, Capability[]>> = {
   allocate_orals: ["allocate_workshops"],
   moderate_gallery: [],
   view_feedback: [],
+  manage_certificates: [],
 };
 
 /** Returned by public.my_access() once the area permissions are in the database. */
@@ -311,6 +314,7 @@ const EXEC_DEFAULT: Capability[] = [
   "live_alerts",
   "manage_judging",
   "view_feedback",
+  "manage_certificates",
 ];
 
 /** The defaults the database starts with, used only if the access tables aren't set up yet. */
