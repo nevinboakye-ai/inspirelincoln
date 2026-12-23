@@ -108,7 +108,7 @@ export function Certificate3D({
     renderer.outputColorSpace = SRGBColorSpace;
     // Neutral tone mapping keeps the navy and gold true to the printed colours.
     renderer.toneMapping = NeutralToneMapping;
-    renderer.toneMappingExposure = 1;
+    renderer.toneMappingExposure = 1.12;
     renderer.setClearColor(0x000000, 0);
     const canvas = renderer.domElement;
     canvas.style.display = "block";
@@ -130,14 +130,16 @@ export function Certificate3D({
     room.dispose();
     pmrem.dispose();
     scene.environment = env;
-    scene.environmentIntensity = 0.72;
+    // Kept low: a bright room washes out the fine guilloche, microtext and
+    // watermark. The key light does the work, so the print reads as it would on paper.
+    scene.environmentIntensity = 0.26;
     cleanups.push(() => env.dispose());
 
     const camera = new PerspectiveCamera(26, 1, 0.01, 10);
     camera.position.set(0, 0, 0.62);
 
     // A key light that follows the pointer, so the foil glints where you look.
-    const key = new DirectionalLight(0xfff4e0, 1.2);
+    const key = new DirectionalLight(0xfff6e8, 1.25);
     key.position.set(0.4, 0.5, 1);
     scene.add(key);
     const fill = new DirectionalLight(0xdbe8ff, 0.25);
@@ -532,7 +534,7 @@ export function Certificate3D({
     }
 
     // ---- The sheet ---------------------------------------------------------------
-    const maxTex = Math.min(renderer.capabilities.maxTextureSize, phone ? 2048 : 4096);
+    const maxTex = Math.min(renderer.capabilities.maxTextureSize, phone ? 3072 : 4096);
     const texW = maxTex;
     const texH = Math.round((maxTex * H) / W);
     const aniso = renderer.capabilities.getMaxAnisotropy();
@@ -567,8 +569,8 @@ export function Certificate3D({
           map: frontTex,
           roughness: 0.85,
           metalness: 0,
-          specularIntensity: 0.5,
-          sheen: 0.15,
+          specularIntensity: 0.12,
+          sheen: 0.04,
           sheenRoughness: 0.9,
           sheenColor: new Color(0xffffff),
         });
@@ -623,8 +625,8 @@ export function Certificate3D({
           const grain = seed / 2147483647;
           const f = src[i] / 255; // 1 where it's foil
           rd[i] = 255;
-          rd[i + 1] = 255 * (0.82 + grain * 0.08 - f * 0.6); // paper ~0.85 (matt), foil ~0.25
-          rd[i + 2] = 255 * f;
+          rd[i + 1] = 255 * (0.9 + grain * 0.08 - f * 0.55); // paper ~0.94 (matt), foil ~0.4
+          rd[i + 2] = 255 * f * 0.5;
           rd[i + 3] = 255;
           bd[i] = bd[i + 1] = bd[i + 2] = 128 + grain * 10 - f * 40; // foil is stamped into the card
           bd[i + 3] = 255;
