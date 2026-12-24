@@ -1,35 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Download, Layers, Loader2, Printer } from "lucide-react";
+import { Check, Download, Layers, Loader2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Lanyard, type LanyardProps } from "@/components/portal/lanyard";
 import { certificateImage } from "./load-art";
+import { CARD_UNITS, loadCardFace } from "./card-face";
+import type { Shown } from "./certificate-3d";
 
 /** The Delegate Card as the certificate page shows it: what the lanyard on My Hub needs. */
 export type StudioCard = Omit<LanyardProps, "keepsake" | "surface" | "countdown" | "previewNote">;
 
-/** The card's own drawing, front or back, as an image the browser can paint. */
-export const CARD_SVG = (side: "front" | "back") => `/portal/certificates/card?side=${side}`;
-/** Its shape: the same 5 : 7.6 as the lanyard (100 × 152 mm when printed). */
-const RATIO = 7.6 / 5;
-
-const cache = new Map<string, Promise<HTMLImageElement>>();
-function loadImage(url: string) {
-  const hit = cache.get(url);
-  if (hit) return hit;
-  const p = fetch(url, { credentials: "same-origin" })
-    .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`card ${r.status}`))))
-    .then(async (b) => {
-      const img = new Image();
-      img.src = URL.createObjectURL(new Blob([b], { type: "image/svg+xml" }));
-      await img.decode();
-      return img;
-    });
-  p.catch(() => cache.delete(url));
-  cache.set(url, p);
-  return p;
-}
+/** Takes the 3D view as a picture, or null when 3D isn't showing (then a flat picture is made instead). */
+export type Capture = (show: Shown) => Promise<HTMLCanvasElement> | null;
 
 /** The dark lit stage the pictures sit on, as on the certificate page. */
 function stage(ctx: CanvasRenderingContext2D, w: number, h: number) {
@@ -49,8 +32,23 @@ function stage(ctx: CanvasRenderingContext2D, w: number, h: number) {
   glow(w / 2, h * 0.95, Math.max(w, h) * 0.4, "rgba(212,175,90,0.12)");
 }
 
+function canvasOf(w: number, h: number) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  return [c, c.getContext("2d")!] as const;
+}
+
+/** The 3D picture on the lit stage. */
+function onStage(shot: HTMLCanvasElement) {
+  const [c, ctx] = canvasOf(shot.width, shot.height);
+  stage(ctx, c.width, c.height);
+  ctx.drawImage(shot, 0, 0);
+  return c;
+}
+
 /** Paints a picture with a soft shadow beneath it, as if lying on the stage. */
-function place(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number, radius = 0) {
+function place(ctx: CanvasRenderingContext2D, img: CanvasImageSource, x: number, y: number, w: number, h: number, radius = 0) {
   ctx.save();
   ctx.shadowColor = "rgba(0,0,0,0.5)";
   ctx.shadowBlur = Math.round(w * 0.05);
@@ -63,11 +61,33 @@ function place(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, 
   ctx.drawImage(img, x, y, w, h);
 }
 
-function canvasOf(w: number, h: number) {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  return [c, c.getContext("2d")!] as const;
+const RATIO = CARD_UNITS.h / CARD_UNITS.w;
+
+/** Without 3D: the front of the card, flat, on the stage. */
+async function flatCard() {
+  const { canvas: front } = await loadCardFace("front", 1500);
+  const w = 1200;
+  const h = Math.round(w * RATIO);
+  const pad = 200;
+  const [c, ctx] = canvasOf(w + pad * 2, h + pad * 2);
+  stage(ctx, c.width, c.height);
+  place(ctx, front, pad, pad, w, h, Math.round(w * 0.062));
+  return c;
+}
+
+/** Without 3D: the certificate with the card beside it, flat. */
+async function flatTogether(serial: string) {
+  const [cert, { canvas: front }] = await Promise.all([certificateImage(serial, "colour"), loadCardFace("front", 1500)]);
+  const h = 1960;
+  const certW = Math.round((h * 297) / 210);
+  const cardW = Math.round(h / RATIO);
+  const pad = 170;
+  const gap = 140;
+  const [c, ctx] = canvasOf(pad * 2 + certW + gap + cardW, pad * 2 + h);
+  stage(ctx, c.width, c.height);
+  place(ctx, cert, pad, pad, certW, h, 6);
+  place(ctx, front, pad + certW + gap, pad, cardW, h, Math.round(cardW * 0.062));
+  return c;
 }
 
 /**
@@ -96,68 +116,7 @@ async function deliver(canvas: HTMLCanvasElement, name: string) {
 
 const slug = (s: string) => s.normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/\s+/g, "-") || "INSPIRE";
 
-/** Front and back side by side. */
-async function saveCard(card: StudioCard) {
-  const [front, back] = await Promise.all([loadImage(CARD_SVG("front")), loadImage(CARD_SVG("back"))]);
-  const w = 1000;
-  const h = Math.round(w * RATIO);
-  const pad = 170;
-  const gap = 130;
-  const [c, ctx] = canvasOf(pad * 2 + w * 2 + gap, pad * 2 + h);
-  stage(ctx, c.width, c.height);
-  place(ctx, front, pad, pad, w, h, 62);
-  place(ctx, back, pad + w + gap, pad, w, h, 62);
-  await deliver(c, `INSPIRE-${card.year}-Delegate-Card-${slug(card.name)}.png`);
-}
-
-/** The certificate with the card beside it, as one picture to share. */
-async function saveTogether(card: StudioCard, serial: string) {
-  const [cert, front] = await Promise.all([certificateImage(serial, "colour"), loadImage(CARD_SVG("front"))]);
-  const h = 1960;
-  const certW = Math.round((h * 297) / 210);
-  const cardW = Math.round(h / RATIO);
-  const pad = 170;
-  const gap = 140;
-  const [c, ctx] = canvasOf(pad * 2 + certW + gap + cardW, pad * 2 + h);
-  stage(ctx, c.width, c.height);
-  place(ctx, cert, pad, pad, certW, h, 6);
-  place(ctx, front, pad + certW + gap, pad, cardW, h, Math.round(cardW * 0.062));
-  await deliver(c, `INSPIRE-${card.year}-Certificate-and-Card-${slug(card.name)}.png`);
-}
-
-/**
- * Front and back at the lanyard's own size, 100 × 152 mm, side by side on
- * A4 landscape, joined at the fold: cut round the outside, fold down the
- * middle, and it fits a standard A6 lanyard pocket.
- */
-async function printCard(card: StudioCard) {
-  const [front, back] = await Promise.all([loadImage(CARD_SVG("front")), loadImage(CARD_SVG("back"))]);
-  const win = window.open("", "_blank");
-  if (!win) throw new Error("Your browser blocked the print window. Allow pop-ups for this site and try again.");
-  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(card.name)}: INSPIRE ${card.year} Delegate Card</title>
-<style>
-@page { size: A4 landscape; margin: 0 }
-* { box-sizing: border-box }
-html, body { margin: 0; background: #fff; font: 11px/1.4 system-ui, sans-serif; color: #3c4655 }
-.sheet { width: 297mm; height: 210mm; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7mm }
-.pair { display: flex; outline: 0.2mm dashed #9aa3b0; outline-offset: 0 }
-.pair img { width: 100mm; height: 152mm; display: block }
-.fold { width: 0; border-left: 0.2mm dashed #9aa3b0 }
-p { margin: 0; text-align: center }
-@media screen { body { background: #e7ebf1 } .sheet { margin: 16px auto; background: #fff; box-shadow: 0 10px 40px rgba(0,0,0,.15) } }
-</style></head><body><div class="sheet">
-<div class="pair"><img alt="Front" src="${front.src}"><span class="fold"></span><img alt="Back" src="${back.src}"></div>
-<p>Print at 100% (actual size). Cut round the dashed line, fold down the middle, and slip it into a lanyard holder.</p>
-</div></body></html>`);
-  win.document.close();
-  const imgs = [...win.document.images];
-  await Promise.all(imgs.map((i) => (i.complete ? null : new Promise((ok) => ((i.onload = ok), (i.onerror = ok))))));
-  win.focus();
-  win.print();
-}
-
-/** The Delegate Card hanging on the dark stage, to turn round and look at. */
+/** The Delegate Card hanging on the dark stage, for browsers without 3D. */
 export function CardStage({ card }: { card: StudioCard }) {
   return (
     <div className="flex justify-center px-4 pb-6 pt-2 sm:pt-4">
@@ -166,10 +125,14 @@ export function CardStage({ card }: { card: StudioCard }) {
   );
 }
 
-type Job = "card" | "together" | "print";
+type Job = "card" | "together";
 
-/** What someone can do with their card: keep it as a picture, alone or with the certificate, or print it. */
-export function CardActions({ card, serial }: { card: StudioCard; serial: string | null }) {
+/**
+ * What someone can do with their card: keep it as a picture, just as it
+ * looks in 3D at the angle they've turned it to, on its own or with the
+ * certificate.
+ */
+export function CardActions({ card, serial, capture }: { card: StudioCard; serial: string | null; capture: Capture }) {
   const [busy, setBusy] = useState<Job | null>(null);
   const [done, setDone] = useState<Job | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -182,11 +145,20 @@ export function CardActions({ card, serial }: { card: StudioCard; serial: string
       await fn();
       setDone(job);
       setTimeout(() => setDone((d) => (d === job ? null : d)), 2400);
-    } catch (e) {
-      setError(e instanceof Error && e.message.includes("pop-ups") ? e.message : "That didn't work. Please try again in a moment.");
+    } catch {
+      setError("That didn't work. Please try again in a moment.");
     } finally {
       setBusy(null);
     }
+  };
+  const name = slug(card.name);
+  const saveCard = async () => {
+    const shot = capture({ certificate: false, card: true });
+    await deliver(shot ? onStage(await shot) : await flatCard(), `INSPIRE-${card.year}-Delegate-Card-${name}.png`);
+  };
+  const saveTogether = async (s: string) => {
+    const shot = capture({ certificate: true, card: true });
+    await deliver(shot ? onStage(await shot) : await flatTogether(s), `INSPIRE-${card.year}-Certificate-and-Card-${name}.png`);
   };
   const icon = (job: Job, Icon: typeof Download) =>
     busy === job ? <Loader2 aria-hidden className="size-4 animate-spin" /> : done === job ? <Check aria-hidden className="size-4" /> : <Icon aria-hidden className="size-4" />;
@@ -211,22 +183,25 @@ export function CardActions({ card, serial }: { card: StudioCard; serial: string
           </dd>
         </div>
       </dl>
-      <button type="button" onClick={run("card", () => saveCard(card))} disabled={Boolean(busy)} aria-busy={busy === "card"} className={cn(btn, "bg-navy text-paper hover:bg-navy-700")}>
+      <button type="button" onClick={run("card", saveCard)} disabled={Boolean(busy)} aria-busy={busy === "card"} className={cn(btn, "bg-navy text-paper hover:bg-navy-700")}>
         {icon("card", Download)} {busy === "card" ? "Preparing…" : "Save card as image"}
       </button>
       {serial && (
-        <button type="button" onClick={run("together", () => saveTogether(card, serial))} disabled={Boolean(busy)} aria-busy={busy === "together"} className={cn(btn, "border border-navy/15 text-ink hover:border-navy/35")}>
+        <button
+          type="button"
+          onClick={run("together", () => saveTogether(serial))}
+          disabled={Boolean(busy)}
+          aria-busy={busy === "together"}
+          className={cn(btn, "border border-navy/15 text-ink hover:border-navy/35")}
+        >
           {icon("together", Layers)} {busy === "together" ? "Preparing…" : "Save with my certificate"}
         </button>
       )}
-      <button type="button" onClick={run("print", () => printCard(card))} disabled={Boolean(busy)} aria-busy={busy === "print"} className={cn(btn, "border border-navy/15 text-ink hover:border-navy/35")}>
-        {icon("print", Printer)} Print card
-      </button>
       <p role="status" aria-live="polite" className={cn("text-sm", error ? "text-danger" : "sr-only")}>
-        {error ?? (done ? "Done." : "")}
+        {error ?? (done ? "Saved." : "")}
       </p>
-      <p className="mt-auto text-xs leading-relaxed text-slate">
-        Pictures are saved as PNG, front and back side by side. The card prints at its real size, 100 × 152 mm, ready to cut out and fold.
+      <p className="text-xs leading-relaxed text-slate">
+        Saved in 3D, tilted so the foil and the holographic seal catch the light. Turn it over first to save the back.
       </p>
     </>
   );

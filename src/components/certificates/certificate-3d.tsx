@@ -2,7 +2,10 @@
 
 import { useEffect, useRef } from "react";
 import {
+  AdditiveBlending,
   BoxGeometry,
+  CircleGeometry,
+  ExtrudeGeometry,
   CanvasTexture,
   Color,
   DirectionalLight,
@@ -20,22 +23,75 @@ import {
   PMREMGenerator,
   SRGBColorSpace,
   Scene,
+  Shape,
+  ShapeGeometry,
+  type Material,
   Vector3,
   WebGLRenderer,
   type Texture,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { certificateImage, type ArtSource } from "./load-art";
+import { CARD_UNITS, loadCardFace } from "./card-face";
 
 /** A4 landscape, in metres. */
 const W = 0.297;
 const H = 0.21;
 /** Card stock, a little thicker than life so the edge catches the light. */
 const DEPTH = 0.0011;
+/** The Delegate Card: 100 × 152 mm, laminated. */
+const CW = 0.1;
+const CH = 0.152;
+const CDEPTH = 0.0009;
+
+/** What's on the stage. */
+export interface Shown {
+  certificate: boolean;
+  card: boolean;
+}
+
+/**
+ * Where everything sits for what's shown: the certificate alone, the card
+ * alone, or the card lying just in front of the certificate's right-hand
+ * edge, a little lower and a touch askew, as if set down beside it.
+ */
+function layoutFor(show: Shown) {
+  if (show.certificate && show.card) {
+    const overlap = 0.012;
+    const left = -W / 2;
+    const right = W / 2 - overlap + CW;
+    const shift = -(left + right) / 2;
+    return { cert: { x: shift }, card: { x: W / 2 - overlap + CW / 2 + shift, y: -0.022, z: 0.01, rz: -0.045 }, fit: { w: right - left, h: H + 0.012 } };
+  }
+  if (show.card) return { cert: { x: -0.04 }, card: { x: 0, y: 0, z: 0.004, rz: 0 }, fit: { w: CW, h: CH } };
+  return { cert: { x: 0 }, card: { x: W / 2 + 0.02, y: -0.022, z: 0.01, rz: -0.045 }, fit: { w: W, h: H } };
+}
+
+/** A rounded rectangle centred on the origin. */
+function roundedShape(w: number, h: number, r: number) {
+  const s = new Shape();
+  const x = -w / 2;
+  const y = -h / 2;
+  s.moveTo(x + r, y);
+  s.lineTo(x + w - r, y);
+  s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + h - r);
+  s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h);
+  s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r);
+  s.quadraticCurveTo(x, y, x + r, y);
+  return s;
+}
 
 export type ViewerState = "loading" | "ready" | "failed";
 
 export interface Certificate3DHandle {
+  /**
+   * The view as a picture, at the angle it's turned to now, with what's
+   * asked for on the stage (and nothing else). Transparent behind.
+   */
+  snapshot: (show: Shown) => Promise<HTMLCanvasElement>;
   flip: () => void;
   reset: () => void;
   /** Zoom in or out a step, towards the middle of the view. */
@@ -66,8 +122,15 @@ export function Certificate3D({
   onControls,
   onZoom,
   source = "owner",
+  card = false,
+  show = { certificate: true, card: false },
 }: {
-  serial: string;
+  /** Null with no certificate to show (only the card). */
+  serial: string | null;
+  /** Whether they have a Delegate Card to put on the stage too. */
+  card?: boolean;
+  /** What's on the stage now; changes glide from one to the other. */
+  show?: Shown;
   /** The holder's own copy, or the check page's "Verified copy". */
   source?: ArtSource;
   /** Read out to screen readers. */
@@ -82,11 +145,19 @@ export function Certificate3D({
   const report = useRef(onState);
   const controls = useRef(onControls);
   const zoomed = useRef(onZoom);
+  const shown = useRef<Shown>(show);
+  const applyShow = useRef<(() => void) | null>(null);
   useEffect(() => {
     report.current = onState;
     controls.current = onControls;
     zoomed.current = onZoom;
   });
+  const wantCert = show.certificate && Boolean(serial);
+  const wantCard = show.card && card;
+  useEffect(() => {
+    shown.current = { certificate: wantCert, card: wantCard };
+    applyShow.current?.();
+  }, [wantCert, wantCard]);
 
   useEffect(() => {
     const setState = (s: ViewerState) => report.current?.(s);
@@ -169,8 +240,46 @@ export function Certificate3D({
     shadow.position.set(0, -H / 2 - 0.035, 0);
     scene.add(shadow);
 
+    // Everything turns together; the certificate and the card each have a group of their own.
+    const stageG = new Group();
+    scene.add(stageG);
     const sheet = new Group();
-    scene.add(sheet);
+    stageG.add(sheet);
+    const cardG = new Group();
+    stageG.add(cardG);
+    // Materials, so each can fade in and out.
+    const certMats: Material[] = [];
+    const cardMats: { m: Material; o: number }[] = [];
+    let certReady: Promise<void> = Promise.resolve();
+    let cardReady: Promise<void> = Promise.resolve();
+
+    // What's on the stage, easing from one arrangement to the next.
+    const wanted = () => shown.current;
+    let lay = layoutFor(wanted());
+    const pres = { cert: wanted().certificate ? 1 : 0, card: wanted().card ? 1 : 0 };
+    const pos = { cx: lay.cert.x, kx: lay.card.x, ky: lay.card.y, kz: lay.card.z, krz: lay.card.rz };
+    const fit = { ...lay.fit };
+    const fade = (p: number, mats: Material[]) => {
+      for (const m of mats) {
+        m.transparent = p < 0.999;
+        m.opacity = p;
+        m.depthWrite = p > 0.5;
+      }
+    };
+    const place = () => {
+      sheet.position.set(pos.cx, 0, 0);
+      sheet.visible = pres.cert > 0.002;
+      sheet.scale.setScalar(0.92 + 0.08 * pres.cert);
+      fade(pres.cert, certMats);
+      cardG.position.set(pos.kx, pos.ky, pos.kz);
+      cardG.rotation.z = pos.krz;
+      cardG.visible = pres.card > 0.002;
+      cardG.scale.setScalar(0.9 + 0.1 * pres.card);
+      for (const { m, o } of cardMats) {
+        m.transparent = o < 1 || pres.card < 0.999;
+        m.opacity = o * pres.card;
+      }
+    };
 
     // ---- Size ----------------------------------------------------------------
     const tanHalf = Math.tan((camera.fov * Math.PI) / 360);
@@ -181,15 +290,18 @@ export function Certificate3D({
     const target = { z: 1, x: 0, y: 0 };
     let reportedZoom = 1;
     const placeCamera = () => camera.position.set(view.x, view.y, baseZ / view.z);
+    // Fit what's on the stage, with room to turn, whatever the shape of the box.
+    const fitCamera = () => {
+      const fitH = (fit.h * 1.42) / 2 / tanHalf;
+      const fitW = (fit.w * 1.32) / 2 / tanHalf / camera.aspect;
+      baseZ = Math.max(fitH, fitW);
+    };
     const resize = () => {
       const w = el.clientWidth || 1;
       const h = el.clientHeight || 1;
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
-      // Fit the sheet, with room to turn, whatever the shape of the box.
-      const fitH = (H * 1.42) / 2 / tanHalf;
-      const fitW = (W * 1.32) / 2 / tanHalf / camera.aspect;
-      baseZ = Math.max(fitH, fitW);
+      fitCamera();
       placeCamera();
       camera.updateProjectionMatrix();
       wake();
@@ -229,6 +341,29 @@ export function Certificate3D({
         placeCamera();
       }
 
+      // Glide between arrangements as things are switched on and off.
+      {
+        const e = reduced.matches ? 1 : 1 - Math.exp(-dt * 7);
+        const want = wanted();
+        const goals: [number, number][] = [
+          [pres.cert, want.certificate ? 1 : 0],
+          [pres.card, want.card ? 1 : 0],
+          [pos.cx, lay.cert.x],
+          [pos.kx, lay.card.x],
+          [pos.ky, lay.card.y],
+          [pos.kz, lay.card.z],
+          [pos.krz, lay.card.rz],
+          [fit.w, lay.fit.w],
+          [fit.h, lay.fit.h],
+        ];
+        const next = goals.map(([v, g]) => (Math.abs(g - v) < 1e-4 ? g : v + (g - v) * e));
+        if (goals.some(([v, g], i) => v !== next[i] || Math.abs(g - v) >= 1e-4)) moving = true;
+        [pres.cert, pres.card, pos.cx, pos.kx, pos.ky, pos.kz, pos.krz, fit.w, fit.h] = next;
+        place();
+        fitCamera();
+        placeCamera();
+      }
+
       if (!dragging) {
         // Inertia, then a spring back to rest (the nearest face).
         const k = reduced.matches ? 60 : 9;
@@ -253,15 +388,16 @@ export function Certificate3D({
         moving = true;
       }
 
-      sheet.rotation.set(rot.pitch + swayP, rot.yaw + swayY, 0, "YXZ");
+      stageG.rotation.set(rot.pitch + swayP, rot.yaw + swayY, 0, "YXZ");
       light.lerp(lightTarget, 1 - Math.exp(-dt * 6));
       if (light.distanceToSquared(lightTarget) > 1e-6) moving = true;
       key.position.copy(light);
 
       // The shadow narrows as the sheet turns side on.
-      const facing = Math.abs(Math.cos(sheet.rotation.y));
-      shadow.scale.set(0.35 + 0.65 * facing, 1, 1);
+      const facing = Math.abs(Math.cos(stageG.rotation.y));
+      shadow.scale.set((0.35 + 0.65 * facing) * (fit.w / W), 1, 1);
       shadowMat.opacity = 0.55 + 0.45 * facing;
+      shadow.position.y = -fit.h / 2 - 0.035 * (fit.h / H);
 
       renderer.render(scene, camera);
       if (moving && visible && !document.hidden) requestAnimationFrame(frame);
@@ -304,8 +440,8 @@ export function Certificate3D({
     // ---- Zoom ----------------------------------------------------------------------
     // Keeps the view over the sheet: the further in, the further you can look around.
     const clampPan = () => {
-      const sx = (W / 2) * (1 - 1 / target.z) * 1.08;
-      const sy = (H / 2) * (1 - 1 / target.z) * 1.12;
+      const sx = (fit.w / 2) * (1 - 1 / target.z) * 1.08;
+      const sy = (fit.h / 2) * (1 - 1 / target.z) * 1.12;
       target.x = Math.max(-sx, Math.min(sx, target.x));
       target.y = Math.max(-sy, Math.min(sy, target.y));
     };
@@ -516,7 +652,72 @@ export function Certificate3D({
     cleanups.push(() => el.removeEventListener("keydown", keyDown));
 
     {
+      // Switching things on and off: glide to the new arrangement.
+      applyShow.current = () => {
+        lay = layoutFor(wanted());
+        // Back to the whole view, so what's just appeared is in sight.
+        zoomAt(1 / target.z);
+        lastInput = performance.now();
+        wake();
+      };
+      cleanups.push(() => (applyShow.current = null));
       controls.current?.({
+        snapshot: async (want) => {
+          await Promise.all([want.certificate ? certReady : null, want.card ? cardReady : null]);
+          if (disposed) throw new Error("gone");
+          // Set the stage as asked, draw one large frame, copy it, and put
+          // everything back before the screen next paints.
+          const saved = { pres: { ...pres }, pos: { ...pos }, fit: { ...fit }, view: { ...view }, aspect: camera.aspect, ratio: renderer.getPixelRatio(), w: el.clientWidth || 1, h: el.clientHeight || 1, turn: stageG.rotation.clone(), light: key.position.clone() };
+          // Resting face on, it would look flat: angle it a little, as if
+          // held in the hand, with the light from above left so the foil
+          // and the seal catch it. Turned by hand, it's kept as it is.
+          const turned = stageG.rotation.y - rest.yaw;
+          if (Math.abs(turned) < 0.06 && Math.abs(stageG.rotation.x) < 0.06) {
+            stageG.rotation.set(0.1, rest.yaw - 0.34, 0, "YXZ");
+            key.position.set(-0.45, 0.6, 1);
+          }
+          const l = layoutFor(want);
+          pres.cert = want.certificate ? 1 : 0;
+          pres.card = want.card ? 1 : 0;
+          Object.assign(pos, { cx: l.cert.x, kx: l.card.x, ky: l.card.y, kz: l.card.z, krz: l.card.rz });
+          Object.assign(fit, l.fit);
+          Object.assign(view, { z: 1, x: 0, y: 0 });
+          place();
+          const ratio = (fit.w * 1.32) / (fit.h * 1.42);
+          const long = Math.min(renderer.capabilities.maxTextureSize, 2800);
+          const outW = Math.round(ratio >= 1 ? long : long * ratio);
+          const outH = Math.round(ratio >= 1 ? long / ratio : long);
+          renderer.setPixelRatio(1);
+          renderer.setSize(outW, outH, false);
+          camera.aspect = outW / outH;
+          camera.updateProjectionMatrix();
+          fitCamera();
+          placeCamera();
+          const facing = Math.abs(Math.cos(stageG.rotation.y));
+          shadow.scale.set((0.35 + 0.65 * facing) * (fit.w / W), 1, 1);
+          shadow.position.y = -fit.h / 2 - 0.035 * (fit.h / H);
+          renderer.render(scene, camera);
+          const out = document.createElement("canvas");
+          out.width = outW;
+          out.height = outH;
+          out.getContext("2d")!.drawImage(canvas, 0, 0);
+          stageG.rotation.copy(saved.turn);
+          key.position.copy(saved.light);
+          Object.assign(pres, saved.pres);
+          Object.assign(pos, saved.pos);
+          Object.assign(fit, saved.fit);
+          Object.assign(view, saved.view);
+          place();
+          renderer.setPixelRatio(saved.ratio);
+          renderer.setSize(saved.w, saved.h, false);
+          camera.aspect = saved.aspect;
+          camera.updateProjectionMatrix();
+          fitCamera();
+          placeCamera();
+          renderer.render(scene, camera);
+          wake();
+          return out;
+        },
         flip: () => {
           zoomAt(1 / target.z);
           rest = { yaw: rest.yaw + Math.PI, pitch: 0 };
@@ -561,9 +762,30 @@ export function Certificate3D({
       return t;
     };
 
+    // Ready to show once whatever is on the stage first has arrived.
+    let announced = false;
+    const announce = () => {
+      if (announced || disposed) return;
+      announced = true;
+      // Start a quarter-turn away, so it swings round to face you.
+      rot.yaw = reduced.matches ? 0 : -0.9;
+      rot.pitch = reduced.matches ? 0 : 0.18;
+      setState("ready");
+      lastInput = performance.now();
+      wake();
+    };
+    let certDone!: () => void;
+    let certFail!: (e: unknown) => void;
+    certReady = new Promise<void>((ok, fail) => {
+      certDone = ok;
+      certFail = fail;
+    });
+    certReady.catch(() => {});
+
     // In two steps, so it appears quickly: the printed colours first (on
     // matt paper), then the foil's shine and the label on the back.
-    (async () => {
+    if (!serial) certFail(new Error("no certificate"));
+    else (async () => {
       try {
         const front = await certificateImage(serial, "colour", source);
         if (disposed) return;
@@ -581,24 +803,22 @@ export function Certificate3D({
         const edgeMat = new MeshStandardMaterial({ color: 0xf3f1ea, roughness: 0.85, metalness: 0 });
         // A box bent very slightly, as a sheet of card is when you hold it.
         const geo = new BoxGeometry(W, H, DEPTH, 96, 8, 1);
-        const pos = geo.attributes.position;
-        for (let i = 0; i < pos.count; i++) {
-          const x = pos.getX(i) / (W / 2);
-          pos.setZ(i, pos.getZ(i) - 0.006 * x * x);
+        const verts = geo.attributes.position;
+        for (let i = 0; i < verts.count; i++) {
+          const x = verts.getX(i) / (W / 2);
+          verts.setZ(i, verts.getZ(i) - 0.006 * x * x);
         }
         geo.computeVertexNormals();
         sheet.add(new Mesh(geo, [edgeMat, edgeMat, edgeMat, edgeMat, frontMat, backMat]));
+        certMats.push(frontMat, backMat, edgeMat);
+        place();
+        certDone();
         cleanups.push(() => {
           geo.dispose();
           for (const m of [frontMat, backMat, edgeMat]) m.dispose();
           frontTex.dispose();
         });
-        // Start a quarter-turn away, so it swings round to face you.
-        rot.yaw = reduced.matches ? 0 : -0.9;
-        rot.pitch = reduced.matches ? 0 : 0.18;
-        setState("ready");
-        lastInput = performance.now();
-        wake();
+        if (wanted().certificate || !card) announce();
 
         const [foil, back] = await Promise.all([certificateImage(serial, "foil", source), certificateImage(serial, "back", source)]);
         if (disposed) return;
@@ -651,8 +871,101 @@ export function Certificate3D({
         Object.assign(frontMat, { roughness: 1, metalness: 1, roughnessMap: rmTex, metalnessMap: rmTex, bumpMap: bumpTex, bumpScale: 0.55 });
         frontMat.needsUpdate = true;
         wake();
-      } catch {
-        if (!disposed) setState("failed");
+      } catch (e) {
+        certFail(e);
+        if (!disposed && (wanted().certificate || !card)) setState("failed");
+      }
+    })();
+
+    // The Delegate Card: a laminated card with rounded corners, its foil
+    // stripe and holographic seal catching the light as it turns.
+    let cardDone!: () => void;
+    let cardFail!: (e: unknown) => void;
+    cardReady = new Promise<void>((ok, fail) => {
+      cardDone = ok;
+      cardFail = fail;
+    });
+    cardReady.catch(() => {});
+    if (!card) cardFail(new Error("no card"));
+    else (async () => {
+      try {
+        const px = phone ? 1024 : 1500;
+        const [front, back] = await Promise.all([loadCardFace("front", px), loadCardFace("back", px)]);
+        if (disposed) return;
+        const shape = roundedShape(CW, CH, CW * 0.0625);
+        const body = new ExtrudeGeometry(shape, { depth: CDEPTH, bevelEnabled: false, curveSegments: 10 });
+        body.translate(0, 0, -CDEPTH / 2);
+        const face = new ShapeGeometry(shape, 10);
+        // Map the drawing across the whole card.
+        const uv = face.attributes.uv;
+        const fpos = face.attributes.position;
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, fpos.getX(i) / CW + 0.5, fpos.getY(i) / CH + 0.5);
+        const frontTex = texture(front.canvas, true);
+        const backTex = texture(back.canvas, true);
+        // A satin laminate: a soft sheen, without washing out the navy.
+        const laminate = { roughness: 0.55, metalness: 0, clearcoat: 0.28, clearcoatRoughness: 0.35, specularIntensity: 0.18, envMapIntensity: 0.45 };
+        const frontMat = new MeshPhysicalMaterial({ map: frontTex, ...laminate });
+        const backMat = new MeshPhysicalMaterial({ map: backTex, ...laminate });
+        const edgeMat = new MeshStandardMaterial({ color: 0xe9e5da, roughness: 0.5, metalness: 0 });
+        const lift = CDEPTH / 2 + 0.00004;
+        const bodyMesh = new Mesh(body, edgeMat);
+        const frontMesh = new Mesh(face, frontMat);
+        frontMesh.position.z = lift;
+        const backMesh = new Mesh(face, backMat);
+        backMesh.rotation.y = Math.PI;
+        backMesh.position.z = -lift;
+        cardG.add(bodyMesh, frontMesh, backMesh);
+        const toMetres = (x: number, y: number) => ({ x: (x / CARD_UNITS.w - 0.5) * CW, y: (0.5 - y / CARD_UNITS.h) * CH });
+        // The gold foil stripe under the header: real metal.
+        const stripeTop = 162.5;
+        const stripeH = 9.375;
+        const stripe = new Mesh(
+          new PlaneGeometry(CW, (stripeH / CARD_UNITS.h) * CH),
+          new MeshPhysicalMaterial({ color: 0xe2c47e, metalness: 1, roughness: 0.26, iridescence: 0.35, iridescenceIOR: 1.5 }),
+        );
+        stripe.position.set(0, toMetres(0, stripeTop + stripeH / 2).y, lift + 0.00003);
+        cardG.add(stripe);
+        const extra: Material[] = [stripe.material as Material];
+        const geos: { dispose(): void }[] = [body, face, stripe.geometry];
+        // The holographic seal over the rosette: colours shift as it turns.
+        if (front.seal) {
+          const [sx, sy, sr] = front.seal;
+          const at = toMetres(sx, sy);
+          const holo = new Mesh(
+            new CircleGeometry((sr / CARD_UNITS.w) * CW, 48),
+            new MeshPhysicalMaterial({
+              color: 0xffffff,
+              metalness: 1,
+              roughness: 0.18,
+              iridescence: 1,
+              iridescenceIOR: 1.8,
+              iridescenceThicknessRange: [220, 680],
+              transparent: true,
+              opacity: 0.3,
+              blending: AdditiveBlending,
+              depthWrite: false,
+            }),
+          );
+          holo.position.set(at.x, at.y, lift + 0.00005);
+          cardG.add(holo);
+          extra.push(holo.material as Material);
+          geos.push(holo.geometry);
+          cardMats.push({ m: holo.material as Material, o: 0.3 });
+        }
+        for (const m of [frontMat, backMat, edgeMat, stripe.material as Material]) cardMats.push({ m, o: 1 });
+        place();
+        cleanups.push(() => {
+          for (const g of geos) g.dispose();
+          for (const m of [frontMat, backMat, edgeMat, ...extra]) m.dispose();
+          frontTex.dispose();
+          backTex.dispose();
+        });
+        cardDone();
+        if (wanted().card || !serial) announce();
+        wake();
+      } catch (e) {
+        cardFail(e);
+        if (!disposed && !serial) setState("failed");
       }
     })();
 
@@ -672,7 +985,7 @@ export function Certificate3D({
       disposed = true;
       for (const c of cleanups.reverse()) c();
     };
-  }, [serial, source]);
+  }, [serial, source, card]);
 
   return (
     <div

@@ -2,6 +2,7 @@ import "server-only";
 import QRCode from "qrcode";
 import { certificateAssets, type Face } from "@/lib/certificates/assets";
 import { svgText } from "@/lib/certificates/render";
+import { guillocheFrame, rosette } from "@/lib/certificates/geometry";
 import { isGoldCard, type LanyardTone } from "@/lib/lanyard-tone";
 import { cardQrText, type DelegateCard } from "./server";
 
@@ -171,19 +172,87 @@ function roleBands(T: ReturnType<typeof tools>, roles: DelegateCard["roles"], bo
   return out.join("");
 }
 
-function frame(body: string, defs: string, title: string) {
+function frame(body: string, defs: string, title: string, attrs = "") {
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${CARD.w} ${CARD.h}" width="${CARD.w}" height="${CARD.h}">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${CARD.w} ${CARD.h}" width="${CARD.w}" height="${CARD.h}"${attrs}>` +
     `<title>${svgText.esc(title)}</title><defs>${GOLD_GRADIENT("gold")}<clipPath id="card"><rect width="${CARD.w}" height="${CARD.h}" rx="31"/></clipPath>${defs}</defs>` +
     `<g clip-path="url(#card)">${body}</g></svg>`
   );
 }
 
+/**
+ * Fine interlaced waves across an area, as on a banknote: two families of
+ * sine lines crossing each other, too fine to copy cleanly.
+ */
+function guillocheWaves(x: number, y: number, w: number, h: number, colour: string, opacity: number) {
+  const lines: string[] = [];
+  const rows = 9;
+  for (let fam = 0; fam < 2; fam++) {
+    for (let i = 0; i < rows; i++) {
+      const base = y + ((i + 0.5) / rows) * h;
+      const amp = h / rows / (fam ? 1.4 : 1.1);
+      const waves = fam ? 5.5 : 4;
+      const ph = (i / rows) * Math.PI * (fam ? 3 : 2);
+      let d = "";
+      for (let k = 0; k <= 160; k++) {
+        const px = x + (k / 160) * w;
+        const t = (k / 160) * Math.PI * 2 * waves + ph;
+        const py = base + amp * Math.sin(t) * (0.75 + 0.25 * Math.cos(3 * t - ph));
+        d += `${k ? "L" : "M"}${fx(px)} ${fx(py)}`;
+      }
+      lines.push(d);
+    }
+  }
+  return `<path d="${lines.join("")}" fill="none" stroke="${colour}" stroke-opacity="${opacity}" stroke-width="0.6"/>`;
+}
+
+/** A line of tiny repeated text: reads as a rule unless you look closely. */
+function microLine(T: ReturnType<typeof tools>, x: number, top: number, w: number, phrase: string, fill: string, opacity: number) {
+  const size = 5.2;
+  const unit = T.w("Inter Medium", size, phrase, 0.4);
+  const line = phrase.repeat(Math.ceil(w / unit) + 1);
+  return `<g clip-path="url(#card)"><svg x="${fx(x)}" y="${fx(top)}" width="${fx(w)}" height="${fx(size * 1.4)}" overflow="hidden">${T.t("Inter Medium", 0, 0, line, { size, fill, opacity, spacing: 0.4, lineHeight: 1.4 })}</svg></g>`;
+}
+
+/**
+ * The holographic seal: a guilloche rosette with the conference's name
+ * printed round it in microtext. In 3D it is overlaid with a foil that
+ * shifts colour as the card turns.
+ */
+function seal(T: ReturnType<typeof tools>, cx: number, cy: number, r: number, year: number, code: string, colour: string) {
+  const ros = rosette({ cx, cy, R: r * 0.56, amp: r * 0.16, petals: 12, lines: 10, inner: r * 0.04, steps: 360 });
+  const ring = rosette({ cx, cy, R: r * 0.94, amp: r * 0.035, petals: 36, lines: 3, steps: 540 });
+  const textR = r * 0.79;
+  const phrase = `AUTHENTIC · INSPIRE LINCOLN ${year} · ${code.toUpperCase()} · `;
+  const circ = 2 * Math.PI * textR;
+  const size = 4.6;
+  const spacing = Math.max(0, (circ - T.w("Inter SemiBold", size, phrase)) / Math.max(1, [...phrase].length));
+  const at = (d: number) => {
+    const a = -Math.PI / 2 + d / textR;
+    return { x: cx + textR * Math.cos(a), y: cy + textR * Math.sin(a), t: a + Math.PI / 2 };
+  };
+  return (
+    `<g fill="none" stroke="${colour}" stroke-width="0.55">` +
+    `<circle cx="${fx(cx)}" cy="${fx(cy)}" r="${fx(r)}" stroke-opacity="0.55"/>` +
+    `<circle cx="${fx(cx)}" cy="${fx(cy)}" r="${fx(r * 0.68)}" stroke-opacity="0.4"/>` +
+    `<path d="${ros.join("")}" stroke-opacity="0.5"/><path d="${ring.join("")}" stroke-opacity="0.45"/></g>` +
+    svgText.alongPath(certificateAssets(), "Inter SemiBold", size, spacing, phrase, at, colour, 0.7) +
+    T.t("Fraunces", cx, cy - 8, String(year), { size: 15, fill: colour, anchor: "middle", opacity: 0.8, lineHeight: 1.1 })
+  );
+}
+
 const keepsakeLine = (c: DelegateCard) => (c.checkedIn ? `Attended INSPIRE Lincoln ${c.year}` : `INSPIRE Lincoln ${c.year} · Delegate Card`);
 
-export function renderDelegateCardFront(c: DelegateCard, img: CardImages): string {
+/**
+ * The front. With `withPhotoSpace` the photo's place is kept even when the
+ * picture isn't carried inside (the browser paints it in itself); the root
+ * element says where, in data-photo, as "cx cy r".
+ */
+export function renderDelegateCardFront(c: DelegateCard, img: CardImages, withPhotoSpace = false): string {
   const T = tools();
   const gold = isGoldCard(c.roles);
+  let attrs = "";
+  let photoAt = "";
   return svgText.drawing({ fonts: "outline" }, () => {
     const pad = 1.5 * REM;
     const inner = CARD.w - pad * 2;
@@ -191,6 +260,8 @@ export function renderDelegateCardFront(c: DelegateCard, img: CardImages): strin
     // Header
     const headH = 2.5 * REM + 2.75 * REM + 1.25 * REM;
     out.push(`<rect width="${CARD.w}" height="${CARD.h}" fill="${COL.ivory}"/>`);
+    // Security waves behind everything on the white of the card.
+    out.push(guillocheWaves(0, headH + 0.375 * REM, CARD.w, CARD.h - headH - 3.5 * REM - bandHeight(c.roles), COL.gold, 0.16));
     out.push(`<rect width="${CARD.w}" height="${fx(headH)}" fill="${gold ? "url(#gold)" : COL.midnight}"/>`);
     out.push(grid(0, 0, CARD.w, headH, gold ? COL.midnight : COL.cyan, gold ? 0.2 : 0.5, "hg"));
     const markH = 2.75 * REM;
@@ -222,7 +293,7 @@ export function renderDelegateCardFront(c: DelegateCard, img: CardImages): strin
     y += 0.75 * REM;
     // Name, detail and photo
     const photoD = 4.75 * REM;
-    const col = inner - (img.photo ? photoD + REM + 0.4 * REM : 0);
+    const col = inner - (img.photo || withPhotoSpace ? photoD + REM + 0.4 * REM : 0);
     // One line if it fits at a good size, otherwise two lines as large as will fit.
     const sizes = [2.05, 1.85, 1.6, 1.4, 1.2].map((r) => r * REM);
     let nameSize = sizes.find((size) => size >= 1.6 * REM && T.w("Fraunces", size, c.name) <= col) ?? 0;
@@ -243,7 +314,7 @@ export function renderDelegateCardFront(c: DelegateCard, img: CardImages): strin
     const dLines = c.detail ? T.wrap("Inter", dSize, c.detail, dCol, 2) : [];
     const dH = dLines.length ? Math.max(dLines.length * dSize * 1.375, logo ? logoH : 0) : 0;
     const colH = lines.length * lh + (dLines.length ? 0.5 * REM + dH : 0);
-    const rowH = Math.max(colH, img.photo ? photoD + 0.4 * REM : 0);
+    const rowH = Math.max(colH, img.photo || withPhotoSpace ? photoD + 0.4 * REM : 0);
     let cy = y + (rowH - colH) / 2;
     for (const l of lines) {
       out.push(T.t("Fraunces", pad, cy, l, { size: nameSize, fill: COL.ink, lineHeight: 1.05 }));
@@ -262,18 +333,28 @@ export function renderDelegateCardFront(c: DelegateCard, img: CardImages): strin
         dy += dSize * 1.375;
       }
     }
-    if (img.photo) {
+    if (img.photo || withPhotoSpace) {
       const r = photoD / 2;
       const px = CARD.w - pad - r - 0.2 * REM;
       const py = y + rowH / 2;
-      out.push(
+      photoAt = ` data-photo="${fx(px)} ${fx(py)} ${fx(r)}"`;
+      out.push(`<circle cx="${fx(px)}" cy="${fx(py)}" r="${fx(r + 3.1 + 2.35)}" fill="none" stroke="${COL.gold}" stroke-opacity="0.7" stroke-width="4.7"/>`);
+      if (img.photo) out.push(
         `<defs><clipPath id="ph"><circle cx="${fx(px)}" cy="${fx(py)}" r="${fx(r)}"/></clipPath></defs>` +
-          `<circle cx="${fx(px)}" cy="${fx(py)}" r="${fx(r + 3.1 + 2.35)}" fill="none" stroke="${COL.gold}" stroke-opacity="0.7" stroke-width="4.7"/>` +
           `<image href="${img.photo}" x="${fx(px - r)}" y="${fx(py - r)}" width="${fx(photoD)}" height="${fx(photoD)}" preserveAspectRatio="xMidYMid slice" clip-path="url(#ph)"/>`,
       );
     }
     // Role bands and the date and venue
     const footH = 3.5 * REM;
+    const bandsTop = CARD.h - footH - bandHeight(c.roles);
+    const sealR = 40;
+    const sealX = CARD.w - pad - sealR;
+    const sealY = bandsTop - sealR - 22;
+    const sealShown = sealY - sealR > y + rowH + 8;
+    if (sealShown) out.push(seal(T, sealX, sealY, sealR, c.year, c.code, COL.gold700));
+    out.push(microLine(T, 0, bandsTop - 9, CARD.w, `INSPIRE LINCOLN ${c.year} · DELEGATE CARD · ${c.reference} · `, COL.gold700, 0.75));
+    out.push(microLine(T, 0, headH - 9, CARD.w, `NATIONAL MEDICAL RESEARCH CONFERENCE · INSPIRE ${c.year} · `, gold ? COL.midnight : COL.paper, gold ? 0.4 : 0.3));
+    attrs = ` data-seal="${sealShown ? `${fx(sealX)} ${fx(sealY)} ${sealR}` : ""}"`;
     out.push(roleBands(T, c.roles, CARD.h - footH));
     const fs = 0.68 * REM;
     out.push(T.t("Inter SemiBold", pad, CARD.h - footH, c.dateLabel, { size: fs, fill: COL.ink, lineHeight: footH / fs }));
@@ -281,7 +362,7 @@ export function renderDelegateCardFront(c: DelegateCard, img: CardImages): strin
     const venue = T.fit("Inter", fs, c.venue, inner - dateW - 0.75 * REM);
     out.push(T.t("Inter", CARD.w - pad, CARD.h - footH, venue, { size: fs, fill: COL.slate, lineHeight: footH / fs, end: true }));
     out.push(slot());
-    return frame(out.join("") + svgText.glyphDefs(), "", `${c.name}: INSPIRE ${c.year} Delegate Card`);
+    return frame(out.join("") + svgText.glyphDefs(), "", `${c.name}: INSPIRE ${c.year} Delegate Card`, attrs + photoAt);
   });
 }
 
@@ -309,6 +390,9 @@ export function renderDelegateCardBack(c: DelegateCard): string {
     const mid = CARD.w / 2;
     out.push(`<rect width="${CARD.w}" height="${CARD.h}" fill="${gold ? "url(#gold)" : COL.midnight}"/>`);
     out.push(grid(0, 0, CARD.w, CARD.h, gold ? COL.midnight : COL.cyan, gold ? 0.2 : 0.34, "bg"));
+    // A guilloche border, as round a banknote.
+    const border = guillocheFrame({ x: 16, y: 16, w: CARD.w - 32, h: CARD.h - 32, r: 20, amp: 4.5, lines: 5, waves: 72, steps: 2600 });
+    out.push(`<path d="${border.join("")}" fill="none" stroke="${gold ? COL.midnight : COL.gold}" stroke-opacity="${gold ? 0.3 : 0.32}" stroke-width="0.6"/>`);
     let y = 2.75 * REM;
     const k = 0.62 * REM;
     out.push(T.t("Inter SemiBold", mid, y, `SCAN ME · INSPIRE ${c.year}`, { size: k, spacing: k * 0.24, fill: pick(COL.gold, COL.midnight), anchor: "middle" }));
@@ -339,6 +423,7 @@ export function renderDelegateCardBack(c: DelegateCard): string {
     }
     y += tile + 0.75 * REM;
     const rs = 0.75 * REM;
+    out.push(microLine(T, 40, y - 14, CARD.w - 80, `SCAN TO VERIFY · INSPIRE LINCOLN ${c.year} · `, pick(COL.paper, COL.midnight), 0.35));
     out.push(T.t("Inter Medium", mid, y, c.reference, { size: rs, spacing: rs * 0.16, fill: pick(COL.paper, COL.midnight), opacity: gold ? 0.8 : 0.75, anchor: "middle" }));
     // The words at the foot, from the bottom up.
     const small = 0.66 * REM;
