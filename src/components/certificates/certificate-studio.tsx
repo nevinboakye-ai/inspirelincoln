@@ -21,6 +21,7 @@ import {
 import { cn } from "@/lib/cn";
 import type { Certificate3DHandle, ViewerState } from "./certificate-3d";
 import { certificateArtUrl, type ArtSource } from "./load-art";
+import { ZoomPan } from "./zoom-pan";
 
 /** As in certificate-3d (not imported, so three.js loads only with the viewer). */
 const MAX_ZOOM = 5;
@@ -197,7 +198,10 @@ export function CertificateStudio({
     queueMicrotask(() => setMode(m));
   }, []);
 
-  const choose = (m: "3d" | "flat") => setMode(m);
+  const choose = (m: "3d" | "flat") => {
+    setMode(m);
+    setZoom(1);
+  };
 
   const copy = async () => {
     try {
@@ -263,16 +267,23 @@ export function CertificateStudio({
               </>
             )}
             {shown === "flat" && (
-              <div className="absolute inset-0 flex items-center justify-center p-4 sm:p-8">
+              <ZoomPan
+                key={cert.serial}
+                max={MAX_ZOOM}
+                onControls={(c) =>
+                  (handle.current = c && { ...c, flip: () => {} })
+                }
+                onZoom={setZoom}
+                className="absolute inset-0 p-4 sm:p-8"
+              >
                 <Flat
-                  key={cert.serial}
                   fit
                   source={source}
                   serial={cert.serial}
                   label={`${cert.label}, number ${cert.serial}`}
                   className="shadow-[0_30px_60px_-24px_rgba(0,0,0,0.65)]"
                 />
-              </div>
+              </ZoomPan>
             )}
           </div>
 
@@ -305,24 +316,28 @@ export function CertificateStudio({
                 </button>
               ))}
             </div>
-            {shown === "3d" && state === "ready" && (
+            {(shown === "flat" || state === "ready") && (
               <>
-                <button
-                  type="button"
-                  onClick={() => handle.current?.flip()}
-                  className="inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 font-ui text-xs font-semibold text-paper/85 ring-1 ring-white/15 hover:bg-white/10 sm:px-3"
-                >
-                  <Repeat2 aria-hidden className="size-3.5" />{" "}
-                  <span className="sr-only sm:not-sr-only">Turn over</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handle.current?.reset()}
-                  className="inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 font-ui text-xs font-semibold text-paper/85 ring-1 ring-white/15 hover:bg-white/10 sm:px-3"
-                >
-                  <RotateCcw aria-hidden className="size-3.5" />{" "}
-                  <span className="sr-only sm:not-sr-only">Face me</span>
-                </button>
+                {shown === "3d" && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handle.current?.flip()}
+                      className="inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 font-ui text-xs font-semibold text-paper/85 ring-1 ring-white/15 hover:bg-white/10 sm:px-3"
+                    >
+                      <Repeat2 aria-hidden className="size-3.5" />{" "}
+                      <span className="sr-only sm:not-sr-only">Turn over</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handle.current?.reset()}
+                      className="inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 font-ui text-xs font-semibold text-paper/85 ring-1 ring-white/15 hover:bg-white/10 sm:px-3"
+                    >
+                      <RotateCcw aria-hidden className="size-3.5" />{" "}
+                      <span className="sr-only sm:not-sr-only">Face me</span>
+                    </button>
+                  </>
+                )}
                 <div
                   role="group"
                   aria-label="Zoom"
@@ -356,7 +371,9 @@ export function CertificateStudio({
                 <p className="ml-auto hidden text-xs text-paper/60 xl:block">
                   {zoom > 1
                     ? "Drag to look around · double-click to zoom out"
-                    : "Drag to turn it · scroll, pinch or double-click to zoom"}
+                    : shown === "flat"
+                      ? "Scroll, pinch or double-click to zoom"
+                      : "Drag to turn it · scroll, pinch or double-click to zoom"}
                 </p>
               </>
             )}
@@ -367,7 +384,7 @@ export function CertificateStudio({
               title={big ? "Exit full screen (Esc)" : "Full screen"}
               className={cn(
                 "inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 font-ui text-xs font-semibold text-paper/85 ring-1 ring-white/15 hover:bg-white/10 sm:px-3",
-                shown === "3d" && state === "ready"
+                shown === "flat" || state === "ready"
                   ? "ml-auto xl:ml-0"
                   : "ml-auto",
               )}
