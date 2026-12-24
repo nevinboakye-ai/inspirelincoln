@@ -43,7 +43,7 @@ export function NetworkIntro({ canMessage }: { canMessage: boolean }) {
           <m.div id={id} initial={SHUT} animate={OPEN} exit={SHUT} transition={EASE} className="relative overflow-hidden">
             <div className="border-t border-white/10 px-5 pb-5 pt-4 sm:px-7 sm:pb-6">
               <p className="max-w-2xl text-sm leading-relaxed text-paper/80 sm:text-base">
-                Everyone at INSPIRE is a medical student, so this is a rare chance to meet people on the same path as you from other medical schools. Make friends, swap details and stay in touch long after the day. Add a short bio and your LinkedIn so people can find you.
+                This is a rare chance to meet medical students on the same path as you from other medical schools, and the speakers, workshop leads and judges who made the day. Make friends, swap details and stay in touch long after the day. Add a short bio and your LinkedIn so people can find you.
               </p>
               {canMessage && (
                 <p className="mt-3 flex max-w-2xl items-start gap-2 text-sm leading-relaxed text-paper/80">

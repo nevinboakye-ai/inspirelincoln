@@ -23,6 +23,9 @@ import type {
   ManageRights,
 } from "@/components/admin/manage-person";
 import { isStaffOnly, submissionKindsFor } from "@/lib/accounts";
+import { getConferenceBundle } from "@/lib/data/content";
+import { speakerRoles } from "@/lib/speaker-roles";
+import { withProfessionals } from "@/lib/network-professionals";
 
 export const metadata: Metadata = {
   title: "Delegate network",
@@ -32,8 +35,8 @@ export const dynamic = "force-dynamic";
 
 export default async function NetworkPage() {
   const { profile, db } = await requireUser("/portal/network");
-  // Staff (speakers, workshop leads, judges) don't get the network list.
-  if (!profile.access.owner && isStaffOnly(profile.accountType, profile.extraTypes)) redirect("/portal");
+  // Speakers, workshop leads and judges are on the network too, and can see it.
+  const professional = isStaffOnly(profile.accountType, profile.extraTypes);
 
   const owner = profile.access.owner;
   const staff = profile.access.exec || profile.access.owner;
@@ -44,7 +47,7 @@ export default async function NetworkPage() {
     staff;
 
   // Fetch switches, directory, logos, and messaging contacts concurrently.
-  const [switches, { data, error }, logos, { data: contacts }] =
+  const [switches, { data, error }, logos, { data: contacts }, bundle, { data: links }] =
     await Promise.all([
       getSwitches(),
 
@@ -57,6 +60,13 @@ export default async function NetworkPage() {
       open
         ? db.rpc("dm_contacts")
         : Promise.resolve({ data: null }),
+
+      // The Speakers page, so every professional is on the network.
+      open ? getConferenceBundle() : Promise.resolve(null),
+
+      open
+        ? db.from("speakers").select("id, profile_id").eq("published", true)
+        : Promise.resolve({ data: null }),
     ]);
 
   // The network remains hidden until enabled by the owner.
@@ -66,19 +76,31 @@ export default async function NetworkPage() {
     redirect("/portal");
   }
 
-  const people = (data ?? []) as Delegate[];
+  const listed = (data ?? []) as Delegate[];
 
   // Sign delegate avatar URLs.
   const photos = await signAvatars(
     db,
-    people.map((p) => p.avatar_path)
+    listed.map((p) => p.avatar_path)
   );
 
-  for (const p of people) {
+  for (const p of listed) {
     p.avatar_url = p.avatar_path
       ? (photos.get(p.avatar_path) ?? null)
       : null;
   }
+
+  // Add the speakers, workshop leads, supporting staff and judges.
+  const linkedTo = new Map(
+    ((links ?? []) as { id: string; profile_id: string | null }[]).map((l) => [l.id, l.profile_id])
+  );
+  const people: Delegate[] = bundle && !error
+    ? withProfessionals(
+        listed,
+        bundle.speakers.map((s) => ({ ...s, profileId: linkedTo.get(s.id) ?? null })),
+        speakerRoles(bundle.speakers, bundle.sessions, bundle.workshops)
+      )
+    : listed;
 
   // Direct messaging permissions.
   // The database determines which delegates can be messaged.
@@ -107,8 +129,8 @@ export default async function NetworkPage() {
 
   if (Object.values(rights).some(Boolean)) {
     // Find roster entries for delegates who have not joined.
-    const listed =
-      people.some((p) => !p.joined) &&
+    const roster =
+      people.some((p) => !p.joined && p.id.startsWith("selected:")) &&
       can("review_accounts")
         ? (
             (
@@ -120,7 +142,7 @@ export default async function NetworkPage() {
         : [];
 
     const byHash = new Map(
-      listed.map((r) => [
+      roster.map((r) => [
         `selected:${createHash("md5")
           .update(r.email)
           .digest("hex")}`,
@@ -238,6 +260,7 @@ export default async function NetworkPage() {
                 instagram: profile.instagram,
                 networkShowEmail: profile.networkShowEmail,
                 email: profile.email,
+                professional,
                 publicOralListed: [profile.accountType, ...profile.extraTypes].some((t) => t === "oral_presenter" || t === "poster_presenter" || t === "oral_waitlist") ? profile.publicOralListed : undefined,
               }}
             />
