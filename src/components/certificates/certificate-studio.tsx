@@ -20,6 +20,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { trackContent } from "@/lib/metrics/track";
 import type { Certificate3DHandle, Shown, ViewerState } from "./certificate-3d";
 import { certificateArtUrl, type ArtSource } from "./load-art";
 import { ZoomPan } from "./zoom-pan";
@@ -220,6 +221,15 @@ export function CertificateStudio({
       certificateArtUrl(serial, layer, source).catch(() => {});
   }, [serial, source]);
 
+  // Counted for Release metrics: someone opening their own certificate, or
+  // a check on /verify. The database ignores the committee looking at
+  // someone else's.
+  const certShown = showing.certificate;
+  useEffect(() => {
+    if (!serial || admin || !certShown) return;
+    trackContent({ item: "certificate", action: viewOnly ? "verify" : "view", serial });
+  }, [serial, admin, certShown, viewOnly]);
+
   useEffect(() => {
     // Always opens in 3D, wherever the browser can draw it; flat is a tap
     // away but never remembered. Checked after the first render, as the
@@ -236,6 +246,7 @@ export function CertificateStudio({
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(cert.serial);
+      if (!admin) trackContent({ item: "certificate", action: "copy", serial: cert.serial });
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {}
@@ -600,6 +611,7 @@ export function CertificateStudio({
                 {cert.linkedIn && (
                   <a
                     href={cert.linkedIn}
+                    onClick={() => !admin && trackContent({ item: "certificate", action: "linkedin", serial: cert.serial })}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="tap inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-navy/15 px-5 font-ui text-sm font-semibold text-ink hover:border-navy/35"

@@ -209,6 +209,14 @@ Never commit secrets or paste the service role key anywhere public.
   the time or wording, send yourself a test, send it now or cancel it, and see what happened to
   recent ones. Setup file: `supabase/migrations/20270103000000_scheduled_emails.sql`. Needs
   `SUPABASE_SERVICE_ROLE_KEY` and `CRON_SECRET` (see below).
+- **Release metrics:** *Committee dashboard → Release metrics* (platform dashboard or certificate
+  managers) shows how the certificates and the post-conference booklet are used: who has opened,
+  downloaded or added their certificate to LinkedIn (with a list of people who haven't opened theirs),
+  how often certificates are checked on /verify and from where, booklet readers, PDF downloads, how
+  far people read page by page, devices and where readers come from. Counted without cookies like
+  page views, nothing while the booklet or certificates are switched off. Setup file:
+  `supabase/migrations/20270109000000_release_metrics.sql`; tests in
+  `supabase/tests/release-metrics.test.sql`.
 - **Programme:** set start/end times in settings to enable the precise countdown and calendar
   files. Add times, rooms and speakers to sessions as they are confirmed; untimed sessions are
   labelled provisional.

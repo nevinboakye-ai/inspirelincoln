@@ -1,15 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createPublicClient } from "@/lib/supabase/server";
+import { BOT, deviceOf } from "@/lib/metrics/request";
 
 export const dynamic = "force-dynamic";
-
-const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|headless|lighthouse|pingdom|monitor|curl|wget|python|axios|node-fetch|vercel/i;
-
-function device(ua: string) {
-  if (/ipad|tablet|kindle|silk|playbook|(android(?!.*mobile))/i.test(ua)) return "tablet";
-  if (/mobi|iphone|ipod|android|blackberry|opera mini|iemobile/i.test(ua)) return "mobile";
-  return "desktop";
-}
 
 /**
  * Records one anonymous page view (see public.record_page_view). The IP
@@ -37,7 +30,7 @@ export async function POST(req: NextRequest) {
   await db.rpc("record_page_view", {
     p_path: path,
     p_referrer: referrer,
-    p_device: device(ua),
+    p_device: deviceOf(ua),
     p_country: country && /^[A-Z]{2}$/.test(country) ? country : null,
     p_ident: `${ip}|${ua}`,
     p_signed_in: req.cookies.getAll().some((c) => /^sb-.+-auth-token(\.\d+)?$/.test(c.name)),

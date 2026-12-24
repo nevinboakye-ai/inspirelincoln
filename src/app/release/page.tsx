@@ -68,8 +68,8 @@ export default async function ReleasePage() {
               </p>
             </div>
             <a
-              href={`${m.base}/${m.pdf.name}`}
-              download
+              href="/release/download"
+              download={m.pdf.name}
               className="tap inline-flex min-h-12 items-center justify-center gap-2 rounded-[4px] bg-navy px-6 font-ui font-semibold text-paper hover:bg-navy-800"
             >
               <Download aria-hidden className="size-4" /> Download the PDF ({pdfMb} MB)
