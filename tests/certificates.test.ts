@@ -60,7 +60,7 @@ describe("what certificates say", () => {
     const pos = certificateWording(one([P("committee", { team: "executive_committee", position: "Treasurer" })]), ed);
     expect(pos.kicker).toBe("Treasurer");
     const team = certificateWording(one([P("committee", { team: "logistics_team" })]), ed);
-    expect(team.kicker).toBe("Supporting Committee · Logistics Team");
+    expect(team.kicker).toBe("Supporting Committee");
     expect(plain(team.body)).toContain("served on the Supporting Committee as a member of the Logistics Team");
     const officer = certificateWording(one([P("committee", { team: "logistics_team", position: "Logistics Officer" })], ["Logistics Officer"]), ed);
     expect(plain(officer.body)).toContain("served as Logistics Officer on the Supporting Committee");
