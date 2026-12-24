@@ -66,6 +66,25 @@ export const CERT_EMAIL_LEADS: { id: CertEmailLead; label: string }[] = [
   { id: "attendance", label: "Delegates" },
 ];
 
+export /**
+ * How the email greets them: by title and surname when their certificate
+ * carries a title ("Dear Dr Prayle", "Dear Professor O'Brien"), otherwise by
+ * first name.
+ */
+const certificateGreeting = (account: string | null, printed: string) => {
+  const titled = printed.trim().match(/^(dr|prof|professor|sir|dame)\.?\s+(.+)$/i);
+  if (titled) {
+    const t = titled[1].toLowerCase();
+    const title = t === "dr" ? "Dr" : t === "sir" ? "Sir" : t === "dame" ? "Dame" : "Professor";
+    const words = titled[2].trim().split(/\s+/);
+    // Sir and Dame go with the first name; everyone else with the surname.
+    return `${title} ${title === "Sir" || title === "Dame" ? words[0] : words[words.length - 1]}`;
+  }
+  const words = (account || printed).trim().split(/\s+/);
+  const titles = /^(dr|prof|professor|mr|mrs|ms|miss|mx|sir|dame)\.?$/i;
+  return words.find((w) => !titles.test(w)) ?? null;
+};
+
 const sorted = (certs: CertEmailCert[]) => [...certs].sort((a, b) => CERT_ORDER.indexOf(a.kind) - CERT_ORDER.indexOf(b.kind));
 
 function leadOf(c: CertEmailCert): CertEmailLead {
@@ -104,34 +123,34 @@ function thanks(c: CertEmailCert, ed: CertEdition, first: boolean, positions: st
       const p = prizeOf(d);
       const prize = p?.prize ?? "prize";
       if (p?.award === "highly_commended")
-        return `${first ? "Congratulations" : "And congratulations"} on being <strong>Highly Commended</strong> for the <strong>${escapeHtml(prize)}</strong> prize${title ? ` with ${q(title)}` : ""}. In a very strong field, the judges singled out your work, and we're delighted to recognise it with a Certificate of Achievement.`;
+        return `${first ? "Congratulations" : "And congratulations"} on being <strong>Highly Commended</strong> for the <strong>${escapeHtml(prize)}</strong> prize${title ? ` with ${q(title)}` : ""}. In a very strong field, the judges singled out your work, and we're absolutely delighted to recognise it with a Certificate of Achievement. You should be really proud.`;
       const won = p?.award === "winner" ? `winning the <strong>${escapeHtml(prize)}</strong> prize` : `being named <strong>${escapeHtml(p?.place ?? "a prize winner")}</strong> for the <strong>${escapeHtml(prize)}</strong> prize`;
-      return `${first ? "Congratulations" : "And congratulations"} on ${won}${title ? ` for ${q(title)}` : ""}. In a very strong field, your work stood out to the judges, and we're delighted to recognise it with a Certificate of Achievement.`;
+      return `${first ? "Congratulations" : "And congratulations"} on ${won}${title ? ` for ${q(title)}` : ""}. In a very strong field, your work stood out to the judges, and we're absolutely delighted to recognise it with a Certificate of Achievement. You should be really proud.`;
     }
     case "presentation_oral":
-      return `${also || "Thank you "}for presenting your research${title ? `, ${q(title)},` : ""} in the oral sessions. Sharing your work in front of peers, clinicians and judges takes real preparation and courage, and it's exactly what INSPIRE is for.`;
+      return `${also || "Thank you "}for presenting your research${title ? `, ${q(title)},` : ""} in the oral sessions. Sharing your work in front of peers, clinicians and judges takes real preparation and courage, and it's exactly what INSPIRE is for. It was a pleasure to have you on the programme.`;
     case "presentation_poster":
-      return `${also || "Thank you "}for presenting your poster${title ? `, ${q(title)}` : ""}. The poster sessions are where so many of the day's best conversations happen, and your work was part of that.`;
+      return `${also || "Thank you "}for presenting your poster${title ? `, ${q(title)}` : ""}. The poster sessions are where so many of the day's best conversations happen, and your work was a real part of that. We hope you enjoyed the conversations as much as we enjoyed having you there.`;
     case "keynote":
-      return `${also || "Thank you "}for delivering your keynote${title ? `, ${q(title)}` : ""}. Your talk helped set the tone for the day, and gave our delegates, many of them taking their first steps in research, a real sense of what's possible.`;
+      return `${also || "Thank you so much "}for delivering your keynote${title ? `, ${q(title)}` : ""}. Your talk helped set the tone for the whole day, and gave our delegates, many of them taking their first steps in research, a real sense of what's possible. It meant a great deal to all of us to have you with us.`;
     case "speaker":
-      return `${also || "Thank you "}for speaking at INSPIRE ${ed.year}. Giving your time to share your experience with the next generation of researchers means a great deal to our delegates, and to us.`;
+      return `${also || "Thank you so much "}for speaking at INSPIRE ${ed.year}. Giving your time to share your experience with the next generation of researchers means a great deal to our delegates, and to every one of us on the committee.`;
     case "workshop":
-      return `${also || "Thank you "}for designing and leading the workshop${title ? ` ${q(title)}` : ""}. Hands-on sessions like yours take a great deal of preparation, and they're some of the most valued parts of the day for our delegates.`;
+      return `${also || "Thank you so much "}for designing and leading the workshop${title ? ` ${q(title)}` : ""}. We know how much preparation a hands-on session takes, and workshops like yours are some of the most valued parts of the day for our delegates. We're truly grateful you gave your time and expertise to them.`;
     case "judge":
-      return `${also || "Thank you "}for judging at INSPIRE ${ed.year}. Your careful assessment, and the feedback you gave our presenters, help students grow as researchers and make the prizes mean something.`;
+      return `${also || "Thank you so much "}for judging at INSPIRE ${ed.year}. Your careful assessment, and the feedback you gave our presenters, help students grow as researchers and make the prizes mean something. We're very grateful for your time and generosity.`;
     case "committee": {
       const named = positions.length ? positions : d.position?.trim() ? [d.position.trim()] : [];
       const list = named.map((x) => `<strong>${escapeHtml(x)}</strong>`);
       const role = list.length ? `as ${list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : list[0]} on the ${isExec(d) ? "organising" : "supporting"} committee` : (TEAM[d.team ?? ""] ?? "on the organising committee");
       // The executive committee planned it for months; everyone else is thanked for their contribution.
       if (isExec(d))
-        return `${also || "Thank you "}for everything you did ${role}. INSPIRE ${ed.year} happened because of the months of planning you and the team put in, long before and long after the day itself.`;
-      return `${also || "Thank you "}for your contribution ${role}. The time and care you gave helped make INSPIRE ${ed.year} the day it was, and the whole committee is grateful for it.`;
+        return `${also || "Thank you "}for everything you did ${role}. INSPIRE ${ed.year} happened because of the months of planning you and the team put in, long before and long after the day itself. It has been a privilege to build it with you.`;
+      return `${also || "Thank you "}for your contribution ${role}. The time and care you gave helped make INSPIRE ${ed.year} the day it was, and the whole committee is so grateful for it.`;
     }
     case "attendance":
     default:
-      return cap(`${also || "thank you "}for joining us at ${escapeHtml(ed.venueName)} for INSPIRE ${ed.year}${ed.theme ? `: <em>${escapeHtml(ed.theme)}</em>` : ""}. We hope the keynotes, presentations and workshops sparked ideas you'll carry into your own work.`);
+      return cap(`${also || "thank you "}for joining us at ${escapeHtml(ed.venueName)} for INSPIRE ${ed.year}${ed.theme ? `: <em>${escapeHtml(ed.theme)}</em>` : ""}. It was lovely to have you with us, and we hope the keynotes, presentations and workshops sparked ideas you'll carry into your own work.`);
   }
 }
 
@@ -169,6 +188,7 @@ export function certificateEmail(input: CertEmailInput) {
     parts.push(c);
   }
   const w = certificateWording(input.cert, ed);
+  const pro = isProfessional(certs);
   const several = w.roles.length > 1;
 
   const paragraphs = [
@@ -220,15 +240,18 @@ export function certificateEmail(input: CertEmailInput) {
     ...(login ? [`If you have a couple of minutes, we'd be grateful for your thoughts in the ${link("/portal/after?form=1", "conference feedback")}. It helps us make INSPIRE ${ed.year + 1} even better.`] : []),
     ...(input.attached ? [] : [`If you haven't already, please fill in the ${link("/portal/after?form=1", "conference feedback")} and the short ${link("/portal/research/post", "questionnaire for the INSPIRE research study")}. Each takes a couple of minutes, and they help us make INSPIRE ${ed.year + 1} even better.`,
     ...(input.feedbackFirst ? [] : [`Photos from the day are in the ${link("/portal/gallery", "gallery")}, and you're welcome to add your own.`])]),
-    `We wish you a very happy holiday season and a restful break.`,
-    `With warm thanks,<br>${input.sender ? `${escapeHtml(input.sender)}<br>` : ""}On behalf of the INSPIRE Lincoln organising committee`,
+    pro
+      ? `It was a real privilege to have you with us, and we very much hope to welcome you back for INSPIRE ${ed.year + 1}.`
+      : `We hope to see you again at INSPIRE ${ed.year + 1}.`,
+    `From all of us on the committee, we wish you a very happy holiday season and a restful break.`,
+    `With warmest thanks,<br>${input.sender ? `${escapeHtml(input.sender)}<br>` : ""}On behalf of the INSPIRE Lincoln organising committee`,
   ];
 
   const e = renderEmail({
     siteUrl,
     preheader: input.attached ? `Your certificate from INSPIRE ${ed.year} is attached, ready to print and share.` : `Your certificate from INSPIRE ${ed.year} is ready to download, print and share.`,
     eyebrow: `INSPIRE ${ed.year} · Certificates`,
-    heading: lead === "award" ? "Congratulations, and thank you" : "Your certificate is ready",
+    heading: lead === "award" ? "Congratulations, and thank you" : input.firstName?.trim() ? `Thank you, ${input.firstName.trim()}` : "Thank you",
     paragraphs,
     checklist,
     details:
