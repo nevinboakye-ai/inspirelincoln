@@ -6,6 +6,11 @@
  * come once from /certificates/fonts.css and are reused for every drawing.
  */
 export type Layer = "colour" | "foil" | "back";
+/**
+ * Where it comes from: the holder's (or the committee's) own copy, or the
+ * public copy on the check page, which says "Verified copy" across it.
+ */
+export type ArtSource = "owner" | "verify";
 
 const FONTS_URL = "/certificates/fonts.css?v=2026-12-v7";
 let fonts: Promise<string> | null = null;
@@ -20,12 +25,17 @@ const loadFonts = () =>
 const art = new Map<string, Promise<string>>();
 
 /** An object URL for the drawing, kept for the life of the page. */
-export function certificateArtUrl(serial: string, layer: Layer = "colour"): Promise<string> {
-  const key = `${serial}:${layer}`;
+export function certificateArtUrl(serial: string, layer: Layer = "colour", source: ArtSource = "owner"): Promise<string> {
+  const base = source === "verify" ? "/verify" : "/certificates";
+  return artFrom(`${base}/${encodeURIComponent(serial)}/svg${layer === "colour" ? "" : `?layer=${layer}`}`);
+}
+
+function artFrom(url: string): Promise<string> {
+  const key = url;
   const hit = art.get(key);
   if (hit) return hit;
   const p = Promise.all([
-    fetch(`/certificates/${encodeURIComponent(serial)}/svg${layer === "colour" ? "" : `?layer=${layer}`}`, { credentials: "same-origin" }).then((r) =>
+    fetch(url, { credentials: "same-origin" }).then((r) =>
       r.ok ? r.text() : Promise.reject(new Error(`certificate ${r.status}`)),
     ),
     loadFonts(),
@@ -41,8 +51,8 @@ export function certificateArtUrl(serial: string, layer: Layer = "colour"): Prom
 }
 
 /** Loads a drawing as a decoded image, ready to paint. */
-export async function certificateImage(serial: string, layer: Layer = "colour"): Promise<HTMLImageElement> {
-  const url = await certificateArtUrl(serial, layer);
+export async function certificateImage(serial: string, layer: Layer = "colour", source: ArtSource = "owner"): Promise<HTMLImageElement> {
+  const url = await certificateArtUrl(serial, layer, source);
   const img = new Image();
   img.decoding = "async";
   img.src = url;

@@ -3,6 +3,7 @@ import { PageHero } from "@/components/layout/page-hero";
 import { certificateWording, conferenceName, formatCertDate, type CertEdition } from "@/lib/certificates/kinds";
 import type { Verification } from "@/lib/certificates/server";
 import { cn } from "@/lib/cn";
+import { CertificateStudio } from "./certificate-studio";
 
 /**
  * The public page that confirms a certificate is genuine: type the number
@@ -22,7 +23,7 @@ export function VerifyView({ entered, result, ed, invalid }: { entered: string; 
         }
         intro={`Every certificate from the ${conferenceName(ed.year)} carries its own number. Enter it to confirm the certificate is genuine.`}
       />
-      <div className="container-page max-w-3xl space-y-6 py-8 sm:py-12">
+      <div className={cn("container-page space-y-6 py-8 sm:py-12", result?.status === "valid" ? "max-w-4xl" : "max-w-3xl")}>
         <form action="/verify" method="get" className="rounded-2xl border border-navy/10 bg-white p-5 shadow-[var(--shadow-soft)] sm:p-6">
           <label htmlFor="n" className="block font-ui text-sm font-semibold text-ink">
             Certificate number
@@ -105,6 +106,16 @@ function Valid({ result, ed }: { result: Extract<Verification, { status: "valid"
           <h2 className="font-display text-xl leading-tight text-ink">Genuine certificate</h2>
           <p className="text-sm text-slate-700">Issued by INSPIRE Lincoln. Check the details match the certificate in front of you.</p>
         </div>
+      </div>
+      {/* The certificate itself, view only, to compare with the one in front of you. */}
+      <div className="border-b border-navy/[0.07] p-3 sm:p-4">
+        <CertificateStudio
+          source="verify"
+          items={[{ serial: result.serial, label: w.label, kicker: w.kicker, summary: w.summary, fileName: "", verifyUrl: "" }]}
+        />
+        <p className="mt-3 px-1 text-xs leading-relaxed text-slate-700 sm:text-sm">
+          The certificate exactly as issued, marked &ldquo;Verified copy&rdquo; so it can&apos;t stand in for the original, which only {result.name} has. Turn it over, zoom in to the fine print, or switch to flat.
+        </p>
       </div>
       <dl className="divide-y divide-navy/[0.07] px-5 sm:px-6">
         {rows.map(([k, v]) => (

@@ -102,6 +102,14 @@ describe("the certificate drawing", () => {
   });
 });
 
+describe("the copy on the check page", () => {
+  it("is marked as a verified copy across the sheet, and the printed one isn't", () => {
+    const c = { ...one([P("attendance")]), name: "A B", serial: "IL26-ATT-K7MQ-2XRPH" };
+    expect(renderCertificateSvg(c, ed, { watermark: "VERIFIED COPY · IL26-ATT-K7MQ-2XRPH" })).toContain("VERIFIED COPY · IL26-ATT-K7MQ-2XRPH");
+    expect(renderCertificateSvg(c, ed)).not.toContain("VERIFIED COPY");
+  });
+});
+
 describe("the certificate-ready email", () => {
   const base = { siteUrl: "https://inspirelincoln.uk", ed };
   const cert = (parts: CertPart[], serial: string | null = null, positions: string[] = []) => ({ parts, positions, serial });

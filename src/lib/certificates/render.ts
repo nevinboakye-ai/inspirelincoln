@@ -14,10 +14,13 @@ import { circlePath, fmt as f, guillocheFrame, rosette, roundedRect, scallop } f
  *   layer "back"    the reverse of the paper, seen when it's turned over in 3D
  *   fonts "embed"   carries its own fonts, for drawing in the browser
  *   fonts "none"    for the PDF, which embeds the same fonts itself
+ *   watermark       a line repeated across the whole sheet, for the copy
+ *                   shown on the public check page
  */
 export interface RenderOpts {
   layer?: "colour" | "foil" | "back";
   fonts?: "embed" | "none";
+  watermark?: string;
 }
 
 export const PAGE = { w: 297, h: 210 } as const;
@@ -465,6 +468,18 @@ export function renderCertificateSvg(cert: Pick<CertificateData, "parts" | "posi
   }
 
   // ---- Seal text, last, so it can use the measured fonts ------------------------------
+  // A copy for checking, not for printing: a line repeated diagonally
+  // across everything, signatures included.
+  if (opts.watermark && !foil) {
+    const line = ` ${opts.watermark} ·`.repeat(8);
+    const rows: string[] = [];
+    for (let y = -150; y <= H + 150; y += 21) {
+      const shift = ((y / 21) % 2) * 40;
+      rows.push(`<text x="${f(-160 - shift)}" y="${f(y)}" font-family="Inter SemiBold" font-size="5.2" letter-spacing="1.1">${esc(line)}</text>`);
+    }
+    parts.push(`<g transform="rotate(-24 ${cx} ${H / 2})" fill="${C.navy}" fill-opacity=".1" style="pointer-events:none">${rows.join("")}</g>`);
+  }
+
   let body = parts.join("\n");
   body = body.replace(/%%RING:(\w):([^%]+)%%/g, (_m, id: string, ring: string) => {
     if (foil) return "";
