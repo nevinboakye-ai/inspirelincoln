@@ -63,8 +63,10 @@ describe("what certificates say", () => {
     expect(team.kicker).toBe("Supporting Committee · Logistics Team");
     expect(plain(team.body)).toContain("served on the Supporting Committee as a member of the Logistics Team");
     const officer = certificateWording(one([P("committee", { team: "logistics_team", position: "Logistics Officer" })], ["Logistics Officer"]), ed);
-    expect(plain(officer.body)).toContain("served as Logistics Officer in the Logistics Team of the Supporting Committee");
-    expect(officer.kicker).toBe("Logistics Officer · Supporting Committee · Logistics Team");
+    expect(plain(officer.body)).toContain("served as Logistics Officer on the Supporting Committee");
+    expect(officer.kicker).toBe("Logistics Officer · Supporting Committee");
+    const lead = certificateWording(one([P("committee", { team: "academic_team" })], ["Events Coordinator"]), ed);
+    expect(plain(lead.body)).toContain("served as Events Coordinator in the Academic Team of the Supporting Committee");
     const exec = certificateWording(one([P("committee", { team: "vice_president" })], ["Vice President", "Academic Lead"]), ed);
     expect(plain(exec.body)).toContain("served as Vice President and Academic Lead on the organising committee");
     const support = certificateWording(one([P("committee", { team: "supporting_committee" })]), ed);
@@ -263,4 +265,37 @@ describe("the certificate-ready email", () => {
     expect(e.html).not.toContain("<b>x</b>");
     expect(e.html).not.toContain("<img src=x>");
   });
+});
+
+describe("nothing is said twice", () => {
+  const TEAMS = ["president", "vice_president", "executive_committee", "academic_team", "publicity_team", "finance_team", "logistics_team", "supporting_committee", undefined];
+  const POSITIONS = [[], ["Publicity Team"], ["Publicity Team Member"], ["Member of the Publicity Team"], ["publicity team"], ["Publicity Lead"], ["Head of Publicity"], ["Supporting Committee Member"], ["Supporting Committee"], ["Academic Team"], ["Academic Lead"], ["Finance Team"], ["Finance Officer"], ["Logistics Team"], ["Logistics Coordinator"], ["Executive Committee"], ["Organising Committee Member"], ["Vice President", "Academic Lead"], ["Publicity Lead", "Publicity Lead"], ["Treasurer"], ["Events Coordinator"]];
+  const OTHERS: CertPart[][] = [[], [P("attendance")], [P("presentation", { presentation: "poster", title: "Wearables in care" }, "p")], [P("judge")], [P("workshop", { title: "Suturing" }, "w")]];
+  // Any run of three or more words that appears twice, or a team or committee named twice.
+  const repeats = (text: string) => {
+    const w = text.toLowerCase().replace(/<[^>]+>/g, " ").split(/[^a-z0-9]+/).filter(Boolean);
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (let i = 0; i + 3 <= w.length; i++) {
+      const g = w.slice(i, i + 3).join(" ");
+      if (seen.has(g)) out.push(g);
+      seen.add(g);
+    }
+    for (const t of ["academic", "publicity", "finance", "logistics"]) if ((text.toLowerCase().match(new RegExp(`\\b${t}\\b`, "g")) ?? []).length > 1) out.push(t);
+    return out;
+  };
+  for (const team of TEAMS)
+    for (const positions of POSITIONS)
+      it(`${team ?? "no team"} with ${JSON.stringify(positions)}`, () => {
+        for (const extra of OTHERS) {
+          const parts = [P("committee", { team, position: positions[0] }), ...extra];
+          const w = certificateWording(one(parts, positions), ed);
+          expect(repeats(plain(w.body)), plain(w.body)).toEqual([]);
+          expect(repeats(w.kicker), w.kicker).toEqual([]);
+          const e = certificateEmail({ siteUrl: "https://inspirelincoln.uk", ed, firstName: "Sam", cert: { name: "Sam Lee", parts, positions, serial: "IL26-COM-AAAA-AAAAA" } });
+          const para = e.html.match(/for (?:your contribution|everything you did)[^.]*\./)?.[0] ?? "";
+          expect(para, e.html.slice(0, 400)).not.toBe("");
+          expect(repeats(para), para).toEqual([]);
+        }
+      });
 });

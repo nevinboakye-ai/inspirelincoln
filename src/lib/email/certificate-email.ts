@@ -1,6 +1,6 @@
 import { escapeHtml, renderEmail } from "./template";
 import type { LoginDetails } from "@/lib/accounts/login-details";
-import { CERT_ORDER, certificateWording, recognitionOf, signatoriesFor, supportTeamOf, isExecCommittee, cleanTitle, prizeOf, type CertDetail, type CertEdition, type CertKind, type CertPart } from "@/lib/certificates/kinds";
+import { CERT_ORDER, certificateWording, recognitionOf, signatoriesFor, committeeRole, isExecCommittee, cleanTitle, prizeOf, type CertDetail, type CertEdition, type CertKind, type CertPart } from "@/lib/certificates/kinds";
 
 /**
  * "Your certificate is ready": one email per person, written around what
@@ -142,9 +142,8 @@ function thanks(c: CertEmailCert, ed: CertEdition, first: boolean, positions: st
     case "judge":
       return `${also || "Thank you so much "}for judging at INSPIRE ${ed.year}. Your careful assessment, and the feedback you gave our presenters, help students grow as researchers and make the prizes mean something. We're very grateful for your time and generosity.`;
     case "committee": {
-      const named = positions.length ? positions : d.position?.trim() ? [d.position.trim()] : [];
+      const { positions: named, team } = committeeRole(d, positions.length ? positions : d.position?.trim() ? [d.position.trim()] : []);
       const list = named.map((x) => `<strong>${escapeHtml(x)}</strong>`);
-      const team = supportTeamOf(d);
       const as = list.length ? `as ${list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : list[0]}` : "";
       const role = isExec(d)
         ? as ? `${as} on the organising committee` : (TEAM[d.team ?? ""] ?? "on the organising committee")
