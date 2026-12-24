@@ -115,7 +115,7 @@ export default async function PortalHome({
   const { profile, db, user } = await requireUser("/portal");
   // Once the conference is over, My Hub becomes the post-conference hub. Same request as the layout, so this is already loaded.
   const after = await getPostConference(db, profile);
-  if (after.open && after.member && (after.done || profile.access.owner)) {
+  if (after.open && after.member && (after.unlocked || profile.access.owner)) {
     return (
       <div className="space-y-4">
         {sp.denied && <Notice tone="warning">You don&apos;t have access to that area.</Notice>}
@@ -468,7 +468,7 @@ export default async function PortalHome({
         </header>
       )}
 
-      {after.member && (after.done || profile.access.owner) && (
+      {after.member && (after.unlocked || profile.access.owner) && (
         <Link
           href="/portal/after"
           className="group relative isolate flex items-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-br from-navy to-navy-600 p-4 text-paper shadow-[var(--shadow-soft)] tap sm:p-5"
