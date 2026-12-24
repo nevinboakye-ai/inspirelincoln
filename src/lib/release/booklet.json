@@ -1,6 +1,6 @@
 {
-  "version": "7409648363",
-  "base": "/booklet/7409648363",
+  "version": "3256ac8f78",
+  "base": "/booklet/3256ac8f78",
   "pages": 54,
   "aspect": 1.41553,
   "thumb": {
@@ -14,7 +14,7 @@
   },
   "pdf": {
     "name": "INSPIRE-2026-Post-Conference-Booklet.pdf",
-    "bytes": 19396257
+    "bytes": 19394377
   },
   "contents": [
     {
