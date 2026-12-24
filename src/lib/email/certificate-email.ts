@@ -113,6 +113,14 @@ function leadOf(c: CertEmailCert): CertEmailLead {
   return c.kind;
 }
 
+/**
+ * Every group someone belongs to, by what they did on the day. Their email
+ * is written for one of them (the lead), and thanks them for the rest.
+ */
+export function certificateEmailGroups(certs: CertEmailCert[]): CertEmailLead[] {
+  return [...new Set(sorted(certs).map(leadOf))];
+}
+
 /** What the email leads with: the most distinctive part they played. */
 export function certificateEmailLead(certs: CertEmailCert[]): CertEmailLead {
   const first = sorted(certs)[0];

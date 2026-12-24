@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Award, BookOpen, Eye, Gift, KeyRound, Loader2, Lock, Paperclip, X } from "lucide-react";
-import { listCertificateRecipients, previewCertificateEmail, sendCertificateEmails, type CertEmailRow } from "@/app/admin/certificate-email-actions";
+import { AlertTriangle, Award, BookOpen, CheckCircle2, Eye, Gift, KeyRound, Loader2, Lock, Paperclip, X } from "lucide-react";
+import { listCertificateRecipients, previewCertificateEmail, sendCertificateEmails, type CertEmailMissing, type CertEmailRow } from "@/app/admin/certificate-email-actions";
 import type { ActionResult } from "@/app/portal/actions";
 import { ResultBanner } from "@/components/portal/profile-forms";
 import { Field, inputClass } from "@/components/forms/field";
@@ -24,6 +24,8 @@ export function CertificateEmailForm() {
   const [people, setPeople] = useState<CertEmailRow[] | null>(null);
   const [released, setReleased] = useState(false);
   const [booklet, setBooklet] = useState(false);
+  const [missing, setMissing] = useState<CertEmailMissing[]>([]);
+  const [notCheckedIn, setNotCheckedIn] = useState(0);
   const [loginAvailable, setLoginAvailable] = useState(true);
   const [withLogin, setWithLogin] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -43,6 +45,8 @@ export function CertificateEmailForm() {
       setPeople(r.ok ? r.people : []);
       setReleased(r.ok && r.released);
       setBooklet(r.ok && r.booklet);
+      setMissing(r.ok ? r.missing : []);
+      setNotCheckedIn(r.ok ? r.notCheckedIn : 0);
       setLoginAvailable(!r.ok || r.loginAvailable);
       setLoadError(r.ok ? null : r.error);
     });
@@ -53,12 +57,19 @@ export function CertificateEmailForm() {
 
   const all = useMemo(() => people ?? [], [people]);
   const groups = useMemo(() => {
-    const c = new Map<CertEmailLead, number>();
-    for (const p of all) c.set(p.lead, (c.get(p.lead) ?? 0) + 1);
-    return CERT_EMAIL_LEADS.filter((l) => c.has(l.id)).map((l) => ({ ...l, n: c.get(l.id)! }));
+    // Everyone in the group, whichever email they get: an oral presenter who
+    // won a prize counts as an oral presenter too (their email leads with the
+    // prize, and thanks them for the talk), so this matches the Certificates page.
+    const n = new Map<CertEmailLead, number>();
+    const led = new Map<CertEmailLead, number>();
+    for (const p of all) {
+      for (const g of p.groups) n.set(g, (n.get(g) ?? 0) + 1);
+      led.set(p.lead, (led.get(p.lead) ?? 0) + 1);
+    }
+    return CERT_EMAIL_LEADS.filter((l) => n.has(l.id)).map((l) => ({ ...l, n: n.get(l.id)!, led: led.get(l.id) ?? 0 }));
   }, [all]);
   const q = query.trim().toLowerCase();
-  const shown = all.filter((p) => (!lead || p.lead === lead) && (!q || [p.name, p.email].some((v) => v.toLowerCase().includes(q))));
+  const shown = all.filter((p) => (!lead || p.groups.includes(lead)) && (!q || [p.name, p.email].some((v) => v.toLowerCase().includes(q))));
   const sending = all.filter((p) => !excluded.has(p.email));
   const pros = sending.filter((p) => p.professional);
   const newAccounts = pros.filter((p) => p.noAccount).length;
@@ -120,6 +131,44 @@ export function CertificateEmailForm() {
         </p>
       )}
 
+      {people !== null && !loadError && (
+        <section aria-labelledby="cert-missing" className={cn("rounded-lg border p-4", missing.length ? "border-warning/30 bg-warning/[0.05]" : "border-success/25 bg-white")}>
+          <h3 id="cert-missing" className="flex items-center gap-2 font-semibold text-ink">
+            {missing.length ? <AlertTriangle aria-hidden className="size-4 text-warning" /> : <CheckCircle2 aria-hidden className="size-4 text-success" />}
+            {missing.length
+              ? `${missing.length} ${missing.length === 1 ? "person who was there won't" : "people who were there won't"} get this email`
+              : "Everyone who was there gets this email"}
+          </h3>
+          <p className="mt-1 text-sm text-slate-700">
+            Checked in, or a judge, speaker, workshop lead or committee member, who don&apos;t need checking in.
+            {notCheckedIn > 0 && ` ${notCheckedIn} ${notCheckedIn === 1 ? "person who registered wasn't" : "people who registered weren't"} checked in, so they have no certificate and aren't counted here.`}
+          </p>
+          {missing.length > 0 && (
+            <ul className="mt-3 divide-y divide-navy/5 rounded-md border border-navy/10 bg-white">
+              {missing.map((m) => (
+                <li key={m.name + m.reason} className="px-3 py-2 text-sm">
+                  <p className="font-medium text-ink">
+                    {m.name}
+                    {m.groups.length > 0 && <span className="font-normal text-slate"> · {m.groups.map((g) => LEAD_LABEL[g]).join(", ")}</span>}
+                  </p>
+                  <p className="text-slate-700">
+                    {m.reason}
+                    {m.fix === "certificates" && (
+                      <>
+                        {" "}
+                        <Link href="/admin/certificates" className="font-semibold text-electric-600 underline">
+                          Certificates
+                        </Link>
+                      </>
+                    )}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
       {groups.length > 0 && (
         <fieldset>
           <legend className="mb-2 text-sm font-semibold text-ink">Each group&apos;s email is written for them. Choose one to see it.</legend>
@@ -143,12 +192,17 @@ export function CertificateEmailForm() {
                   <span className="text-slate-700">
                     {g.n} {g.n === 1 ? "person" : "people"}
                   </span>
+                  {g.led < g.n && (
+                    <span className="mt-0.5 block text-xs text-slate">
+                      {g.n - g.led} also {g.n - g.led === 1 ? "has" : "have"} another part, so their email leads with that and thanks them for this too
+                    </span>
+                  )}
                 </span>
                 {previewing === g.id ? <Loader2 aria-hidden className="size-4 animate-spin text-slate" /> : <Eye aria-hidden className="size-4 text-electric-600" />}
               </button>
             ))}
           </div>
-          <p className="mt-2 text-xs text-slate-700">People with more than one part (a presenter who also judged, say) are thanked for both, and every certificate they have is listed.</p>
+          <p className="mt-2 text-xs text-slate-700">Each person gets one email, counted in every group they&apos;re in. People with more than one part (a presenter who also judged, say) are thanked for both, and every certificate they have is listed.</p>
         </fieldset>
       )}
 
