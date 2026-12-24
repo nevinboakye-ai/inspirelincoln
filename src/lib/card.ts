@@ -98,6 +98,8 @@ export const initials = (n: string | null) =>
   (n ?? "")
     .split(/\s+/)
     .filter(Boolean)
+    // "Dr Will English" is WE, not DW.
+    .filter((w, i, all) => !(i < all.length - 1 && /^(dr|prof|professor|mr|mrs|ms|miss|mx|sir)\.?$/i.test(w)))
     .slice(0, 2)
     .map((w) => w[0]!.toUpperCase())
     .join("") || "?";

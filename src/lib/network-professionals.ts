@@ -1,6 +1,20 @@
 import type { AccountType } from "@/lib/types";
 import { COMMITTEE_TYPES, GUEST_TYPES } from "@/lib/accounts";
 import { nameKey, SPEAKER_ROLE_ONE, type SpeakerRoles } from "@/lib/speaker-roles";
+import { PROFESSIONAL_TITLES } from "@/content/professional-titles";
+
+const TITLE = /^(dr|prof|professor|mr|mrs|ms|miss|mx|sir)\.?\s/i;
+
+/**
+ * A professional's name with their title: the Speakers page's own if it has
+ * one, otherwise the booklet's. Left as it is when neither has one.
+ */
+export function withTitle(name: string, speakerName?: string | null): string {
+  if (TITLE.test(name.trim())) return name.trim();
+  if (speakerName && TITLE.test(speakerName.trim())) return speakerName.trim();
+  const t = PROFESSIONAL_TITLES[nameKey(name)];
+  return t ? `${t} ${name.trim()}` : name.trim();
+}
 
 /** The parts of a network entry this needs. Matches `Delegate` in the network directory. */
 export type NetworkPerson = {
@@ -83,6 +97,7 @@ export function withProfessionals(people: NetworkPerson[], speakers: SpeakerEntr
       match.institution ||= s.institution;
       match.bio ||= s.bio;
       match.speaker_slug = s.slug;
+      match.full_name = withTitle(match.full_name, s.fullName);
       if (!match.avatar_url && !match.avatar_path) match.avatar_url = s.portraitUrl;
       match.pro_label = labelFor(r, rolesOf(match).includes("judge"));
       continue;
@@ -90,7 +105,7 @@ export function withProfessionals(people: NetworkPerson[], speakers: SpeakerEntr
     if (match) continue;
     added.push({
       id: `speaker:${s.slug}`,
-      full_name: s.fullName,
+      full_name: withTitle(s.fullName),
       institution: s.institution,
       year_of_study: null,
       account_type: "speaker",
@@ -111,10 +126,13 @@ export function withProfessionals(people: NetworkPerson[], speakers: SpeakerEntr
 
   // Judges and speakers with an account but no Speakers page entry still get a label.
   for (const p of people) {
-    if (p.pro_label || !isProfessional(p)) continue;
+    if (!isProfessional(p)) continue;
+    p.full_name = withTitle(p.full_name);
+    if (p.pro_label) continue;
     const judge = rolesOf(p).includes("judge");
     p.pro_label = [rolesOf(p).includes("speaker") ? "Speaker" : null, judge ? "Judge" : null].filter(Boolean).join(" · ");
   }
 
-  return [...people, ...added].sort((a, b) => a.full_name.toLowerCase().localeCompare(b.full_name.toLowerCase()));
+  // Sorted by name, titles aside, so the doctors and professors aren't bunched together.
+  return [...people, ...added].sort((a, b) => nameKey(a.full_name).localeCompare(nameKey(b.full_name)));
 }
