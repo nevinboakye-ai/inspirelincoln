@@ -42,8 +42,11 @@ export default async function ReleasePage() {
   }
 
   const pdfMb = (m.pdf.bytes / 1e6).toFixed(0);
+  // One wrapper at the top of the page: on a client-side visit, Next.js scrolls the
+  // page's first element into view, and without this it picked the certificate
+  // section below the reader, so the page opened scrolled down past the booklet.
   return (
-    <>
+    <div className="relative">
       <link rel="preload" as="image" href={`${m.base}/thumbs.webp`} fetchPriority="high" />
       <link rel="preload" as="image" href={`${m.base}/m/01.webp`} fetchPriority="high" />
       <h1 className="sr-only">INSPIRE 2026 post-conference booklet</h1>
@@ -74,6 +77,6 @@ export default async function ReleasePage() {
           </section>
         </div>
       </div>
-    </>
+    </div>
   );
 }
