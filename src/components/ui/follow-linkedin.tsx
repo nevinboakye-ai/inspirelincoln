@@ -7,7 +7,7 @@ const NEW_TAB = <span className="sr-only"> (opens LinkedIn in a new tab)</span>;
 
 /**
  * A prompt to follow the INSPIRE society's LinkedIn page.
- * - banner: a full-width band, for public pages (the homepage, Contact).
+ * - banner: one slim strip, for public pages (the homepage, Contact).
  * - row: one row in a list of links, as in "Stay in touch" on My Hub.
  * - note: a quiet line, for pages where LinkedIn already comes up (certificates).
  */
@@ -47,24 +47,21 @@ export function FollowLinkedIn({ variant, className }: { variant: "banner" | "ro
   }
 
   return (
-    <div className={cn("relative isolate flex flex-col gap-4 overflow-hidden rounded-3xl bg-[#0a66c2] p-5 text-white sm:flex-row sm:items-center sm:gap-6 sm:p-7", className)}>
-      <LinkedInMark className="pointer-events-none absolute -bottom-10 -right-6 -z-10 size-44 text-white/10" />
-      <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white text-[#0a66c2]">
-        <LinkedInMark className="size-6" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <h2 className="font-display text-2xl font-normal leading-tight sm:text-3xl">Follow INSPIRE on LinkedIn</h2>
-        <p className="mt-1 text-sm text-white/85 sm:text-base">Be the first to hear about next year&apos;s conference, research opportunities and news from the society.</p>
-      </div>
-      <a
-        href={LINKEDIN_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="tap inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-white px-6 font-ui text-sm font-semibold text-[#0a66c2] hover:bg-white/90"
-      >
-        Follow us <ArrowUpRight aria-hidden className="size-4" />
+    <a
+      href={LINKEDIN_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={cn("group flex min-h-14 items-center gap-3 rounded-2xl border border-navy/10 bg-white px-4 py-2.5 hover:border-navy/25", className)}
+    >
+      <LinkedInMark className="size-5 shrink-0 text-[#0a66c2]" />
+      <span className="min-w-0 flex-1 text-sm text-slate-700">
+        <span className="font-semibold text-ink">Follow INSPIRE on LinkedIn</span>
+        <span className="hidden sm:inline"> for next year&apos;s dates, research opportunities and news.</span>
         {NEW_TAB}
-      </a>
-    </div>
+      </span>
+      <span className="inline-flex shrink-0 items-center gap-1 font-ui text-sm font-semibold text-electric-600">
+        Follow <ArrowUpRight aria-hidden className="size-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+      </span>
+    </a>
   );
 }
