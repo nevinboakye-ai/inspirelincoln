@@ -14,7 +14,7 @@ export function temporaryPassword() {
 
 export type LoginDetails =
   /** A new account, or one whose owner hasn't chosen a password yet: a fresh temporary password. */
-  | { kind: "temporary"; email: string; password: string }
+  | { kind: "temporary"; email: string; password: string; /** The account was made just now, rather than already theirs. */ isNew?: boolean }
   /** They have chosen their own password, so it's left alone. */
   | { kind: "existing"; email: string };
 
@@ -54,7 +54,7 @@ export async function prepareLogins(people: { email: string; joined: boolean; ac
         app_metadata: { must_change_password: true },
         user_metadata: { account_type: p.account_type ?? "delegate", created_by_committee: true },
       });
-      if (!error) out.set(email, { kind: "temporary", email, password });
+      if (!error) out.set(email, { kind: "temporary", email, password, isNew: true });
       else if (/already/i.test(error.message)) out.set(email, { kind: "existing", email });
       else console.error("Could not create account for a selected delegate:", error.status, error.code);
       continue;
@@ -99,7 +99,7 @@ export async function createAccountFor(p: { email: string; fullName: string; acc
     app_metadata: { must_change_password: true },
     user_metadata: { full_name: p.fullName, account_type: p.accountType, created_by_committee: true },
   });
-  if (!error && data.user) return { userId: data.user.id, login: { kind: "temporary", email, password } };
+  if (!error && data.user) return { userId: data.user.id, login: { kind: "temporary", email, password, isNew: true } };
   if (error && /already/i.test(error.message)) return { userId: null, login: { kind: "existing", email } };
   console.error("Could not create an account for a certificate holder:", error?.status, error?.code);
   return null;
