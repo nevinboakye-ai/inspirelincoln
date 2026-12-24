@@ -269,7 +269,7 @@ export function CertificateStudio({
             "isolate overflow-hidden bg-midnight text-paper",
             big
               ? "fixed inset-0 z-[80] flex flex-col pb-[env(safe-area-inset-bottom)]"
-              : "relative flex flex-col rounded-2xl shadow-[var(--shadow-soft)]",
+              : "relative flex flex-col rounded-2xl shadow-[var(--shadow-soft)] lg:self-start",
           )}
         >
           <div
@@ -344,12 +344,12 @@ export function CertificateStudio({
                   big
                     ? "min-h-0 flex-1"
                     : cn(
-                        cardOnly
-                          ? "aspect-[4/5] sm:aspect-[16/10]"
+                        // One size whatever is switched on, so switching
+                        // never resizes the stage mid-glide.
+                        hasCard
+                          ? "aspect-square sm:aspect-[16/10]"
                           : "aspect-[4/3] sm:aspect-[16/10]",
-                        // Beside the panel, fill the stage to its height.
-                        !viewOnly &&
-                          "lg:aspect-auto lg:min-h-[27rem] lg:flex-1",
+                        !viewOnly && "lg:aspect-auto lg:h-[35rem]",
                       ),
                 )}
               >

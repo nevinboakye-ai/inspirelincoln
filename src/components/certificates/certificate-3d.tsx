@@ -299,10 +299,17 @@ export function Certificate3D({
     stageG.add(sheet);
     const cardG = new Group();
     stageG.add(cardG);
-    // Materials, so each can fade in and out.
+    // Materials, so each can fade in and out. They're made see-through
+    // from the start: switching a material to see-through later changes its
+    // shader, so it would stay solid until rebuilt and then pop out. Depth
+    // is still written, so the back of the sheet never shows through its
+    // front halfway through a fade.
     const certMats: Material[] = [];
-    // o: its own opacity; alpha: it has see-through parts of its own (the strap's fade).
-    const cardMats: { m: Material; o: number; alpha?: boolean }[] = [];
+    // o: its own opacity at full presence.
+    const cardMats: { m: Material; o: number }[] = [];
+    const fadeable = (...ms: Material[]) => {
+      for (const m of ms) m.transparent = true;
+    };
     let certReady: Promise<void> = Promise.resolve();
     let cardReady: Promise<void> = Promise.resolve();
 
@@ -313,11 +320,7 @@ export function Certificate3D({
     const pos = { cx: lay.cert.x, kx: lay.card.x, ky: lay.card.y, kz: lay.card.z, krz: lay.card.rz };
     const fit = { ...lay.fit };
     const fade = (p: number, mats: Material[]) => {
-      for (const m of mats) {
-        m.transparent = p < 0.999;
-        m.opacity = p;
-        m.depthWrite = p > 0.5;
-      }
+      for (const m of mats) m.opacity = p;
     };
     const place = () => {
       sheet.position.set(pos.cx, 0, 0);
@@ -328,8 +331,7 @@ export function Certificate3D({
       cardG.rotation.z = pos.krz;
       cardG.visible = pres.card > 0.002;
       cardG.scale.setScalar(0.9 + 0.1 * pres.card);
-      for (const { m, o, alpha } of cardMats) {
-        m.transparent = Boolean(alpha) || o < 1 || pres.card < 0.999;
+      for (const { m, o } of cardMats) {
         m.opacity = o * pres.card;
       }
     };
@@ -357,6 +359,8 @@ export function Certificate3D({
       fitCamera();
       placeCamera();
       camera.updateProjectionMatrix();
+      // Resizing clears the canvas: draw straight away, so there's never a blank frame.
+      renderer.render(scene, camera);
       wake();
     };
     const ro = new ResizeObserver(resize);
@@ -863,6 +867,7 @@ export function Certificate3D({
         }
         geo.computeVertexNormals();
         sheet.add(new Mesh(geo, [edgeMat, edgeMat, edgeMat, edgeMat, frontMat, backMat]));
+        fadeable(frontMat, backMat, edgeMat);
         certMats.push(frontMat, backMat, edgeMat);
         place();
         certDone();
@@ -1014,7 +1019,8 @@ export function Certificate3D({
         const tab = new Mesh(new BoxGeometry(0.0042, 0.0075, 0.0014), metal);
         tab.position.set(0, top - 0.0025, 0.00075);
         cardG.add(clipBody, ring, tab);
-        cardMats.push({ m: strapMat, o: 1, alpha: true }, { m: metal, o: 1 });
+        fadeable(metal);
+        cardMats.push({ m: strapMat, o: 1 }, { m: metal, o: 1 });
         cleanups.push(() => {
           strapGeo.dispose();
           strapTex.dispose();
@@ -1049,6 +1055,7 @@ export function Certificate3D({
           geos.push(holo.geometry);
           cardMats.push({ m: holo.material as Material, o: 0.3 });
         }
+        fadeable(frontMat, backMat, edgeMat, stripe.material as Material);
         for (const m of [frontMat, backMat, edgeMat, stripe.material as Material]) cardMats.push({ m, o: 1 });
         place();
         cleanups.push(() => {
