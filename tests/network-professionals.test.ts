@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isProfessional, withProfessionals, type NetworkPerson, type SpeakerEntry } from "@/lib/network-professionals";
+import { isProfessional, withProfessionals, withTitle, type NetworkPerson, type SpeakerEntry } from "@/lib/network-professionals";
 import type { SpeakerRoles } from "@/lib/speaker-roles";
 
 const person = (o: Partial<NetworkPerson>): NetworkPerson => ({
@@ -53,5 +53,18 @@ describe("withProfessionals", () => {
     const out = withProfessionals([vp], [speaker({ id: "s3", slug: "vic", fullName: "Dr Vic Rae" })], roles);
     expect(out).toHaveLength(1);
     expect(isProfessional(out[0])).toBe(false);
+  });
+
+  it("gives professionals their titles", () => {
+    const judge = person({ id: "w", full_name: "Will English", account_type: "judge", roles: ["judge"] });
+    const linked = person({ id: "u", full_name: "Andrew Prayle", account_type: "speaker", roles: ["speaker"] });
+    const student = person({ id: "d", full_name: "Will English", account_type: "delegate" });
+    const out = withProfessionals([judge, linked, student], [speaker({ id: "s2", slug: "ap", fullName: "Dr Andrew Prayle", profileId: "u" })], roles);
+    expect(out.find((p) => p.id === "w")!.full_name).toBe("Dr Will English");
+    expect(out.find((p) => p.id === "u")!.full_name).toBe("Dr Andrew Prayle");
+    expect(out.find((p) => p.id === "d")!.full_name).toBe("Will English");
+    expect(withTitle("Professor Bob Norman")).toBe("Professor Bob Norman");
+    expect(withTitle("Justin S. Bice")).toBe("Dr Justin S. Bice");
+    expect(withTitle("Sam Nobody")).toBe("Sam Nobody");
   });
 });
