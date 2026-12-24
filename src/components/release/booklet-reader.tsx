@@ -331,7 +331,8 @@ export function BookletReader({ manifest: m }: { manifest: BookletManifest }) {
       </div>
 
       {/* Bottom bar */}
-      <div className="relative z-10 flex items-center gap-2 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 sm:gap-3 sm:px-5">
+      {/* Leaves room on the left for the site owner's floating eye, which sat on the slider. */}
+      <div className="relative z-10 flex items-center gap-2 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 sm:gap-3 sm:px-5 [:root[data-view-as-launcher]_&]:pl-[4.75rem] lg:[:root[data-view-as-launcher]_&]:pl-[5.5rem]">
         <Scrubber m={m} page={pages[0] ?? 0} onGo={goTo} />
         {phase !== "flat" && (
           <div className="flex items-center gap-1">

@@ -620,21 +620,37 @@ export class Flipbook {
     });
   }
 
+  /**
+   * The picture drawn onto a canvas of exactly the size it was made at, for the GPU.
+   * iPhone Safari can send a picture to WebGL at a different size from the one it
+   * reports, which showed only the top left of a page, stretched to fill it (the cover
+   * lost its right side and its bottom lines). A canvas has one size, so it can't.
+   */
+  private toCanvas(img: HTMLImageElement, w: number, h: number) {
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const g = c.getContext("2d");
+    if (!g) throw new Error("No 2D canvas");
+    g.drawImage(img, 0, 0, w, h);
+    return c;
+  }
+
   private async loadAtlas() {
     try {
       const img = await this.loadImage(`${this.m.base}/thumbs.webp`);
       if (this.disposed) return;
-      const atlas = new Texture(img);
+      const { w, h, cols } = this.m.thumb;
+      const rows = Math.ceil(this.m.pages / cols);
+      const W = w * cols;
+      const H = h * rows;
+      const atlas = new Texture(this.toCanvas(img, W, H));
       atlas.colorSpace = SRGBColorSpace;
       atlas.generateMipmaps = false;
       atlas.minFilter = LinearFilter;
       atlas.magFilter = LinearFilter;
       atlas.needsUpdate = true;
       this.atlas = atlas;
-      const { w, h, cols } = this.m.thumb;
-      const rows = Math.ceil(this.m.pages / cols);
-      const W = w * cols;
-      const H = h * rows;
       for (let p = 0; p < this.m.pages; p++) {
         // Each page's own corner of the contact sheet, one source on the GPU.
         const t = atlas.clone();
@@ -715,7 +731,8 @@ export class Flipbook {
     try {
       const img = await this.loadImage(this.url(page, tier), urgent ? "high" : "low");
       if (this.disposed) return;
-      const tex = new Texture(img);
+      const pw = this.m.sizes[tier];
+      const tex = new Texture(this.toCanvas(img, pw, Math.round(pw * this.PH)));
       tex.colorSpace = SRGBColorSpace;
       tex.anisotropy = this.maxAniso;
       tex.minFilter = LinearMipmapLinearFilter;
