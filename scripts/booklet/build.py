@@ -68,7 +68,7 @@ def lighter_pdf(src: Path, out: Path, tmp: Path):
 
 
 def contents(text_page2: str):
-    """The contents page: 'Welcome ..... 3' lines."""
+    """The contents page: 'Welcome ..... 4' lines."""
     out = []
     for line in text_page2.splitlines():
         m = re.match(r"^\s*(\S.*?\S)\s{2,}(\d{1,3})\s*$", line)
@@ -116,7 +116,11 @@ def main():
             lines = [l for l in lines if l and not re.search(r"P\s*O\s*S\s*T\s*-\s*C\s*O\s*N\s*F\s*E\s*R\s*E\s*N\s*C\s*E\s+R\s*E\s*C\s*O\s*R\s*D|REF\.\s*IL26", l)]
             texts.append("\n".join(lines))
         (out / "text.json").write_text(json.dumps(texts, ensure_ascii=False, separators=(",", ":")))
-        toc_src = subprocess.run(["pdftotext", "-f", "2", "-l", "2", "-layout", "-enc", "UTF-8", str(src), "-"], check=True, capture_output=True, text=True).stdout
+        # The contents page is near the front (page 2, or 3 when it is a two-page spread):
+        # use whichever early page has the most "Title ..... N" lines.
+        toc_src = max((subprocess.run(["pdftotext", "-f", str(k), "-l", str(k), "-layout", "-enc", "UTF-8", str(src), "-"],
+                                      check=True, capture_output=True, text=True).stdout for k in range(2, min(n, 4) + 1)),
+                      key=lambda t: len(contents(t)))
 
         print("Making the lighter PDF…")
         kept = lighter_pdf(src, out / PDF_NAME, tmp)
