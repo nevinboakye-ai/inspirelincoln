@@ -62,7 +62,7 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
   const presenter = Boolean(kind);
   const firstName = profile.fullName?.split(" ")[0] ?? null;
 
-  const [{ edition, workshops }, switches, photos, research] = await Promise.all([getConferenceBundle(), getSwitches(), loadGallery(db), getMyResearch(db, profile)]);
+  const [{ edition, workshops }, switches, photos, research] = await Promise.all([getConferenceBundle(), getSwitches(), loadGallery(db, 3), getMyResearch(db, profile)]);
   const showPeople = profile.access.owner || switches.delegate_card;
   const ed = edition.id;
 
@@ -157,7 +157,7 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
     },
     kind && talk?.title && { key: "talk", icon: Presentation, tone: "text-gold-700", big: kind === "slides" ? "Talk" : "Poster", label: "You presented", sub: talk.title },
     showPeople && { key: "people", icon: Users, tone: "text-sky", big: String(people.length), label: people.length === 1 ? "Person met" : "People met", sub: people.length ? "Saved from their Delegate Cards" : "Scan a card to save someone", href: "/portal/people" },
-    { key: "photos", icon: Images, tone: "text-coral", big: String(photos.length), label: photos.length === 1 ? "Photo shared" : "Photos shared", sub: "In the gallery so far", href: "/portal/gallery" },
+    { key: "photos", icon: Images, tone: "text-coral", big: String(photos.total ?? photos.length), label: (photos.total ?? photos.length) === 1 ? "Photo shared" : "Photos shared", sub: "In the gallery so far", href: "/portal/gallery" },
   ].filter(Boolean) as { key: string; icon: LucideIcon; tone: string; big: string; label: string; sub: string; href?: string }[];
 
   const can = profile.access.can;
