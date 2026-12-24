@@ -110,6 +110,15 @@ select pg_temp.expect(pg_temp.mine() ->> 'name' = 'Prof Kay Note', 'staff are na
 select pg_temp.expect(pg_temp.mine() -> 'parts' -> 0 -> 'detail' ->> 'keynote' = 'true', 'marked as a keynote');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a3');
 select pg_temp.expect(pg_temp.parts() like 'workshop:%', 'workshop lead found from the facilitator line');
+-- Titles (needs 20270102000000_certificate_titles.sql): a name chosen without one takes the Speakers page's.
+select public.set_my_certificate_name('Wendy Lead');
+select pg_temp.expect(pg_temp.mine() ->> 'name' = 'Dr Wendy Lead', 'a speaker''s title is kept when they leave it out');
+select public.set_my_certificate_name('Professor Wendy Lead');
+select pg_temp.expect(pg_temp.mine() ->> 'name' = 'Professor Wendy Lead', 'a title they chose is kept');
+select public.set_my_certificate_name('');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
+select pg_temp.expect(pg_temp.mine() ->> 'name' = 'Jo Judge', 'nobody gets a title the website doesn''t give them');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a3');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
 select pg_temp.expect(pg_temp.parts() = 'judge', 'judges get theirs without being scanned in');
 

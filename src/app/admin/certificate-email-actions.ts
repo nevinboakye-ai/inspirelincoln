@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAccess } from "@/lib/auth";
 import { sendBatch, sendEmail } from "@/lib/email/resend";
-import { certificateEmail, certificateEmailLead, isProfessional, type CertEmailCertificate, type CertEmailLead } from "@/lib/email/certificate-email";
+import { certificateEmail, certificateEmailLead, certificateGreeting, isProfessional, type CertEmailCertificate, type CertEmailLead } from "@/lib/email/certificate-email";
 import { createAccountFor, loginDetailsAvailable, prepareLogins, type LoginDetails } from "@/lib/accounts/login-details";
 import { getCertEdition, getCertificatesBoard } from "@/lib/certificates/server";
 import { renderCertificatePdf } from "@/lib/certificates/pdf";
@@ -53,11 +53,6 @@ function senderLine(profile: { fullName: string | null; accountType: AccountType
   return [profile.fullName, role].filter(Boolean).join(", ");
 }
 
-const firstNameOf = (account: string | null, printed: string) => {
-  const words = (account || printed).trim().split(/\s+/);
-  const titles = /^(dr|prof|professor|mr|mrs|ms|miss|mx|sir|dame)\.?$/i;
-  return words.find((w) => !titles.test(w)) ?? null;
-};
 
 /** Everyone with an issued certificate and an email address, one entry each. */
 async function audience() {
@@ -78,7 +73,7 @@ async function audience() {
     people.set(email, {
       email,
       name: r.name,
-      firstName: firstNameOf(r.accountName, r.name),
+      firstName: certificateGreeting(r.accountName, r.name),
       roles: r.roles,
       cert: { parts: r.parts, positions: r.positions, serial: r.serial },
       print: { parts: r.parts, positions: r.positions, name: r.name, serial: r.serial, issuedAt: r.issuedAt },

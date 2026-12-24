@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkChar, checkSerial, normaliseSerial } from "@/lib/certificates/serial";
 import { certificateFileName, certificateWording, type CertEdition, type CertPart } from "@/lib/certificates/kinds";
-import { certificateEmail, certificateEmailLead, isProfessional } from "@/lib/email/certificate-email";
+import { certificateEmail, certificateEmailLead, certificateGreeting, isProfessional } from "@/lib/email/certificate-email";
 import { renderCertificateSvg } from "@/lib/certificates/render";
 
 const ed: CertEdition = { year: 2026, theme: "Digital Health: From Innovation to Evidence", date: "2026-11-21", venueName: "Lincoln Medical School", venueInstitution: "University of Lincoln" };
@@ -160,6 +160,17 @@ describe("the certificate-ready email", () => {
     expect(e.html).toContain("https://inspirelincoln.uk/verify/IL26-WSL-AAAA-AAAAA");
     for (const page of ["/portal/after", "/portal/certificates", "/portal/gallery", "/portal/research"]) expect(e.html).not.toContain(page);
     expect(e.html).not.toContain("My Hub");
+  });
+  it("greets people by their title where they have one", () => {
+    expect(certificateGreeting(null, "Dr Andrew Prayle")).toBe("Dr Prayle");
+    expect(certificateGreeting("David O'Brien", "Professor David O'Brien")).toBe("Professor O'Brien");
+    expect(certificateGreeting(null, "Prof Danny McLaughlin")).toBe("Professor McLaughlin");
+    expect(certificateGreeting(null, "Dr Justin S. Bice")).toBe("Dr Bice");
+    expect(certificateGreeting("Amara Okafor", "Amara Okafor")).toBe("Amara");
+    const e = certificateEmail({ ...base, firstName: "Dr Prayle", cert: cert([P("workshop", { title: "Suturing" })]) });
+    expect(e.html).toContain("Dear Dr Prayle");
+    expect(e.html).toContain("Thank you, Dr Prayle");
+    expect(e.html).toContain("welcome you back for INSPIRE 2027");
   });
   it("escapes names and notes", () => {
     const e = certificateEmail({ ...base, firstName: "<b>x</b>", note: "<img src=x>", cert: cert([P("attendance")]) });
