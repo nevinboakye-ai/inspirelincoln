@@ -360,6 +360,7 @@ export function CertificateStudio({
                       source={source}
                       serial={cert?.serial ?? null}
                       card={hasCard}
+                      cardYear={card?.year}
                       show={showing}
                       label={
                         cardOnly || !cert
