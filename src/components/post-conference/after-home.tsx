@@ -8,6 +8,7 @@ import {
   Clock,
   FlaskConical,
   Gauge,
+  IdCard,
   Images,
   LayoutDashboard,
   MessageCircle,
@@ -97,7 +98,7 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
   });
   const talk = sub as { title: string | null; status: string } | null;
   const people = (contacts as { contact_id: string; card: { full_name?: string | null; avatar_path?: string | null } | null }[] | null) ?? [];
-  const faces = people.slice(0, 5);
+  const faces = people.slice(0, 4);
   const faceUrls = faces.length ? await signAvatars(db, faces.map((p) => p.card?.avatar_path ?? null)) : new Map<string, string | null>();
   const keen = interest === true;
   const uploaded = ((myPhotos as unknown[] | null) ?? []).length;
@@ -107,6 +108,9 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
   const studyOpen = research.eligible && research.settings.enabled && (research.decision !== "declined" || research.canJoin);
   const year = edition.year;
   const certificates = switches.certificates;
+  // Their Delegate Card stays theirs after the day, to keep with the certificate.
+  const hasCard = profile.accountStatus === "approved" && Boolean(profile.cardCode) && showPeople;
+  const tiles = Number(hasCard) + Number(!certificates) + 1 + Number(presenter);
 
   // The to-do list after the day, in the order people tend to do them.
   const todo: { label: string; detail?: string; done: boolean; href: string | null; soon?: boolean; icon: LucideIcon; tone: string }[] = [
@@ -267,20 +271,20 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
               {recap.slice(0, 4).map((r) => {
                 const body = (
                   <>
-                    <r.icon aria-hidden className={cn("size-5", r.tone)} />
-                    <p className="mt-3 font-display text-4xl leading-none text-ink">{r.big}</p>
-                    <p className="mt-1 font-semibold text-ink">{r.label}</p>
+                    <r.icon aria-hidden className={cn("size-4 sm:size-5", r.tone)} />
+                    <p className="mt-2 font-display text-3xl leading-none text-ink sm:mt-3 sm:text-4xl">{r.big}</p>
+                    <p className="mt-1 text-sm font-semibold text-ink sm:text-base">{r.label}</p>
                     <p className="mt-0.5 line-clamp-2 text-xs text-slate-700">{r.sub}</p>
                   </>
                 );
                 return (
-                  <li key={r.key} className="w-[11.5rem] shrink-0 snap-start sm:w-auto">
+                  <li key={r.key} className="w-[9.25rem] shrink-0 snap-start scroll-ml-5 sm:w-auto">
                     {r.href ? (
-                      <Link href={r.href} className="tap block h-full rounded-2xl border border-navy/10 bg-white p-4 transition-colors hover:border-navy/25">
+                      <Link href={r.href} className="tap block h-full rounded-2xl border border-navy/10 bg-white p-3 transition-colors hover:border-navy/25 sm:p-4">
                         {body}
                       </Link>
                     ) : (
-                      <div className="h-full rounded-2xl border border-navy/10 bg-white p-4">{body}</div>
+                      <div className="h-full rounded-2xl border border-navy/10 bg-white p-3 sm:p-4">{body}</div>
                     )}
                   </li>
                 );
@@ -289,8 +293,9 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
           </section>
         </HubItem>
 
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_21rem] xl:items-start">
-          <div className="min-w-0 space-y-5">
+        {/* Two columns from laptop width: what to do and keep on the left, what's next and people on the right. */}
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_21rem]">
+          <div className="flex min-w-0 flex-col gap-5">
             {/* After the day: what's left, ticked off as it's done. */}
             <HubItem>
               <section aria-labelledby="after-todo-h" className="app-card overflow-hidden">
@@ -346,16 +351,23 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
             <HubItem>
               <section aria-labelledby="coming-h">
                 <h2 id="coming-h" className="mb-2 px-1 font-ui text-xs font-semibold uppercase tracking-[0.16em] text-slate">
-                  Coming to your hub
+                  Keepsakes and what&apos;s coming
                 </h2>
-                <div className={cn("grid gap-3 sm:grid-cols-2", presenter && "lg:grid-cols-3")}>
-                  <Coming
-                    icon={Award}
-                    tone="tone-gold"
-                    title={certificates ? "Your certificates" : "Certificate"}
-                    body={certificates ? "Ready to download, print and add to LinkedIn." : `Attendance${presenter ? " and presentation" : ""}, ready for your portfolio.`}
-                    href={certificates ? "/portal/certificates" : undefined}
-                  />
+                <div className={cn("grid gap-3 sm:grid-cols-2", tiles > 2 && tiles !== 4 && "xl:grid-cols-3")}>
+                  {hasCard && (
+                    <Coming
+                      icon={IdCard}
+                      tone="tone-navy"
+                      title="Your Delegate Card"
+                      body="Turn it round in 3D, save it as a picture or print it."
+                      href="/portal/certificates?view=card"
+                      badge="Keepsake"
+                    />
+                  )}
+                  {/* Once certificates are out, the banner at the top has them. */}
+                  {!certificates && (
+                    <Coming icon={Award} tone="tone-gold" title="Certificate" body={`Attendance${presenter ? " and presentation" : ""}, ready for your portfolio.`} />
+                  )}
                   <Coming icon={BookOpen} tone="tone-plum" title="Conference booklet" body="Abstracts, prize winners and highlights in one place." />
                   {presenter && (
                     <Coming
@@ -369,35 +381,40 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
                 </div>
               </section>
             </HubItem>
+            {(announcements as unknown[] | null)?.length ? (
+              <HubItem>
+                <HubAnnouncements items={announcements as Parameters<typeof HubAnnouncements>[0]["items"]} />
+              </HubItem>
+            ) : null}
+
           </div>
 
-          <div className="min-w-0 space-y-5">
+          <div className="flex min-w-0 flex-col gap-5">
             {/* Start your own research: the study first, then talk to us. */}
             <HubItem>
-              <section aria-labelledby="own-research-h" className={cn("relative isolate overflow-hidden rounded-2xl p-5 text-paper", keen ? "bg-gradient-to-br from-plum to-navy" : "bg-gradient-to-br from-navy to-navy-600")}>
+              <section aria-labelledby="own-research-h" className={cn("relative isolate overflow-hidden rounded-2xl p-4 text-paper sm:p-5", keen ? "bg-gradient-to-br from-plum to-navy" : "bg-gradient-to-br from-navy to-navy-600")}>
                 <span aria-hidden className="hub-orb -right-12 -top-16 size-48 bg-gold/30" />
-                <span className="icon-chip bg-white/10 text-gold-300 ring-1 ring-white/15">
-                  <FlaskConical aria-hidden className="size-5" />
-                </span>
-                <p className="mt-3 font-ui text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-gold-300">{keen ? "You asked us to get in touch" : "What's next for you"}</p>
-                <h2 id="own-research-h" className="mt-1 font-display text-2xl leading-tight">
+                <p className="flex items-center gap-1.5 font-ui text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-gold-300">
+                  <FlaskConical aria-hidden className="size-3.5" /> {keen ? "You asked us to get in touch" : "What's next for you"}
+                </p>
+                <h2 id="own-research-h" className="mt-1.5 font-display text-xl leading-tight sm:text-2xl">
                   Start your own research with INSPIRE
                 </h2>
-                <p className="mt-2 text-sm text-paper/80">
+                <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-paper/80 sm:mt-2 sm:text-sm">
                   {keen
                     ? "Thank you. The committee will be in touch. Meanwhile, take part in the INSPIRE study to see how a real project runs, and send us your idea."
                     : "Got an idea? Take part in the INSPIRE study to see how a real project runs, then get in touch and we'll help you get started."}
                 </p>
-                <div className="mt-4 grid gap-2">
+                <div className="mt-3 grid gap-2 sm:mt-4">
                   {studyOpen && (
                     <Link
                       href={postDue ? "/portal/research/post" : "/portal/research"}
-                      className="tap inline-flex min-h-12 items-center justify-between gap-2 rounded-xl bg-white px-4 font-ui text-sm font-semibold text-ink"
+                      className="tap inline-flex min-h-11 items-center justify-between gap-2 rounded-xl bg-white px-4 font-ui text-sm font-semibold text-ink sm:min-h-12"
                     >
                       {postDue ? "Do the post-conference study" : "The INSPIRE research study"} <ArrowRight aria-hidden className="size-4" />
                     </Link>
                   )}
-                  <Link href="/portal/enquiries?topic=research" className="tap inline-flex min-h-12 items-center justify-between gap-2 rounded-xl bg-white/10 px-4 font-ui text-sm font-semibold ring-1 ring-white/20 hover:bg-white/15">
+                  <Link href="/portal/enquiries?topic=research" className="tap inline-flex min-h-11 items-center justify-between gap-2 rounded-xl bg-white/10 px-4 font-ui text-sm font-semibold ring-1 ring-white/20 hover:bg-white/15 sm:min-h-12">
                     Get in touch about your research <MessagesSquare aria-hidden className="size-4" />
                   </Link>
                 </div>
@@ -433,7 +450,7 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
                         </span>
                       )}
                       <span className="min-w-0 flex-1 text-sm font-semibold text-ink">
-                        People I&apos;ve met
+                        <span className="block whitespace-nowrap">People I&apos;ve met</span>
                         <span className="block text-xs font-normal text-slate-700">{people.length ? `${people.length} saved` : "Nobody saved yet"}</span>
                       </span>
                       <ArrowRight aria-hidden className="size-4 shrink-0 text-electric-600" />
@@ -451,44 +468,38 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
               </section>
             </HubItem>
 
-            {(announcements as unknown[] | null)?.length ? (
-              <HubItem>
-                <HubAnnouncements items={announcements as Parameters<typeof HubAnnouncements>[0]["items"]} />
-              </HubItem>
-            ) : null}
-
-            {(can.manage_platform || profile.access.committee) && (
-              <HubItem>
-                <div className="grid gap-2">
-                  {profile.access.committee && (
-                    <Link href="/admin" className="group flex items-center gap-3 tap rounded-2xl bg-gradient-to-br from-navy to-navy-600 px-4 py-3.5 text-paper">
-                      <LayoutDashboard aria-hidden className="size-5 shrink-0 text-cyan" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-semibold leading-snug">Committee dashboard</span>
-                        <span className="block truncate text-xs text-paper/70">Feedback, photos, accounts and the website</span>
-                      </span>
-                      <ArrowRight aria-hidden className="size-4 shrink-0 transition-transform group-hover:translate-x-1" />
-                    </Link>
-                  )}
-                  {can.manage_platform && (
-                    <Link href="/admin/platform" className="group flex items-center gap-3 tap rounded-2xl border border-cyan/40 bg-midnight px-4 py-3.5 text-paper">
-                      <Gauge aria-hidden className="size-5 shrink-0 text-cyan" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-semibold leading-snug">Platform dashboard</span>
-                        <span className="block truncate text-xs text-paper/70">Switches, access, accounts</span>
-                      </span>
-                      <ArrowRight aria-hidden className="size-4 shrink-0 transition-transform group-hover:translate-x-1" />
-                    </Link>
-                  )}
-                </div>
-              </HubItem>
-            )}
           </div>
         </div>
 
+        {(can.manage_platform || profile.access.committee) && (
+          <HubItem>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {profile.access.committee && (
+                <Link href="/admin" className="group flex items-center gap-3 tap rounded-2xl bg-gradient-to-br from-navy to-navy-600 px-4 py-3.5 text-paper">
+                  <LayoutDashboard aria-hidden className="size-5 shrink-0 text-cyan" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold leading-snug">Committee dashboard</span>
+                    <span className="block truncate text-xs text-paper/70">Feedback, photos, accounts and the website</span>
+                  </span>
+                  <ArrowRight aria-hidden className="size-4 shrink-0 transition-transform group-hover:translate-x-1" />
+                </Link>
+              )}
+              {can.manage_platform && (
+                <Link href="/admin/platform" className="group flex items-center gap-3 tap rounded-2xl border border-cyan/40 bg-midnight px-4 py-3.5 text-paper">
+                  <Gauge aria-hidden className="size-5 shrink-0 text-cyan" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold leading-snug">Platform dashboard</span>
+                    <span className="block truncate text-xs text-paper/70">Switches, access, accounts</span>
+                  </span>
+                  <ArrowRight aria-hidden className="size-4 shrink-0 transition-transform group-hover:translate-x-1" />
+                </Link>
+              )}
+            </div>
+          </HubItem>
+        )}
         <HubItem>
-          <p className="flex items-center justify-center gap-2 py-2 text-center font-display text-lg text-slate-700">
-            <Sparkles aria-hidden className="size-4 text-gold-600" /> Thank you for being part of INSPIRE {year}.
+          <p className="text-balance py-2 text-center font-display text-base text-slate-700 sm:text-lg">
+            <Sparkles aria-hidden className="mr-1.5 inline size-4 -translate-y-px text-gold-600" />Thank you for being part of INSPIRE {year}.
           </p>
         </HubItem>
       </HubStagger>
@@ -496,7 +507,7 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
   );
 }
 
-function Coming({ icon: Icon, tone, title, body, href }: { icon: LucideIcon; tone: string; title: string; body: string; href?: string }) {
+function Coming({ icon: Icon, tone, title, body, href, badge = "Ready" }: { icon: LucideIcon; tone: string; title: string; body: string; href?: string; badge?: string }) {
   const inner = (
     <>
       <div className="flex items-center justify-between gap-2">
@@ -504,23 +515,23 @@ function Coming({ icon: Icon, tone, title, body, href }: { icon: LucideIcon; ton
           <Icon aria-hidden className="size-4" />
         </span>
         {href ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2.5 py-0.5 font-ui text-[0.68rem] font-semibold uppercase tracking-wider text-success">Ready</span>
+          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-success/10 px-2.5 py-0.5 font-ui text-[0.68rem] font-semibold uppercase tracking-wider text-success">{badge}</span>
         ) : (
-          <span className="inline-flex items-center gap-1 rounded-full bg-paper-200 px-2.5 py-0.5 font-ui text-[0.68rem] font-semibold uppercase tracking-wider text-slate-700">
-            <Clock aria-hidden className="size-3" /> Coming soon
+          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-paper-200 px-2.5 py-0.5 font-ui text-[0.68rem] font-semibold uppercase tracking-wider text-slate-700">
+            <Clock aria-hidden className="size-3" /> Soon
           </span>
         )}
       </div>
-      <h3 className="mt-3 font-display text-lg leading-tight text-ink">{title}</h3>
+      <h3 className="mt-2.5 font-display text-lg leading-tight text-ink sm:mt-3">{title}</h3>
       <p className="mt-1 text-sm text-slate-700">{body}</p>
     </>
   );
   return href ? (
-    <Link href={href} className="tap block rounded-2xl border border-navy/10 bg-white p-4 hover:border-navy/25">
+    <Link href={href} className="tap block h-full rounded-2xl border border-navy/10 bg-white p-3.5 hover:border-navy/25 sm:p-4">
       {inner}
     </Link>
   ) : (
-    <div className="rounded-2xl border border-dashed border-navy/15 bg-white/60 p-4">{inner}</div>
+    <div className="h-full rounded-2xl border border-dashed border-navy/15 bg-white/60 p-3.5 sm:p-4">{inner}</div>
   );
 }
 

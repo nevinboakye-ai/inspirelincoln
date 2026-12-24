@@ -19,7 +19,7 @@ import { requireUser } from "@/lib/auth";
 import { signAvatar } from "@/lib/avatar";
 import { getLogoMap } from "@/lib/university-logos-server";
 import { uniKey } from "@/lib/university-logos";
-import { PRESENTING, cardPath, formatCode, sortedRoles } from "@/lib/card";
+import { cardPath, formatCode } from "@/lib/card";
 import { SITE_URL } from "@/lib/site";
 import { getSwitches } from "@/lib/switches";
 import { getConferenceBundle, getSponsors } from "@/lib/data/content";
@@ -30,7 +30,8 @@ import { Notice } from "@/components/ui/notice";
 import { SavedAgenda } from "@/components/portal/saved-agenda";
 import { HubAnnouncements, HubChecklist } from "@/components/portal/hub-sections";
 import { Lanyard } from "@/components/portal/lanyard";
-import { isGoldCard, type LanyardTone } from "@/lib/lanyard-tone";
+import { isGoldCard } from "@/lib/lanyard-tone";
+import { lanyardRoles } from "@/lib/delegate-card/server";
 import { Countdown, HubItem, HubStagger } from "@/components/portal/hub-motion";
 import { MaskRise } from "@/components/motion/effects";
 import { AttendanceCard, type AttendanceAnswer } from "@/components/portal/attendance-card";
@@ -47,17 +48,15 @@ import { WorkshopRanking, type RankPlace, type RankWorkshop } from "@/components
 import { closingTimePassed, loadWorkshopChoices, rankingIsOpen } from "@/lib/workshops/choices";
 import {
   ACCOUNT_STATUS_LABEL,
-  ACCOUNT_TYPE_LABEL,
   SUBMISSION_LABEL,
   SUBMISSION_STATUS_LABEL,
   hasRole,
   presenterKindOf,
   rolesLabel,
   rolesOf,
-  EXEC_TYPES,
   isStaffOnly,
 } from "@/lib/accounts";
-import type { AccountType, SubmissionStatus } from "@/lib/types";
+import type { SubmissionStatus } from "@/lib/types";
 import { getMyResearch, needsDecision } from "@/lib/research/server";
 import { STAGE_LABEL } from "@/lib/research/instrument";
 import { formatWhen, windowOf } from "@/lib/research/schedule";
@@ -97,25 +96,6 @@ function Card({
       <div className="mt-3">{children}</div>
     </section>
   );
-}
-
-const TONE: Partial<Record<AccountType, LanyardTone>> = { delegate: "delegate", poster_presenter: "poster", oral_presenter: "oral", oral_waitlist: "waitlist", speaker: "guest", judge: "guest" };
-
-/**
- * Every role for the lanyard, most senior first. Presenters and the oral
- * waiting list don't also show "Delegate". With a single committee role,
- * their committee position (for example "Head of Logistics") reads better
- * than the team name.
- */
-function lanyardRoles(p: { accountType: AccountType; extraTypes: AccountType[]; committeePosition: string | null }) {
-  const all = rolesOf(p.accountType, p.extraTypes);
-  const presenting = all.some((t) => PRESENTING.has(t));
-  const roles = sortedRoles(all).filter((t) => !(t === "delegate" && presenting));
-  const committee = roles.filter((t) => !TONE[t]);
-  return roles.map((t) => ({
-    label: !TONE[t] && committee.length === 1 && p.committeePosition ? p.committeePosition : ACCOUNT_TYPE_LABEL[t],
-    tone: TONE[t] ?? ((EXEC_TYPES.includes(t) ? "executive" : "committee") as LanyardTone),
-  }));
 }
 
 const linkBtn =

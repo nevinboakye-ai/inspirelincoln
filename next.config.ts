@@ -23,6 +23,7 @@ const nextConfig: NextConfig = {
     "/certificates/[serial]/pdf": ["./src/lib/certificates/assets/**/*"],
     "/certificates/[serial]/svg": ["./src/lib/certificates/assets/**/*"],
     "/certificates/fonts.css": ["./src/lib/certificates/assets/**/*"],
+    "/portal/certificates/card": ["./src/lib/certificates/assets/**/*", "./public/brand/conference-mark-*.png", "./public/universities/**/*"],
   },
   // PDFKit reads its own font metrics from disk.
   serverExternalPackages: ["pdfkit", "svg-to-pdfkit", "fontkit"],

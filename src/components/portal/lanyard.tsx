@@ -56,7 +56,18 @@ export interface LanyardProps {
   previewNote?: string | null;
   /** Sponsors printed small on the back of the card. */
   sponsors?: Pick<Sponsor, "id" | "name" | "logoUrl">[];
+  /**
+   * After the conference: the card as a keepsake, worded for looking back
+   * ("Attended INSPIRE Lincoln 2026") rather than for the day itself.
+   */
+  keepsake?: boolean;
+  /** "dark" when the card hangs on a dark stage, so the controls below it read. */
+  surface?: "light" | "dark";
 }
+
+/** The line above the name. */
+const eyebrowOf = (p: Pick<LanyardProps, "year" | "keepsake" | "checkedIn">) =>
+  !p.keepsake ? `Congratulations! You're attending INSPIRE Lincoln ${p.year}` : p.checkedIn ? `Attended INSPIRE Lincoln ${p.year}` : `INSPIRE Lincoln ${p.year} · Delegate Card`;
 
 type Side = "front" | "back";
 
@@ -263,14 +274,17 @@ export function Lanyard(p: LanyardProps) {
         type="button"
         onClick={flip}
         aria-pressed={facing === "back"}
-        className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full border border-navy/15 bg-white px-5 font-ui text-sm font-semibold text-ink shadow-sm transition-colors hover:border-navy/35"
+        className={cn(
+          "mt-4 inline-flex min-h-11 items-center gap-2 rounded-full px-5 font-ui text-sm font-semibold shadow-sm transition-colors",
+          p.surface === "dark" ? "bg-white/10 text-paper ring-1 ring-white/20 hover:bg-white/15" : "border border-navy/15 bg-white text-ink hover:border-navy/35",
+        )}
       >
         <RotateCw aria-hidden className={cn("size-4 transition-transform duration-500", facing === "back" && "rotate-180")} />
         {facing === "back" ? "Show the front" : p.qr ? "Show my QR code" : "Turn the card over"}
       </button>
-      <p className="mt-1.5 text-xs text-slate-700">Or drag the card, or tap it, to turn it round.</p>
+      <p className={cn("mt-1.5 text-xs", p.surface === "dark" ? "text-paper/60" : "text-slate-700")}>Or drag the card, or tap it, to turn it round.</p>
       {p.previewHref && (
-        <Link href={p.previewHref} className="mt-1 inline-flex min-h-11 items-center gap-1.5 font-ui text-sm font-semibold text-electric-600 underline-offset-4 hover:underline">
+        <Link href={p.previewHref} className={cn("mt-1 inline-flex min-h-11 items-center gap-1.5 font-ui text-sm font-semibold underline-offset-4 hover:underline", p.surface === "dark" ? "text-cyan" : "text-electric-600")}>
           <Eye aria-hidden className="size-4" /> See what people see when they scan it
         </Link>
       )}
@@ -297,7 +311,7 @@ function Face({ hidden, back, children, className }: { hidden: boolean; back?: b
   );
 }
 
-function Front({ year, name, detail, photo, uniLogo, roles, dateLabel, venue, countdown, long, hidden, sheen }: LanyardProps & { long: boolean; hidden: boolean; sheen: ReturnType<typeof useMotionTemplate> | null }) {
+function Front({ year, name, detail, photo, uniLogo, roles, dateLabel, venue, countdown, keepsake, checkedIn, long, hidden, sheen }: LanyardProps & { long: boolean; hidden: boolean; sheen: ReturnType<typeof useMotionTemplate> | null }) {
   const gold = isGoldCard(roles);
   return (
     <Face hidden={hidden} className="bg-ivory text-ink ring-1 ring-black/5">
@@ -316,7 +330,7 @@ function Front({ year, name, detail, photo, uniLogo, roles, dateLabel, venue, co
       <div aria-hidden className="lanyard-foil h-1.5" />
       <div className="px-6 pt-5">
         <p className="font-ui text-[0.62rem] font-semibold uppercase leading-relaxed tracking-[0.18em] text-gold-700">
-          Congratulations! You&apos;re attending INSPIRE Lincoln {year}
+          {eyebrowOf({ year, keepsake, checkedIn })}
         </p>
         <div className="mt-3 flex items-center gap-4">
           <div className="min-w-0 flex-1">
@@ -355,7 +369,7 @@ function Front({ year, name, detail, photo, uniLogo, roles, dateLabel, venue, co
   );
 }
 
-function Back({ year, qr, reference, checkedIn, shared = true, sponsors = [], roles, hidden }: LanyardProps & { hidden: boolean }) {
+function Back({ year, qr, reference, checkedIn, shared = true, sponsors = [], roles, keepsake, hidden }: LanyardProps & { hidden: boolean }) {
   const gold = isGoldCard(roles);
   // On the committee's gold card, text that is pale on navy turns navy.
   const t = (navy: string, onGold: string) => (gold ? onGold : navy);
@@ -364,7 +378,7 @@ function Back({ year, qr, reference, checkedIn, shared = true, sponsors = [], ro
       <div aria-hidden className={cn("lanyard-grid pointer-events-none absolute inset-0", gold ? "opacity-[0.08] invert" : "opacity-[0.12]")} />
       <div className="relative flex h-full flex-col items-center px-6 pb-6 pt-11 text-center">
         <p className={cn("font-ui text-[0.62rem] font-semibold uppercase tracking-[0.24em]", t("text-gold", "text-midnight"))}>Scan me · INSPIRE {year}</p>
-        <p className={cn("mt-1.5 text-[0.7rem] leading-snug", t("text-paper/65", "text-midnight/70"))}>To connect, and to check in on the day</p>
+        <p className={cn("mt-1.5 text-[0.7rem] leading-snug", t("text-paper/65", "text-midnight/70"))}>{keepsake ? "To see this card and connect" : "To connect, and to check in on the day"}</p>
         {qr ? (
           <>
             <div className={cn("relative mt-4", sponsors.length ? "mt-3 w-[66%]" : "w-[80%]")}>
@@ -377,7 +391,11 @@ function Back({ year, qr, reference, checkedIn, shared = true, sponsors = [], ro
             </div>
             {reference && <p className={cn("mt-3 font-mono text-xs tracking-[0.16em]", t("text-paper/75", "text-midnight/80"))}>{reference}</p>}
             <p className={cn("mt-auto text-[0.8rem] leading-snug", t("text-paper/85", "text-midnight/90"))}>
-              {checkedIn
+              {keepsake
+                ? checkedIn
+                  ? `Checked in at INSPIRE Lincoln ${year}. Thank you for being part of the day.`
+                  : `Your card from INSPIRE Lincoln ${year}. Scan to see it and connect.`
+                : checkedIn
                 ? "You're checked in. Enjoy the conference."
                 : shared
                   ? "Delegates scan this to see your card and save you. Show it at registration to check in."

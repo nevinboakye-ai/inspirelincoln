@@ -687,3 +687,10 @@ function renderBack(cert: Pick<CertificateData, "parts" | "positions" | "name" |
 }
 
 const conferenceNameFor = (ed: CertEdition) => `INSPIRE Lincoln ${ed.year} National Medical Research Conference`;
+
+/**
+ * The text tools, for other keepsakes drawn the same way (the Delegate Card):
+ * measured with the certificate's own fonts and, inside drawing() with fonts
+ * "outline", every letter a shape.
+ */
+export const svgText = { measure, baseline, text, drawing, glyphDefs: () => glyphDefs(), esc };
