@@ -25,6 +25,8 @@ import {
   Scene,
   Shape,
   ShapeGeometry,
+  DoubleSide,
+  TorusGeometry,
   type Material,
   Vector3,
   WebGLRenderer,
@@ -63,8 +65,54 @@ function layoutFor(show: Shown) {
     const shift = -(left + right) / 2;
     return { cert: { x: shift }, card: { x: W / 2 - overlap + CW / 2 + shift, y: -0.022, z: 0.01, rz: -0.045 }, fit: { w: right - left, h: H + 0.012 } };
   }
-  if (show.card) return { cert: { x: -0.04 }, card: { x: 0, y: 0, z: 0.004, rz: 0 }, fit: { w: CW, h: CH } };
+  // Alone, the card hangs a little low so its strap shows above it.
+  if (show.card) return { cert: { x: -0.04 }, card: { x: 0, y: -0.034, z: 0.004, rz: 0 }, fit: { w: CW, h: CH + 0.07 } };
   return { cert: { x: 0 }, card: { x: W / 2 + 0.02, y: -0.022, z: 0.01, rz: -0.045 }, fit: { w: W, h: H } };
+}
+
+/**
+ * One side of the INSPIRE lanyard strap: navy ribbon with gold edges and
+ * "INSPIRE 2026" woven along it, fading out towards the top.
+ */
+function strapCanvas(year: number) {
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 1536;
+  const g = c.getContext("2d")!;
+  const ribbon = g.createLinearGradient(0, 0, c.width, 0);
+  ribbon.addColorStop(0, "#13264a");
+  ribbon.addColorStop(0.5, "#1f3a66");
+  ribbon.addColorStop(1, "#13264a");
+  g.fillStyle = ribbon;
+  g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = "#d4af5a";
+  g.fillRect(6, 0, 5, c.height);
+  g.fillRect(c.width - 11, 0, 5, c.height);
+  // The words, running up the strap.
+  const font = getComputedStyle(document.body).fontFamily || "sans-serif";
+  g.save();
+  g.translate(c.width / 2, c.height);
+  g.rotate(-Math.PI / 2);
+  g.fillStyle = "#e6c97f";
+  g.font = `700 50px ${font}`;
+  g.textBaseline = "middle";
+  const phrase = `INSPIRE ${year}  ·  `;
+  const step = g.measureText(phrase).width;
+  for (let x = 30; x < c.height; x += step) g.fillText(phrase, x, 2);
+  g.restore();
+  // A woven texture: faint lines across.
+  g.fillStyle = "rgba(255,255,255,0.05)";
+  for (let y = 0; y < c.height; y += 6) g.fillRect(0, y, c.width, 2);
+  // Fade out towards the top, so it seems to run on out of sight.
+  g.globalCompositeOperation = "destination-in";
+  const fadeOut = g.createLinearGradient(0, 0, 0, c.height);
+  fadeOut.addColorStop(0, "rgba(0,0,0,0)");
+  fadeOut.addColorStop(0.4, "rgba(0,0,0,0)");
+  fadeOut.addColorStop(0.72, "rgba(0,0,0,1)");
+  fadeOut.addColorStop(1, "rgba(0,0,0,1)");
+  g.fillStyle = fadeOut;
+  g.fillRect(0, 0, c.width, c.height);
+  return c;
 }
 
 /** A rounded rectangle centred on the origin. */
@@ -123,8 +171,11 @@ export function Certificate3D({
   onZoom,
   source = "owner",
   card = false,
+  cardYear = new Date().getFullYear(),
   show = { certificate: true, card: false },
 }: {
+  /** The conference year, woven into the lanyard strap. */
+  cardYear?: number;
   /** Null with no certificate to show (only the card). */
   serial: string | null;
   /** Whether they have a Delegate Card to put on the stage too. */
@@ -146,6 +197,7 @@ export function Certificate3D({
   const controls = useRef(onControls);
   const zoomed = useRef(onZoom);
   const shown = useRef<Shown>(show);
+  const yearRef = useRef(cardYear);
   const applyShow = useRef<(() => void) | null>(null);
   useEffect(() => {
     report.current = onState;
@@ -249,7 +301,8 @@ export function Certificate3D({
     stageG.add(cardG);
     // Materials, so each can fade in and out.
     const certMats: Material[] = [];
-    const cardMats: { m: Material; o: number }[] = [];
+    // o: its own opacity; alpha: it has see-through parts of its own (the strap's fade).
+    const cardMats: { m: Material; o: number; alpha?: boolean }[] = [];
     let certReady: Promise<void> = Promise.resolve();
     let cardReady: Promise<void> = Promise.resolve();
 
@@ -275,8 +328,8 @@ export function Certificate3D({
       cardG.rotation.z = pos.krz;
       cardG.visible = pres.card > 0.002;
       cardG.scale.setScalar(0.9 + 0.1 * pres.card);
-      for (const { m, o } of cardMats) {
-        m.transparent = o < 1 || pres.card < 0.999;
+      for (const { m, o, alpha } of cardMats) {
+        m.transparent = Boolean(alpha) || o < 1 || pres.card < 0.999;
         m.opacity = o * pres.card;
       }
     };
@@ -902,11 +955,21 @@ export function Certificate3D({
         for (let i = 0; i < uv.count; i++) uv.setXY(i, fpos.getX(i) / CW + 0.5, fpos.getY(i) / CH + 0.5);
         const frontTex = texture(front.canvas, true);
         const backTex = texture(back.canvas, true);
-        // A satin laminate: a soft sheen, without washing out the navy.
-        const laminate = { roughness: 0.55, metalness: 0, clearcoat: 0.28, clearcoatRoughness: 0.35, specularIntensity: 0.18, envMapIntensity: 0.45 };
+        // The same paper as the certificate under the same light, so the two
+        // match side by side, with the faintest laminate on top.
+        const laminate = {
+          roughness: 0.88,
+          metalness: 0,
+          specularIntensity: 0.12,
+          sheen: 0.04,
+          sheenRoughness: 0.9,
+          sheenColor: new Color(0xffffff),
+          clearcoat: 0.08,
+          clearcoatRoughness: 0.5,
+        };
         const frontMat = new MeshPhysicalMaterial({ map: frontTex, ...laminate });
         const backMat = new MeshPhysicalMaterial({ map: backTex, ...laminate });
-        const edgeMat = new MeshStandardMaterial({ color: 0xe9e5da, roughness: 0.5, metalness: 0 });
+        const edgeMat = new MeshStandardMaterial({ color: 0xf3f1ea, roughness: 0.85, metalness: 0 });
         const lift = CDEPTH / 2 + 0.00004;
         const bodyMesh = new Mesh(body, edgeMat);
         const frontMesh = new Mesh(face, frontMat);
@@ -925,6 +988,40 @@ export function Certificate3D({
         );
         stripe.position.set(0, toMetres(0, stripeTop + stripeH / 2).y, lift + 0.00003);
         cardG.add(stripe);
+
+        // The INSPIRE lanyard: two straps meeting at a metal clip in the card's slot.
+        const strapTex = texture(strapCanvas(yearRef.current), true);
+        const strapMat = new MeshStandardMaterial({ map: strapTex, roughness: 0.75, metalness: 0, transparent: true, side: DoubleSide, depthWrite: false });
+        const strapW = 0.0155;
+        const strapL = 0.13;
+        const top = CH / 2;
+        const strapGeo = new PlaneGeometry(strapW, strapL);
+        strapGeo.translate(0, strapL / 2, 0);
+        for (const side of [-1, 1]) {
+          const strap = new Mesh(strapGeo, strapMat);
+          strap.position.set(side * 0.0042, top + 0.0135, -0.0006 - (side > 0 ? 0.0004 : 0));
+          strap.rotation.z = -side * 0.23;
+          // The straps lean back a little, as a worn lanyard does.
+          strap.rotation.x = -0.12;
+          cardG.add(strap);
+        }
+        // Polished steel: brighter reflections than the paper, as metal has.
+        const metal = new MeshStandardMaterial({ color: 0xe4e8ee, metalness: 1, roughness: 0.22, envMapIntensity: 3.2 });
+        const clipBody = new Mesh(new BoxGeometry(0.0125, 0.0068, 0.0028), metal);
+        clipBody.position.set(0, top + 0.0145, 0);
+        const ring = new Mesh(new TorusGeometry(0.0042, 0.00095, 12, 32), metal);
+        ring.position.set(0, top + 0.0067, 0);
+        const tab = new Mesh(new BoxGeometry(0.0042, 0.0075, 0.0014), metal);
+        tab.position.set(0, top - 0.0025, 0.00075);
+        cardG.add(clipBody, ring, tab);
+        cardMats.push({ m: strapMat, o: 1, alpha: true }, { m: metal, o: 1 });
+        cleanups.push(() => {
+          strapGeo.dispose();
+          strapTex.dispose();
+          strapMat.dispose();
+          metal.dispose();
+          for (const m of [clipBody, ring, tab]) m.geometry.dispose();
+        });
         const extra: Material[] = [stripe.material as Material];
         const geos: { dispose(): void }[] = [body, face, stripe.geometry];
         // The holographic seal over the rosette: colours shift as it turns.
