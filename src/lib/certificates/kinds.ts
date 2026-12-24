@@ -146,6 +146,32 @@ export const supportTeamOf = (d: CertDetail | undefined) => SUPPORT_TEAM[d?.team
 const EXEC_TEAMS = new Set(["president", "vice_president", "executive_committee"]);
 export const isExecCommittee = (d: CertDetail | undefined) => EXEC_TEAMS.has(d?.team ?? "");
 
+/** The word that names each supporting team inside a position, e.g. "Publicity Lead". */
+const TEAM_WORD: Record<string, string> = { academic_team: "academic", publicity_team: "publicity", finance_team: "finance", logistics_team: "logistics" };
+/** Words that only say someone was on a committee or team, not what they did there. */
+const MEMBERSHIP = new Set(["a", "an", "the", "of", "in", "on", "member", "members", "team", "teams", "committee", "supporting", "support", "organising", "organizing", "executive", "inspire", ...Object.values(TEAM_WORD)]);
+const words = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter(Boolean);
+
+/**
+ * A committee member's positions and the supporting team still to name, so
+ * nothing is said twice: a position that only restates membership ("Publicity
+ * Team", "Supporting Committee Member") is dropped, repeats are dropped, and
+ * the team is left out when a position already names it ("Publicity Lead").
+ */
+export function committeeRole(d: CertDetail | undefined, positions: string[]): { positions: string[]; team: string | null } {
+  const seen = new Set<string>();
+  const kept = positions.map(tidy).filter((x) => {
+    const w = words(x);
+    const key = w.join(" ");
+    if (!key || w.every((t) => MEMBERSHIP.has(t)) || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const word = TEAM_WORD[d?.team ?? ""];
+  const team = isExecCommittee(d) ? null : supportTeamOf(d);
+  return { positions: kept, team: team && word && kept.some((x) => words(x).includes(word)) ? null : team };
+}
+
 const b = (text: string): Run => ({ text, style: "bold" });
 
 /** "A", "A and B", "A, B and C", for runs. */
@@ -173,11 +199,9 @@ export function partLabel(p: CertPart, positions: string[]): string[] {
   switch (p.kind) {
     case "committee": {
       // The supporting committee is always named, with their team.
-      if (!isExecCommittee(d)) {
-        const team = supportTeamOf(d);
-        return [...positions, ["Supporting Committee", team].filter(Boolean).join(" · ")];
-      }
-      return positions.length ? positions : [tidy(d.position) || (COMMITTEE_TEAM[d.team ?? ""] ?? COMMITTEE_TEAM.supporting_committee).label];
+      const role = committeeRole(d, positions);
+      if (!isExecCommittee(d)) return [...role.positions, ["Supporting Committee", role.team].filter(Boolean).join(" · ")];
+      return role.positions.length ? role.positions : [tidy(d.position) || (COMMITTEE_TEAM[d.team ?? ""] ?? COMMITTEE_TEAM.supporting_committee).label];
     }
     case "award": {
       const prize = prizeOf(d);
@@ -288,18 +312,19 @@ export function certificateWording(c: CertContent, ed: CertEdition): CertWording
       case "committee": {
         // "served on the Supporting Committee as a member of the Academic Team",
         // or "served as Academic Lead in the Academic Team of the Supporting Committee".
+        const role = committeeRole(d, positions);
         if (!isExecCommittee(d)) {
-          const team = supportTeamOf(d);
+          const team = role.team;
           clauses.push(
-            positions.length
-              ? [{ text: "served as " }, ...joinRuns(positions.map((x) => [b(x)])), ...(team ? [{ text: " in the " }, b(team), { text: " of the " }] : [{ text: " on the " }]), b("Supporting Committee")]
+            role.positions.length
+              ? [{ text: "served as " }, ...joinRuns(role.positions.map((x) => [b(x)])), ...(team ? [{ text: " in the " }, b(team), { text: " of the " }] : [{ text: " on the " }]), b("Supporting Committee")]
               : [{ text: "served on the " }, b("Supporting Committee"), ...(team ? [{ text: " as a member of the " }, b(team)] : [])],
           );
           break;
         }
         clauses.push(
-          positions.length
-            ? [{ text: "served as " }, ...joinRuns(positions.map((x) => [b(x)])), { text: ` on the ${isExecCommittee(d) ? "organising" : "supporting"} committee` }]
+          role.positions.length
+            ? [{ text: "served as " }, ...joinRuns(role.positions.map((x) => [b(x)])), { text: ` on the ${isExecCommittee(d) ? "organising" : "supporting"} committee` }]
             : [
                 { text: "served on the " },
                 b(isExecCommittee(d) ? "organising committee" : "supporting committee"),
