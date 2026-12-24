@@ -156,6 +156,23 @@ describe("special recognition", () => {
   });
 });
 
+describe("login details in the certificate email", () => {
+  const base = { siteUrl: "https://inspirelincoln.uk", ed, firstName: "Dr Prayle", attached: true, cert: { parts: [P("workshop", { title: "Theatre of the Future" })], positions: [], serial: "IL26-WSL-AAAA-AAAAA" } };
+  it("reminds someone with an account how to log in, without saying it was made for them", () => {
+    const e = certificateEmail({ ...base, login: { kind: "existing", email: "a@b.co" } });
+    expect(e.html).not.toMatch(/set up an INSPIRE Lincoln account for you/);
+    expect(e.html).toContain("As a reminder, your login details are below");
+    expect(e.html).toContain("Forgotten your password?");
+    const t = certificateEmail({ ...base, login: { kind: "temporary", email: "a@b.co", password: "x" } });
+    expect(t.html).not.toMatch(/set up an INSPIRE Lincoln account for you/);
+    expect(t.html).toContain("new temporary one");
+  });
+  it("tells someone whose account was just made that it's been set up", () => {
+    const e = certificateEmail({ ...base, login: { kind: "temporary", email: "a@b.co", password: "x", isNew: true } });
+    expect(e.html).toContain("set up an INSPIRE Lincoln account for you");
+  });
+});
+
 describe("drawing for the browser", () => {
   it("draws every letter as a shape, so nothing waits on a font", () => {
     const c = { ...one([P("attendance")]), name: "Dr Andrew Prayle", serial: "IL26-ATT-K7MQ-2XRPH" };
@@ -211,7 +228,7 @@ describe("the certificate-ready email", () => {
     const parts = [P("workshop", { title: "Suturing" })];
     expect(isProfessional(parts)).toBe(true);
     expect(isProfessional([P("attendance"), P("committee", { team: "publicity_team" })])).toBe(false);
-    const fresh = certificateEmail({ ...base, firstName: "Wendy", cert: cert(parts, "IL26-WSL-AAAA-AAAAA"), attached: true, login: { kind: "temporary", email: "w@example.test", password: "k7Qm-xP4r-T9wd" } });
+    const fresh = certificateEmail({ ...base, firstName: "Wendy", cert: cert(parts, "IL26-WSL-AAAA-AAAAA"), attached: true, login: { kind: "temporary", email: "w@example.test", password: "k7Qm-xP4r-T9wd", isNew: true } });
     expect(fresh.html).toContain("attached to this email as a PDF");
     expect(fresh.html).toContain("set up an INSPIRE Lincoln account for you");
     expect(fresh.html).toContain("k7Qm-xP4r-T9wd");
@@ -220,7 +237,7 @@ describe("the certificate-ready email", () => {
     expect(fresh.html).not.toContain("/portal/research/post");
     expect(fresh.html).toMatch(/Keep this email private/);
     const own = certificateEmail({ ...base, firstName: "Wendy", cert: cert(parts, "IL26-WSL-AAAA-AAAAA"), attached: true, login: { kind: "existing", email: "w@example.test" } });
-    expect(own.html).toContain("sign in to your INSPIRE Lincoln account");
+    expect(own.html).toContain("log in to your INSPIRE Lincoln account");
     expect(own.html).toContain("the one you chose");
   });
   it("sends someone with no way to sign in nowhere that needs it", () => {

@@ -218,9 +218,12 @@ export function certificateEmail(input: CertEmailInput) {
       : `Your certificate is now live in My Hub and ready to download.${several ? " It names every part you played on the day." : ""} ${signed}`,
     ...(login
       ? [
+          // Only someone whose account was made for this email is told it was set up for them.
           login !== "sample" && login.kind === "existing"
-            ? `You can also sign in to your INSPIRE Lincoln account, with the details below, for the post-conference booklet, photos from the day, the conference feedback form and your certificate in 3D.`
-            : `We've also set up an INSPIRE Lincoln account for you, with the details below. Sign in for the post-conference booklet, photos from the day, the conference feedback form and your certificate in 3D. You'll be asked to choose your own password the first time.`,
+            ? `You can also log in to your INSPIRE Lincoln account for the post-conference booklet, photos from the day, the conference feedback form and your certificate in 3D. As a reminder, your login details are below: the email address this was sent to, and the password you chose.`
+            : login !== "sample" && !login.isNew
+              ? `You can also log in to your INSPIRE Lincoln account for the post-conference booklet, photos from the day, the conference feedback form and your certificate in 3D. Your login details are below. As you hadn't chosen your own password yet, there's a new temporary one, and you'll be asked to choose your own when you log in.`
+              : `We've also set up an INSPIRE Lincoln account for you, with the details below. Sign in for the post-conference booklet, photos from the day, the conference feedback form and your certificate in 3D. You'll be asked to choose your own password the first time.`,
         ]
       : []),
   ];
