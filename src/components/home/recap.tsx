@@ -213,7 +213,7 @@ export function ExploreBento({ presenters, speakers }: { presenters: StudentPres
   const faces = presenters.filter((p) => p.photoUrl).slice(0, 5);
   const speakerFaces = speakers.filter((s) => s.portraitUrl).slice(0, 4);
   return (
-    <section aria-labelledby="explore-title" className="bg-paper pb-10 sm:pb-24">
+    <section aria-labelledby="explore-title" className="bg-paper pb-5 sm:pb-8">
       <div className="container-page">
         <Header id="explore-title" eyebrow="Explore" title={<>Relive the <em className="text-electric-600">day</em></>} />
         <ul className="mt-4 grid grid-cols-2 gap-2.5 sm:mt-8 sm:gap-4 lg:grid-cols-4 lg:grid-rows-2">

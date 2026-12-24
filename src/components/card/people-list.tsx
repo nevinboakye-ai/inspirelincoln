@@ -4,11 +4,11 @@ import { ChevronDown, Download, EyeOff, FileSpreadsheet, Loader2, Mail, Notebook
 import { removeContact, updateContactNote } from "@/app/portal/card-actions";
 import { cardRoles, downloadText, toVCard, type CardData } from "@/lib/card";
 import { Avatar } from "@/components/ui/avatar";
-import { InstagramMark } from "@/components/ui/social";
+import { InstagramMark, LinkedInMark } from "@/components/ui/social";
 import { UniLogo } from "@/components/ui/uni-logo";
 import { instagramUrl } from "@/lib/instagram";
 import { inputClass } from "@/components/forms/field";
-import { LinkedInMark, roleStripe } from "@/components/card/contact-card";
+import { roleStripe } from "@/components/card/contact-card";
 import { VCardButton } from "@/components/card/card-actions";
 import { cn } from "@/lib/cn";
 

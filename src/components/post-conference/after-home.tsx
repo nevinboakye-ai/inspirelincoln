@@ -38,6 +38,7 @@ import { HubItem, HubStagger, ReadinessRing } from "@/components/portal/hub-moti
 import { MaskRise } from "@/components/motion/effects";
 import { Notice } from "@/components/ui/notice";
 import { cn } from "@/lib/cn";
+import { FollowLinkedIn } from "@/components/ui/follow-linkedin";
 
 type SupabaseClient = Awaited<ReturnType<typeof requireUser>>["db"];
 
@@ -443,7 +444,7 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
                 <h2 id="touch-h" className="font-display text-lg text-ink">
                   Stay in touch
                 </h2>
-                <p className="text-sm text-slate-700">The people you met are saved here, and messages stay open.</p>
+                <p className="text-sm text-slate-700">The people you met are saved here, messages stay open, and you can follow INSPIRE for what&apos;s next.</p>
                 <div className="mt-3 grid gap-2">
                   {showPeople && (
                     <Link href="/portal/people" className="tap flex min-h-14 items-center gap-3 rounded-xl border border-navy/10 px-3 py-2 hover:border-navy/25">
@@ -479,6 +480,7 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
                     <span className="min-w-0 flex-1 text-sm font-semibold text-ink">Messages</span>
                     <ArrowRight aria-hidden className="size-4 shrink-0 text-electric-600" />
                   </Link>
+                  <FollowLinkedIn variant="row" />
                 </div>
               </section>
             </HubItem>

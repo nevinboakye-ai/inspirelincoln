@@ -1,5 +1,5 @@
 import type { Edition } from "@/lib/types";
-import { SITE_NAME, SITE_URL } from "@/lib/site";
+import { LINKEDIN_URL, SITE_NAME, SITE_URL } from "@/lib/site";
 import { eventEnd, eventStart } from "@/lib/time";
 
 /**
@@ -22,7 +22,7 @@ export function EventJsonLd({ edition }: { edition: Edition }) {
       name: `${edition.venueName}, ${edition.venueInstitution}`,
       address: { "@type": "PostalAddress", streetAddress: edition.venueAddress, addressCountry: "GB" },
     },
-    organizer: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
+    organizer: { "@type": "Organization", name: SITE_NAME, url: SITE_URL, sameAs: [LINKEDIN_URL] },
     url: `${SITE_URL}/conference`,
   };
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }} />;
