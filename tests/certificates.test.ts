@@ -60,15 +60,16 @@ describe("what certificates say", () => {
     const pos = certificateWording(one([P("committee", { team: "executive_committee", position: "Treasurer" })]), ed);
     expect(pos.kicker).toBe("Treasurer");
     const team = certificateWording(one([P("committee", { team: "logistics_team" })]), ed);
-    expect(team.kicker).toBe("Logistics Team");
-    expect(plain(team.body)).toContain("served on the supporting committee as a member of the Logistics Team");
+    expect(team.kicker).toBe("Supporting Committee · Logistics Team");
+    expect(plain(team.body)).toContain("served on the Supporting Committee as a member of the Logistics Team");
     const officer = certificateWording(one([P("committee", { team: "logistics_team", position: "Logistics Officer" })], ["Logistics Officer"]), ed);
-    expect(plain(officer.body)).toContain("served as Logistics Officer on the supporting committee");
+    expect(plain(officer.body)).toContain("served as Logistics Officer in the Logistics Team of the Supporting Committee");
+    expect(officer.kicker).toBe("Logistics Officer · Supporting Committee · Logistics Team");
     const exec = certificateWording(one([P("committee", { team: "vice_president" })], ["Vice President", "Academic Lead"]), ed);
     expect(plain(exec.body)).toContain("served as Vice President and Academic Lead on the organising committee");
     const support = certificateWording(one([P("committee", { team: "supporting_committee" })]), ed);
-    expect(support.kicker).toBe("Supporting committee");
-    expect(plain(support.body)).toContain("served on the supporting committee at the");
+    expect(support.kicker).toBe("Supporting Committee");
+    expect(plain(support.body)).toContain("served on the Supporting Committee at the");
   });
   it("keynotes print what they presented; placeholder titles are left out", () => {
     const w = certificateWording(one([P("speaker", { keynote: true, title: "From algorithm to bedside" })]), ed);
@@ -119,16 +120,34 @@ describe("special recognition", () => {
     expect(plain(w.body)).toBe("played a major role in making the INSPIRE Lincoln 2026 National Medical Research Conference possible, supporting the organising committee throughout the months of planning. Hosted at Lincoln Medical School, University of Lincoln, on Saturday 21 November 2026.");
     expect(w.body.find((r) => r.text.startsWith("INSPIRE Lincoln 2026 National"))?.style).toBe("bold");
   });
-  it("leaves their own signature off a special recognition, but not a committee member's own certificate", () => {
+  it("never has anyone sign their own certificate", () => {
     const danny = { ...one([P("committee", { team: "executive_committee", ...rec })]), name: "Prof Danny McLaughlin", serial: "IL26-COM-AAAA-AAAAA" };
-    expect(renderCertificateSvg(danny, ed)).not.toContain("DEPUTY HEAD OF LINCOLN MEDICAL SCHOOL");
-    expect(renderCertificateSvg(danny, ed)).toContain(">Nadhisha Kesavan<");
-    const nevin = { ...one([P("committee", { team: "vice_president" })], ["Vice President"]), name: "Nevin Essel Boakye", serial: "IL26-COM-AAAA-AAAAB" };
-    expect(renderCertificateSvg(nevin, ed)).toContain(">Nevin Essel Boakye<");
-    expect(renderCertificateSvg(nevin, ed)).toContain("DEPUTY HEAD OF LINCOLN MEDICAL SCHOOL");
+    const d = renderCertificateSvg(danny, ed);
+    expect(d).not.toContain("DEPUTY HEAD OF LINCOLN MEDICAL SCHOOL");
+    expect(d).toContain("CONFERENCE VICE CHAIR");
+    expect(d).toContain("ON BEHALF OF THE INSPIRE COMMITTEE");
+    const nevin = renderCertificateSvg({ ...one([P("committee", { team: "vice_president" })], ["Vice President"]), name: "Nevin Essel Boakye", serial: "IL26-COM-AAAA-AAAAB" }, ed);
+    expect(nevin).not.toContain("CONFERENCE VICE CHAIR");
+    expect(nevin).toContain("DEPUTY HEAD OF LINCOLN MEDICAL SCHOOL");
+    expect(nevin).toContain("CONFERENCE CHAIR");
+    expect(nevin).not.toContain("ON BEHALF OF");
+    const nadhisha = renderCertificateSvg({ ...one([P("committee", { team: "president" })], ["Conference Chair"]), name: "Nadhisha Kesavan", serial: "IL26-COM-AAAA-AAAAC" }, ed);
+    // Two names under the signatures, not three.
+    expect(nadhisha.match(/font-size="3.3"/g)?.length).toBe(2);
+    expect(renderCertificateSvg({ ...one([P("attendance")]), name: "Amara Okafor", serial: "IL26-ATT-AAAA-AAAAD" }, ed).match(/font-size="3.3"/g)?.length).toBe(3);
+    expect(nadhisha).toContain("CONFERENCE VICE CHAIR");
+    expect(nadhisha).toContain("DEPUTY HEAD OF LINCOLN MEDICAL SCHOOL");
+    const other = renderCertificateSvg({ ...one([P("attendance")]), name: "Amara Okafor", serial: "IL26-ATT-AAAA-AAAAD" }, ed);
+    for (const r of ["DEPUTY HEAD OF LINCOLN MEDICAL SCHOOL", "CONFERENCE VICE CHAIR"]) expect(other).toContain(r);
+  });
+  it("names only the people who signed it in the email", () => {
+    const e = certificateEmail({ siteUrl: "https://inspirelincoln.uk", ed, firstName: "Nevin", cert: { name: "Nevin Essel Boakye", parts: [P("committee", { team: "vice_president" })], positions: ["Vice President"], serial: "IL26-COM-AAAA-AAAAB" } });
+    expect(e.html).toContain("signed by Prof Danny McLaughlin and Nadhisha Kesavan, and carries");
+    const f = certificateEmail({ siteUrl: "https://inspirelincoln.uk", ed, firstName: "Amara", cert: { name: "Amara Okafor", parts: [P("attendance")], positions: [], serial: "IL26-ATT-AAAA-AAAAD" } });
+    expect(f.html).toContain("signed by Prof Danny McLaughlin, Nadhisha Kesavan and Nevin Essel Boakye");
   });
   it("opens the email with their paragraph instead of the usual thanks", () => {
-    const e = certificateEmail({ siteUrl: "https://inspirelincoln.uk", ed, firstName: "Professor McLaughlin", cert: { parts: [P("committee", { team: "executive_committee", ...rec })], positions: [], serial: "IL26-COM-AAAA-AAAAA" } });
+    const e = certificateEmail({ siteUrl: "https://inspirelincoln.uk", ed, firstName: "Professor McLaughlin", cert: { name: "Prof Danny McLaughlin", parts: [P("committee", { team: "executive_committee", ...rec })], positions: [], serial: "IL26-COM-AAAA-AAAAA" } });
     expect(e.html).toContain("Dear Professor McLaughlin");
     expect(e.html).toContain("simply would not have happened without you.");
     expect(e.html).not.toMatch(/months of planning you and the team put in/);

@@ -75,7 +75,7 @@ async function audience() {
       name: r.name,
       firstName: certificateGreeting(r.accountName, r.name),
       roles: r.roles,
-      cert: { parts: r.parts, positions: r.positions, serial: r.serial },
+      cert: { name: r.name, parts: r.parts, positions: r.positions, serial: r.serial },
       print: { parts: r.parts, positions: r.positions, name: r.name, serial: r.serial, issuedAt: r.issuedAt },
       holder: r.holder,
       attached: !r.userId || isProfessional(r.parts),

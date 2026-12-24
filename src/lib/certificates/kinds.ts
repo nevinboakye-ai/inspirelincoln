@@ -137,6 +137,11 @@ const COMMITTEE_TEAM: Record<string, { label: string; phrase: string }> = {
   supporting_committee: { label: "Supporting committee", phrase: "" },
 };
 
+/** The supporting committee's teams, by name. */
+const SUPPORT_TEAM: Record<string, string> = { academic_team: "Academic Team", publicity_team: "Publicity Team", finance_team: "Finance Team", logistics_team: "Logistics Team" };
+/** The team a supporting committee member was in, or null if none is recorded. */
+export const supportTeamOf = (d: CertDetail | undefined) => SUPPORT_TEAM[d?.team ?? ""] ?? null;
+
 /** The executive runs the organising committee; every other team is the supporting committee. */
 const EXEC_TEAMS = new Set(["president", "vice_president", "executive_committee"]);
 export const isExecCommittee = (d: CertDetail | undefined) => EXEC_TEAMS.has(d?.team ?? "");
@@ -166,8 +171,14 @@ export function printedParts(parts: CertPart[]): CertPart[] {
 export function partLabel(p: CertPart, positions: string[]): string[] {
   const d = p.detail ?? {};
   switch (p.kind) {
-    case "committee":
+    case "committee": {
+      // The supporting committee is always named, with their team.
+      if (!isExecCommittee(d)) {
+        const team = supportTeamOf(d);
+        return [...positions, ["Supporting Committee", team].filter(Boolean).join(" · ")];
+      }
       return positions.length ? positions : [tidy(d.position) || (COMMITTEE_TEAM[d.team ?? ""] ?? COMMITTEE_TEAM.supporting_committee).label];
+    }
     case "award": {
       const prize = prizeOf(d);
       return [prize?.award === "highly_commended" ? "Highly commended" : prize?.award === "runner_up" ? "Runner-up" : "Prize winner"];
@@ -184,6 +195,24 @@ export function partLabel(p: CertPart, positions: string[]): string[] {
       return ["Delegate"];
   }
 }
+
+/** Who signs certificates, in order along the row. */
+export const SIGNATORIES = ["Prof Danny McLaughlin", "Nadhisha Kesavan", "Nevin Essel Boakye"] as const;
+
+/** First and last name, without a title or accents, to tell whether two names are the same person. */
+const nameKey = (n: string) => {
+  const w = n
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z\s'-]/g, " ")
+    .split(/\s+/)
+    .filter((x) => x && !/^(prof|professor|dr|mr|mrs|ms|miss|mx)$/.test(x));
+  return w.length ? `${w[0]} ${w[w.length - 1]}` : "";
+};
+
+/** Nobody signs their own certificate: the signatories, less the holder if they're one of them. */
+export const signatoriesFor = (holder: string | null | undefined) => SIGNATORIES.filter((s) => !holder || nameKey(s) !== nameKey(holder));
 
 /** Special recognition text for a certificate, if the committee wrote one. */
 export const recognitionOf = (parts: CertPart[] | undefined) => ({
@@ -256,7 +285,18 @@ export function certificateWording(c: CertContent, ed: CertEdition): CertWording
   for (const p of parts) {
     const d = p.detail ?? {};
     switch (p.kind) {
-      case "committee":
+      case "committee": {
+        // "served on the Supporting Committee as a member of the Academic Team",
+        // or "served as Academic Lead in the Academic Team of the Supporting Committee".
+        if (!isExecCommittee(d)) {
+          const team = supportTeamOf(d);
+          clauses.push(
+            positions.length
+              ? [{ text: "served as " }, ...joinRuns(positions.map((x) => [b(x)])), ...(team ? [{ text: " in the " }, b(team), { text: " of the " }] : [{ text: " on the " }]), b("Supporting Committee")]
+              : [{ text: "served on the " }, b("Supporting Committee"), ...(team ? [{ text: " as a member of the " }, b(team)] : [])],
+          );
+          break;
+        }
         clauses.push(
           positions.length
             ? [{ text: "served as " }, ...joinRuns(positions.map((x) => [b(x)])), { text: ` on the ${isExecCommittee(d) ? "organising" : "supporting"} committee` }]
@@ -267,6 +307,7 @@ export function certificateWording(c: CertContent, ed: CertEdition): CertWording
               ],
         );
         break;
+      }
       case "award": {
         const prize = prizeOf(d);
         const name = prize?.prize ?? (d.presentation === "poster" ? "Best Poster" : "Best Oral Presentation");

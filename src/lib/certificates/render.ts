@@ -1,6 +1,6 @@
 import "server-only";
 import { certificateAssets, FACES, type Assets, type Face } from "./assets";
-import { certificateWording, recognitionOf, type CertEdition, type CertificateData, type Run } from "./kinds";
+import { certificateWording, recognitionOf, signatoriesFor, type CertEdition, type CertificateData, type Run } from "./kinds";
 import { circlePath, fmt as f, guillocheFrame, rosette, roundedRect, scallop } from "./geometry";
 
 /**
@@ -534,10 +534,9 @@ function renderFront(cert: Pick<CertificateData, "parts" | "positions" | "name" 
     { key: "nadhisha", h: 12.5, drop: 0, who: "Nadhisha Kesavan", role: ["CONFERENCE CHAIR"] },
     { key: "nevin", h: 17, drop: 0.6, who: "Nevin Essel Boakye", role: ["CONFERENCE VICE CHAIR"] },
   ];
-  // On a special recognition, the person thanked doesn't sign their
-  // own: the others do, spread across the row. Everyone else's has all three.
-  const bare = (n: string) => n.toLowerCase().replace(/^(prof(essor)?|dr)\.?\s+/, "").replace(/\s+/g, " ").trim();
-  const signing = recognitionOf(cert.parts).text && cert.name ? sigs.filter((sg) => bare(sg.who) !== bare(cert.name)) : sigs;
+  // Nobody signs their own certificate: the other two do, spread across the row.
+  const others = signatoriesFor(cert.name);
+  const signing = sigs.filter((sg) => (others as readonly string[]).includes(sg.who));
   const at = signing.length === 2 ? [cx - 33, cx + 33] : cols;
   signing.forEach((sg, i) => {
     const x = at[i];
@@ -563,8 +562,8 @@ function renderFront(cert: Pick<CertificateData, "parts" | "positions" | "name" 
     });
   });
 
-  // Signed for the committee as a whole when it thanks one of its own signatories.
-  if (signing.length === 2) {
+  // A special recognition is given by the committee as a whole.
+  if (signing.length === 2 && recognitionOf(cert.parts).text) {
     const s = 2.1;
     const sp = 0.2 * s;
     parts.push(text(a, "Inter SemiBold", cx + sp / 2, baseline(a, "Inter SemiBold", s, lineY + 14.2), "ON BEHALF OF THE INSPIRE COMMITTEE", { size: s, fill: gold(C.goldDark), spacing: sp, anchor: "middle" }));
