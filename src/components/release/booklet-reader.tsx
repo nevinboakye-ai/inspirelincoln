@@ -288,15 +288,21 @@ export function BookletReader({ manifest: m }: { manifest: BookletManifest }) {
           className={cn("absolute inset-0 transition-opacity duration-500", phase === "loading" ? "opacity-0" : "opacity-100")}
         />
 
-        {phase === "loading" && (
-          <div aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center p-6">
-            {/* The cover straight away, while the book gets ready. */}
+        {phase !== "flat" && (
+          <div
+            aria-hidden
+            className={cn(
+              "pointer-events-none absolute inset-0 grid place-items-center p-6 transition-opacity duration-500",
+              phase === "loading" ? "opacity-100" : "opacity-0",
+            )}
+          >
+            {/* The cover straight away, sharp, while the book gets ready; it fades out as the book fades in. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={`${m.base}/m/01.webp`}
               alt=""
               fetchPriority="high"
-              className="h-auto max-h-[88%] w-auto max-w-[78%] animate-pulse rounded-[2px] shadow-[0_30px_60px_-20px_rgb(0_0_0/0.6)] [animation-duration:2.4s]"
+              className="h-auto max-h-[88%] w-auto max-w-[78%] rounded-[2px] shadow-[0_30px_60px_-20px_rgb(0_0_0/0.6)]"
             />
           </div>
         )}

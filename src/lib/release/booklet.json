@@ -1,7 +1,7 @@
 {
-  "version": "0754d81bb3",
-  "base": "/booklet/0754d81bb3",
-  "pages": 40,
+  "version": "6a26110372",
+  "base": "/booklet/6a26110372",
+  "pages": 48,
   "aspect": 1.41553,
   "thumb": {
     "w": 160,
@@ -14,7 +14,7 @@
   },
   "pdf": {
     "name": "INSPIRE-2026-Post-Conference-Booklet.pdf",
-    "bytes": 9231270
+    "bytes": 15930468
   },
   "contents": [
     {
@@ -47,23 +47,23 @@
     },
     {
       "title": "Oral Presentations",
-      "page": 12
+      "page": 14
     },
     {
       "title": "Poster Presentations",
-      "page": 18
+      "page": 22
     },
     {
       "title": "Closing Ceremony",
-      "page": 34
+      "page": 40
     },
     {
       "title": "Sponsors and Acknowledgements",
-      "page": 35
+      "page": 43
     },
     {
       "title": "Gallery",
-      "page": 36
+      "page": 44
     }
   ]
 }
