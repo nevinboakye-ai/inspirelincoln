@@ -124,7 +124,7 @@ function Flat({
 
 /**
  * Someone's certificates: the selected one in a lit stage you can turn in
- * 3D (or flat, if 3D isn't available or they prefer it), with what they can
+ * 3D (always first, wherever the browser can draw it; flat is a tap away), with what they can
  * do with it beside it, and the others underneath to switch between.
  */
 export function CertificateStudio({
@@ -190,25 +190,14 @@ export function CertificateStudio({
   }, [serial, source]);
 
   useEffect(() => {
-    // 3D where the browser can draw it, flat otherwise or if they chose flat
-    // before. Read after the first render, as the server can't know.
-    let saved: string | null = null;
-    try {
-      saved = window.localStorage.getItem("certificate-view");
-    } catch {}
-    // The check page always opens in 3D.
-    const m =
-      !webglAvailable() || (saved === "flat" && !viewOnly) ? "flat" : "3d";
+    // Always opens in 3D, wherever the browser can draw it; flat is a tap
+    // away but never remembered. Checked after the first render, as the
+    // server can't know.
+    const m = webglAvailable() ? "3d" : "flat";
     queueMicrotask(() => setMode(m));
-  }, [viewOnly]);
+  }, []);
 
-  const choose = (m: "3d" | "flat") => {
-    setMode(m);
-    if (viewOnly) return;
-    try {
-      window.localStorage.setItem("certificate-view", m);
-    } catch {}
-  };
+  const choose = (m: "3d" | "flat") => setMode(m);
 
   const copy = async () => {
     try {

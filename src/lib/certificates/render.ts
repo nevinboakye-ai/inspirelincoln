@@ -13,13 +13,16 @@ import { circlePath, fmt as f, guillocheFrame, rosette, roundedRect, scallop } f
  *                   view uses it to make the gold shine and stand up
  *   layer "back"    the reverse of the paper, seen when it's turned over in 3D
  *   fonts "embed"   carries its own fonts, for drawing in the browser
+ *   fonts "outline" every letter drawn as a shape, so it needs no fonts at
+ *                   all: what the browser paints is complete the moment the
+ *                   image is decoded (the website and 3D view use this)
  *   fonts "none"    for the PDF, which embeds the same fonts itself
  *   watermark       a line repeated across the whole sheet, for the copy
  *                   shown on the public check page
  */
 export interface RenderOpts {
   layer?: "colour" | "foil" | "back";
-  fonts?: "embed" | "none";
+  fonts?: "embed" | "outline" | "none";
   watermark?: string;
 }
 
@@ -57,11 +60,88 @@ function baseline(a: Assets, face: Face, size: number, top: number, lineHeight =
 
 type TextOpts = { size: number; fill: string; spacing?: number; anchor?: "start" | "middle"; opacity?: number };
 
+/**
+ * While drawing with fonts "outline": each glyph used, defined once and then
+ * placed with <use>. Null when drawing real text. Drawing is synchronous, so
+ * one module-level table is safe.
+ */
+let glyphs: Map<string, string> | null = null;
+const FACE_IDS = Object.keys(FACES) as Face[];
+/** Font units to millimetres, precise enough for 0.001 mm at any size. */
+const k6 = (n: number) => Number(n.toPrecision(6)).toString();
+
+/** The id of a glyph's shape, or null for one with nothing to draw (a space). */
+function glyphId(face: Face, g: { id: number; path: { toSVG(): string } }): string | null {
+  const id = `g${FACE_IDS.indexOf(face)}-${g.id}`;
+  let d = glyphs!.get(id);
+  if (d === undefined) {
+    d = g.path.toSVG();
+    glyphs!.set(id, d);
+  }
+  return d ? id : null;
+}
+
+/** The glyphs of a line of text as shapes, set exactly as measure() measures them. */
+function outlined(a: Assets, face: Face, x: number, y: number, s: string, o: TextOpts) {
+  const font = a.fonts[face];
+  const run = font.layout(s);
+  const k = o.size / font.unitsPerEm;
+  const sp = (o.spacing ?? 0) / k;
+  let pen = 0;
+  const uses: string[] = [];
+  run.glyphs.forEach((g, i) => {
+    const p = run.positions[i];
+    const id = glyphId(face, g);
+    if (id) uses.push(`<use href="#${id}" x="${Math.round(pen + p.xOffset)}"${p.yOffset ? ` y="${Math.round(p.yOffset)}"` : ""}/>`);
+    pen += p.xAdvance + sp;
+  });
+  return `<g transform="translate(${f(x)} ${f(y)}) scale(${k6(k)} ${k6(-k)})" fill="${o.fill}"${o.opacity != null ? ` fill-opacity="${o.opacity}"` : ""}>${uses.join("")}</g>`;
+}
+
+/**
+ * Text along a path, as a browser lays out textPath: each glyph's middle on
+ * the path, turned to follow it. `at(d)` gives the point and direction
+ * (radians) a distance d along the path.
+ */
+function alongPath(a: Assets, face: Face, size: number, spacing: number, s: string, at: (d: number) => { x: number; y: number; t: number }, fill: string, opacity?: number) {
+  if (!glyphs) throw new Error("alongPath is for outlined drawing");
+  const font = a.fonts[face];
+  const run = font.layout(s);
+  const k = size / font.unitsPerEm;
+  let dist = 0;
+  const uses: string[] = [];
+  run.glyphs.forEach((g, i) => {
+    const adv = run.positions[i].xAdvance;
+    const id = glyphId(face, g);
+    if (id) {
+      const m = at(dist + (adv * k) / 2);
+      uses.push(`<use href="#${id}" transform="translate(${f(m.x)} ${f(m.y)}) rotate(${((m.t * 180) / Math.PI).toFixed(2)}) scale(${k6(k)} ${k6(-k)}) translate(${Math.round(-adv / 2)} 0)"/>`);
+    }
+    dist += adv * k + spacing;
+  });
+  return `<g fill="${fill}"${opacity != null ? ` fill-opacity="${opacity}"` : ""}>${uses.join("")}</g>`;
+}
+
+/** The glyph shapes used so far, as <defs>. */
+const glyphDefs = () => (glyphs && glyphs.size ? `<defs>${[...glyphs].filter(([, d]) => d).map(([id, d]) => `<path id="${id}" d="${d}"/>`).join("")}</defs>` : "");
+
+/** Runs a drawing with every letter as a shape, or as real text. */
+function drawing(opts: RenderOpts, draw: () => string): string {
+  if (opts.fonts !== "outline") return draw();
+  glyphs = new Map();
+  try {
+    return draw();
+  } finally {
+    glyphs = null;
+  }
+}
+
 function text(a: Assets, face: Face, x: number, y: number, s: string, o: TextOpts) {
   const sp = o.spacing ?? 0;
   // Centre by measuring, rather than text-anchor, so letter spacing and
   // every renderer agree on where the text starts.
   const x0 = o.anchor === "middle" ? x - measure(a, face, o.size, s, sp) / 2 : x;
+  if (glyphs) return outlined(a, face, x0, y, s, o);
   return `<text x="${f(x0)}" y="${f(y)}" font-family="${face}" font-size="${f(o.size)}"${sp ? ` letter-spacing="${f(sp)}"` : ""} fill="${o.fill}"${o.opacity != null ? ` fill-opacity="${o.opacity}"` : ""}>${esc(s)}</text>`;
 }
 
@@ -182,7 +262,7 @@ function seal(cx: number, cy: number, scale: number, label: string, foil: boolea
   %%YEAR%%
   ${foil ? "" : `<path d="${scallop(cx, cy, R, 48, 1.1)}" fill="url(#sheen-${id})"/>`}
 </g>`
-    .replace("%%RING%%", `%%RING:${id}:${ring}%%`)
+    .replace("%%RING%%", `%%RING:${id}:${cx}:${cy}:${ring}%%`)
     .replace("%%YEAR%%", `%%YEAR:${cx}:${cy}%%`);
 }
 
@@ -202,7 +282,10 @@ export function certificateFontCss() {
 
 /** Draws the certificate. */
 export function renderCertificateSvg(cert: Pick<CertificateData, "parts" | "positions" | "name" | "serial">, ed: CertEdition, opts: RenderOpts = {}): string {
-  if (opts.layer === "back") return renderBack(cert, ed, opts);
+  return drawing(opts, () => (opts.layer === "back" ? renderBack(cert, ed, opts) : renderFront(cert, ed, opts)));
+}
+
+function renderFront(cert: Pick<CertificateData, "parts" | "positions" | "name" | "serial">, ed: CertEdition, opts: RenderOpts): string {
   const a = certificateAssets();
   const foil = opts.layer === "foil";
   const W = PAGE.w;
@@ -285,8 +368,53 @@ export function renderCertificateSvg(cert: Pick<CertificateData, "parts" | "posi
     const per = 2 * (P.w - 2 * mi) + 2 * (P.h - 2 * mi);
     const once = measure(a, "Inter Medium", 0.78, line, 0.12) + 0.12;
     const micro_text = line.repeat(Math.max(1, Math.floor(per / once)));
-    parts.push(`<path id="micro" d="${micro}" fill="none"/>`);
-    parts.push(`<text font-family="Inter Medium" font-size=".78" letter-spacing=".12" fill="${C.navy}" fill-opacity=".75"><textPath href="#micro">${esc(micro_text)}</textPath></text>`);
+    if (glyphs) {
+      // The same rounded rectangle, walked clockwise from the top-left.
+      const x0 = P.x + mi;
+      const y0 = P.y + mi;
+      const x1 = P.x + P.w - mi;
+      const y1 = P.y + P.h - mi;
+      const sx = x1 - x0 - 2 * r;
+      const sy = y1 - y0 - 2 * r;
+      const q = (Math.PI / 2) * r;
+      type Seg = { len: number; at: (u: number) => { x: number; y: number; t: number } };
+      const corner = (ccx: number, ccy: number, from: number): Seg => ({
+        len: q,
+        at: (u) => {
+          const th = from + u / r;
+          return { x: ccx + r * Math.cos(th), y: ccy + r * Math.sin(th), t: th + Math.PI / 2 };
+        },
+      });
+      const segs: Seg[] = [
+        { len: sx, at: (u) => ({ x: x0 + r + u, y: y0, t: 0 }) },
+        corner(x1 - r, y0 + r, -Math.PI / 2),
+        { len: sy, at: (u) => ({ x: x1, y: y0 + r + u, t: Math.PI / 2 }) },
+        corner(x1 - r, y1 - r, 0),
+        { len: sx, at: (u) => ({ x: x1 - r - u, y: y1, t: Math.PI }) },
+        corner(x0 + r, y1 - r, Math.PI / 2),
+        { len: sy, at: (u) => ({ x: x0, y: y1 - r - u, t: -Math.PI / 2 }) },
+        corner(x0 + r, y0 + r, Math.PI),
+      ];
+      const total = segs.reduce((t, g) => t + g.len, 0);
+      // Like textPath, letters that would run past the end aren't drawn.
+      const fit = (str: string) => {
+        let out = str;
+        while (out && measure(a, "Inter Medium", 0.78, out, 0.12) > total) out = out.slice(0, -1);
+        return out;
+      };
+      parts.push(
+        alongPath(a, "Inter Medium", 0.78, 0.12, fit(micro_text), (d) => {
+          for (const g of segs) {
+            if (d <= g.len) return g.at(d);
+            d -= g.len;
+          }
+          return segs[segs.length - 1].at(segs[segs.length - 1].len);
+        }, C.navy, 0.75),
+      );
+    } else {
+      parts.push(`<path id="micro" d="${micro}" fill="none"/>`);
+      parts.push(`<text font-family="Inter Medium" font-size=".78" letter-spacing=".12" fill="${C.navy}" fill-opacity=".75"><textPath href="#micro">${esc(micro_text)}</textPath></text>`);
+    }
   }
 
   // ---- The words --------------------------------------------------------------
@@ -472,16 +600,17 @@ export function renderCertificateSvg(cert: Pick<CertificateData, "parts" | "posi
   // across everything, signatures included.
   if (opts.watermark && !foil) {
     const line = ` ${opts.watermark} ·`.repeat(8);
-    const rows: string[] = [];
+    // One row, drawn once and repeated.
+    const rows: string[] = [`<defs><g id="wm-row">${text(a, "Inter SemiBold", 0, 0, line, { size: 5.2, fill: C.navy, spacing: 1.1 })}</g></defs>`];
     for (let y = -150; y <= H + 150; y += 21) {
       const shift = ((y / 21) % 2) * 40;
-      rows.push(`<text x="${f(-160 - shift)}" y="${f(y)}" font-family="Inter SemiBold" font-size="5.2" letter-spacing="1.1">${esc(line)}</text>`);
+      rows.push(`<use href="#wm-row" x="${f(-160 - shift)}" y="${f(y)}"/>`);
     }
-    parts.push(`<g transform="rotate(-24 ${cx} ${H / 2})" fill="${C.navy}" fill-opacity=".1" style="pointer-events:none">${rows.join("")}</g>`);
+    parts.push(`<g transform="rotate(-24 ${cx} ${H / 2})" fill-opacity=".1" style="pointer-events:none">${rows.join("")}</g>`);
   }
 
   let body = parts.join("\n");
-  body = body.replace(/%%RING:(\w):([^%]+)%%/g, (_m, id: string, ring: string) => {
+  body = body.replace(/%%RING:(\w):([\d.-]+):([\d.-]+):([^%]+)%%/g, (_m, id: string, rx: string, ry: string, ring: string) => {
     if (foil) return "";
     const circ = 2 * Math.PI * 14.2;
     const n = [...ring].length;
@@ -492,6 +621,16 @@ export function renderCertificateSvg(cert: Pick<CertificateData, "parts" | "posi
     if (natural2 + n * minGap > circ) s = (s * (circ - n * minGap)) / natural2;
     const natural = measure(a, "Inter Bold", s, ring);
     const sp = (circ - natural) / n;
+    if (glyphs) {
+      // circlePath starts at the left and runs clockwise over the top.
+      const ox = Number(rx);
+      const oy = Number(ry);
+      const r = 14.2;
+      return alongPath(a, "Inter Bold", s, sp, ring, (d) => {
+        const th = d / r;
+        return { x: ox - r * Math.cos(th), y: oy - r * Math.sin(th), t: Math.atan2(-Math.cos(th), Math.sin(th)) };
+      }, C.goldDark);
+    }
     return `<text font-family="Inter Bold" font-size="${f(s)}" letter-spacing="${f(sp)}" fill="${C.goldDark}"><textPath href="#seal-ring-${id}">${esc(ring)}</textPath></text>`;
   });
   body = body.replace(/%%YEAR:([\d.]+):([\d.]+)%%/g, (_m, sx: string, sy: string) => {
@@ -502,7 +641,7 @@ export function renderCertificateSvg(cert: Pick<CertificateData, "parts" | "posi
 
   const style = opts.fonts === "embed" ? `<style>${certificateFontCss()}</style>` : "";
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${W} ${H}" width="${W}mm" height="${H}mm">${style}<title>${esc(`${wd.label}: ${cert.name}`)}</title>\n${body}\n</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${W} ${H}" width="${W}mm" height="${H}mm">${style}${glyphDefs()}<title>${esc(`${wd.label}: ${cert.name}`)}</title>\n${body}\n</svg>`;
 }
 
 /** The reverse: plain paper with the band, the conference mark and how to check the certificate. */
@@ -533,7 +672,7 @@ function renderBack(cert: Pick<CertificateData, "parts" | "positions" | "name" |
   parts.push(t("Inter SemiBold", 186, "IN COLLABORATION WITH THE UNIVERSITIES OF NOTTINGHAM, LEICESTER AND EAST ANGLIA", 1.9, C.goldDark, 0.18 * 1.9));
   parts.push(t("Inter", 191.5, `${conferenceNameFor(ed)} · ${ed.venueName}, ${ed.venueInstitution}`, 2.1, C.slate));
   const style = opts.fonts === "embed" ? `<style>${certificateFontCss()}</style>` : "";
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}mm" height="${H}mm">${style}\n${parts.join("\n")}\n</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}mm" height="${H}mm">${style}${glyphDefs()}\n${parts.join("\n")}\n</svg>`;
 }
 
 const conferenceNameFor = (ed: CertEdition) => `INSPIRE Lincoln ${ed.year} National Medical Research Conference`;

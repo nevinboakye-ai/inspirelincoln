@@ -12,8 +12,8 @@ export const runtime = "nodejs";
  * The certificate as anyone checking its number sees it: exactly as printed,
  * with "Verified copy" across it so it can't stand in for the original. Only
  * for a valid number once certificates are released; the same as what
- * verify_certificate already shows, drawn. Without its fonts, which the page
- * adds from /certificates/fonts.css. ?layer=foil and ?layer=back are for the
+ * verify_certificate already shows, drawn, with every letter as a shape so it
+ * needs no fonts. ?layer=foil and ?layer=back are for the
  * 3D view, as on the holder's own.
  */
 export async function GET(req: NextRequest, ctx: { params: Promise<{ serial: string }> }) {
@@ -33,6 +33,6 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ serial: str
     "Content-Security-Policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:",
   };
   if (req.headers.get("if-none-match") === etag) return new NextResponse(null, { status: 304, headers });
-  const svg = renderCertificateSvg(cert, ed, { layer, fonts: "none", watermark: layer === "colour" ? `VERIFIED COPY · ${result.serial}` : undefined });
+  const svg = renderCertificateSvg(cert, ed, { layer, fonts: "outline", watermark: layer === "colour" ? `VERIFIED COPY · ${result.serial}` : undefined });
   return new NextResponse(svg, { headers: { ...headers, "Content-Type": "image/svg+xml; charset=utf-8" } });
 }

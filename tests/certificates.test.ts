@@ -110,6 +110,21 @@ describe("the copy on the check page", () => {
   });
 });
 
+describe("drawing for the browser", () => {
+  it("draws every letter as a shape, so nothing waits on a font", () => {
+    const c = { ...one([P("attendance")]), name: "Dr Andrew Prayle", serial: "IL26-ATT-K7MQ-2XRPH" };
+    for (const layer of ["colour", "foil", "back"] as const) {
+      const svg = renderCertificateSvg(c, ed, { layer, fonts: "outline", watermark: "VERIFIED COPY" });
+      expect(svg).not.toContain("<text");
+      expect(svg).not.toContain("@font-face");
+      expect(svg).toMatch(/<use href="#g\d+-\d+"/);
+      // Every glyph placed is defined.
+      const used = new Set([...svg.matchAll(/href="#(g\d+-\d+)"/g)].map((m) => m[1]));
+      for (const id of used) expect(svg).toContain(`<path id="${id}"`);
+    }
+  });
+});
+
 describe("the certificate-ready email", () => {
   const base = { siteUrl: "https://inspirelincoln.uk", ed };
   const cert = (parts: CertPart[], serial: string | null = null, positions: string[] = []) => ({ parts, positions, serial });

@@ -7,7 +7,7 @@ import { getCertEdition, getCertificateBySerial, type SerialCertificate } from "
 import type { CertEdition } from "./kinds";
 
 /** Bump when the design changes, so browsers fetch certificates again. */
-export const DESIGN_VERSION = "2026-12-v11";
+export const DESIGN_VERSION = "2026-12-v12";
 
 /**
  * The certificate a download link points at, if the person asking may have
