@@ -5,7 +5,9 @@ import { requireUser } from "@/lib/auth";
 import { getCertEdition, getMyCertificates } from "@/lib/certificates/server";
 import { certificateFileName, certificateWording, linkedInUrl } from "@/lib/certificates/kinds";
 import { SITE_URL } from "@/lib/site";
-import { CertificateStudio, type StudioCertificate } from "@/components/certificates/certificate-studio";
+import { CertificateStudio, type StudioCard, type StudioCertificate } from "@/components/certificates/certificate-studio";
+import { delegateCardForScreen, getMyDelegateCard } from "@/lib/delegate-card/server";
+import { cardPath } from "@/lib/card";
 import { NameEditor } from "@/components/certificates/name-editor";
 import { Notice } from "@/components/ui/notice";
 import { FollowLinkedIn } from "@/components/ui/follow-linkedin";
@@ -18,9 +20,38 @@ export const dynamic = "force-dynamic";
  * 3D, download, print, add to LinkedIn or have checked. Before then, what's
  * coming and a chance to check how their name will be printed.
  */
-export default async function CertificatesPage() {
-  const { db, profile } = await requireUser("/portal/certificates");
-  const [mine, ed] = await Promise.all([getMyCertificates(db), getCertEdition()]);
+export default async function CertificatesPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+  const current = await requireUser("/portal/certificates");
+  const { db, profile } = current;
+  const [mine, ed, sp, card] = await Promise.all([
+    getMyCertificates(db),
+    getCertEdition(),
+    searchParams,
+    // Their Delegate Card, kept beside the certificate. Never stops the page loading.
+    getMyDelegateCard(current)
+      .then(async (c): Promise<StudioCard | null> => {
+        if (!c) return null;
+        const { qr, photo } = await delegateCardForScreen(db, c);
+        return {
+          year: c.year,
+          theme: c.theme,
+          name: c.name,
+          detail: c.detail,
+          roles: c.roles,
+          dateLabel: c.dateLabel,
+          venue: c.venue,
+          qr,
+          reference: c.reference,
+          checkedIn: c.checkedIn,
+          shared: c.shared,
+          previewHref: c.shared ? cardPath(c.code) : null,
+          photo,
+          uniLogo: c.uniLogo,
+        };
+      })
+      .catch(() => null),
+  ]);
+  const view = sp.view === "card" && card ? "card" : "certificate";
   const manager = profile.access.owner || profile.access.can.manage_certificates;
   const c = mine.certificate;
   const w = c ? certificateWording(c, ed) : null;
@@ -68,7 +99,7 @@ export default async function CertificatesPage() {
         </Notice>
       ) : studio.length > 0 ? (
         <>
-          <CertificateStudio items={studio} />
+          <CertificateStudio items={studio} card={card} initialView={view} />
           <FollowLinkedIn variant="note" />
           <NameEditor printed={printed} custom={mine.certificateName} requested={mine.certificateNameRequested} accountName={profile.fullName} />
         </>
@@ -109,6 +140,10 @@ export default async function CertificatesPage() {
             <MessagesSquare aria-hidden className="size-4" /> Ask the committee
           </Link>
         </section>
+      )}
+
+      {card && studio.length === 0 && (
+        <CertificateStudio items={[]} card={card} initialView="card" />
       )}
     </div>
   );

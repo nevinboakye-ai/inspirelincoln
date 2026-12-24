@@ -9,6 +9,7 @@ import {
   Download,
   ExternalLink,
   FileText,
+  IdCard,
   Image as ImageIcon,
   Maximize2,
   Minimize2,
@@ -23,6 +24,13 @@ import type { Certificate3DHandle, ViewerState } from "./certificate-3d";
 import { certificateArtUrl, type ArtSource } from "./load-art";
 import { ZoomPan } from "./zoom-pan";
 import { LinkedInMark } from "@/components/ui/social";
+import {
+  CardActions,
+  CardStage,
+  type StudioCard,
+} from "./delegate-card-keepsake";
+
+export type { StudioCard };
 
 /** As in certificate-3d (not imported, so three.js loads only with the viewer). */
 const MAX_ZOOM = 5;
@@ -133,9 +141,15 @@ export function CertificateStudio({
   items,
   admin = false,
   source = "owner",
+  card = null,
+  initialView = "certificate",
 }: {
   items: StudioCertificate[];
   admin?: boolean;
+  /** Their own Delegate Card, shown on the same stage with a toggle. Owners only. */
+  card?: StudioCard | null;
+  /** Which to show first: the certificate, or (from the hub's card link) the card. */
+  initialView?: "certificate" | "card";
   /**
    * "verify": the public check page. View only (no download, share or
    * number panel), the "Verified copy" drawing, and 3D first.
@@ -143,6 +157,12 @@ export function CertificateStudio({
   source?: ArtSource;
 }) {
   const viewOnly = source === "verify";
+  const hasCard = Boolean(card) && !viewOnly;
+  const [view, setView] = useState<"certificate" | "card">(
+    hasCard ? initialView : "certificate",
+  );
+  // With no certificate to show, the card is all there is.
+  const onCard = hasCard && (view === "card" || items.length === 0);
   const [index, setIndex] = useState(0);
   const [mode, setMode] = useState<"3d" | "flat" | null>(null);
   const [state, setState] = useState<ViewerState>("loading");
@@ -212,8 +232,10 @@ export function CertificateStudio({
     } catch {}
   };
 
-  if (!cert) return null;
-  const pdf = `/certificates/${encodeURIComponent(cert.serial)}/pdf`;
+  if (!cert && !onCard) return null;
+  const pdf = cert
+    ? `/certificates/${encodeURIComponent(cert.serial)}/pdf`
+    : "";
 
   return (
     <div className="space-y-4">
@@ -238,251 +260,305 @@ export function CertificateStudio({
             aria-hidden
             className="cert-stage-light absolute inset-0 -z-10"
           />
-          <div
-            className={cn(
-              "relative w-full",
-              big ? "min-h-0 flex-1" : "aspect-[4/3] sm:aspect-[16/10]",
-            )}
-          >
-            {shown === "3d" && (
-              <>
-                <Certificate3D
-                  key={cert.serial}
-                  source={source}
-                  serial={cert.serial}
-                  label={`${cert.label}, number ${cert.serial}`}
-                  onState={setState}
-                  onControls={(c) => (handle.current = c)}
-                  onZoom={setZoom}
-                />
-                {state === "loading" && (
-                  <div
-                    aria-hidden
-                    className="pointer-events-none absolute inset-0 grid place-items-center"
+          {hasCard && items.length > 0 && !big && (
+            <div className="flex justify-center px-3 pt-3 sm:pt-4">
+              <div
+                role="tablist"
+                aria-label="What to show"
+                className="inline-flex rounded-full bg-white/10 p-1 ring-1 ring-white/15 backdrop-blur"
+              >
+                {(
+                  [
+                    ["certificate", "Certificate", FileText],
+                    ["card", "Delegate Card", IdCard],
+                  ] as const
+                ).map(([v, text, Icon]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    role="tab"
+                    aria-selected={view === v}
+                    onClick={() => setView(v)}
+                    className={cn(
+                      "inline-flex min-h-10 items-center gap-2 rounded-full px-4 font-ui text-sm font-semibold transition-colors",
+                      view === v
+                        ? "bg-paper text-ink shadow-sm"
+                        : "text-paper/75 hover:text-paper",
+                    )}
                   >
-                    <div className="w-[72%] animate-pulse">
-                      <div className="aspect-[297/210] rounded-[3px] bg-white/10" />
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-            {shown === "flat" && (
-              <ZoomPan
-                key={cert.serial}
-                max={MAX_ZOOM}
-                source={source}
-                serial={cert.serial}
-                label={`${cert.label}, number ${cert.serial}`}
-                onControls={(c) =>
-                  (handle.current = c && { ...c, flip: () => {} })
-                }
-                onZoom={setZoom}
-                className="absolute inset-0"
-              />
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 border-t border-white/10 px-3 py-2.5 sm:px-4">
-            <div
-              role="group"
-              aria-label="How to show it"
-              className="inline-flex rounded-full bg-white/10 p-0.5 ring-1 ring-white/10"
-            >
-              {(
-                [
-                  ["3d", "3D", Box],
-                  ["flat", "Flat", ImageIcon],
-                ] as const
-              ).map(([m, text, Icon]) => (
-                <button
-                  key={m}
-                  type="button"
-                  aria-pressed={shown === m}
-                  disabled={m === "3d" && state === "failed"}
-                  onClick={() => choose(m)}
-                  className={cn(
-                    "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 font-ui text-xs font-semibold transition-colors disabled:opacity-40",
-                    shown === m
-                      ? "bg-paper text-ink"
-                      : "text-paper/80 hover:text-paper",
-                  )}
-                >
-                  <Icon aria-hidden className="size-3.5" /> {text}
-                </button>
-              ))}
+                    <Icon aria-hidden className="size-4" /> {text}
+                  </button>
+                ))}
+              </div>
             </div>
-            {(shown === "flat" || state === "ready") && (
-              <>
+          )}
+          {onCard && card ? (
+            <CardStage card={card} />
+          ) : (
+            <>
+              <div
+                className={cn(
+                  "relative w-full",
+                  big ? "min-h-0 flex-1" : "aspect-[4/3] sm:aspect-[16/10]",
+                )}
+              >
                 {shown === "3d" && (
                   <>
-                    <button
-                      type="button"
-                      onClick={() => handle.current?.flip()}
-                      className="inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 font-ui text-xs font-semibold text-paper/85 ring-1 ring-white/15 hover:bg-white/10 sm:px-3"
-                    >
-                      <Repeat2 aria-hidden className="size-3.5" />{" "}
-                      <span className="sr-only sm:not-sr-only">Turn over</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handle.current?.reset()}
-                      className="inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 font-ui text-xs font-semibold text-paper/85 ring-1 ring-white/15 hover:bg-white/10 sm:px-3"
-                    >
-                      <RotateCcw aria-hidden className="size-3.5" />{" "}
-                      <span className="sr-only sm:not-sr-only">Face me</span>
-                    </button>
+                    <Certificate3D
+                      key={cert.serial}
+                      source={source}
+                      serial={cert.serial}
+                      label={`${cert.label}, number ${cert.serial}`}
+                      onState={setState}
+                      onControls={(c) => (handle.current = c)}
+                      onZoom={setZoom}
+                    />
+                    {state === "loading" && (
+                      <div
+                        aria-hidden
+                        className="pointer-events-none absolute inset-0 grid place-items-center"
+                      >
+                        <div className="w-[72%] animate-pulse">
+                          <div className="aspect-[297/210] rounded-[3px] bg-white/10" />
+                        </div>
+                      </div>
+                    )}
                   </>
                 )}
+                {shown === "flat" && (
+                  <ZoomPan
+                    key={cert.serial}
+                    max={MAX_ZOOM}
+                    source={source}
+                    serial={cert.serial}
+                    label={`${cert.label}, number ${cert.serial}`}
+                    onControls={(c) =>
+                      (handle.current = c && { ...c, flip: () => {} })
+                    }
+                    onZoom={setZoom}
+                    className="absolute inset-0"
+                  />
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 border-t border-white/10 px-3 py-2.5 sm:px-4">
                 <div
                   role="group"
-                  aria-label="Zoom"
-                  className="inline-flex items-center rounded-full ring-1 ring-white/15"
+                  aria-label="How to show it"
+                  className="inline-flex rounded-full bg-white/10 p-0.5 ring-1 ring-white/10"
                 >
-                  <button
-                    type="button"
-                    onClick={() => handle.current?.zoomOut()}
-                    disabled={zoom <= 1}
-                    aria-label="Zoom out"
-                    className="inline-flex size-9 items-center justify-center rounded-l-full text-paper/85 hover:bg-white/10 disabled:opacity-35"
-                  >
-                    <ZoomOut aria-hidden className="size-4" />
-                  </button>
-                  <span
-                    aria-live="polite"
-                    className="min-w-[2.75rem] text-center font-ui text-xs font-semibold tabular-nums text-paper/80"
-                  >
-                    {Math.round(zoom * 100)}%
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handle.current?.zoomIn()}
-                    disabled={zoom >= MAX_ZOOM - 0.01}
-                    aria-label="Zoom in"
-                    className="inline-flex size-9 items-center justify-center rounded-r-full text-paper/85 hover:bg-white/10 disabled:opacity-35"
-                  >
-                    <ZoomIn aria-hidden className="size-4" />
-                  </button>
+                  {(
+                    [
+                      ["3d", "3D", Box],
+                      ["flat", "Flat", ImageIcon],
+                    ] as const
+                  ).map(([m, text, Icon]) => (
+                    <button
+                      key={m}
+                      type="button"
+                      aria-pressed={shown === m}
+                      disabled={m === "3d" && state === "failed"}
+                      onClick={() => choose(m)}
+                      className={cn(
+                        "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 font-ui text-xs font-semibold transition-colors disabled:opacity-40",
+                        shown === m
+                          ? "bg-paper text-ink"
+                          : "text-paper/80 hover:text-paper",
+                      )}
+                    >
+                      <Icon aria-hidden className="size-3.5" /> {text}
+                    </button>
+                  ))}
                 </div>
-                <p className="ml-auto hidden text-xs text-paper/60 xl:block">
-                  {zoom > 1
-                    ? "Drag to look around · double-click to zoom out"
-                    : shown === "flat"
-                      ? "Scroll, pinch or double-click to zoom"
-                      : "Drag to turn it · scroll, pinch or double-click to zoom"}
-                </p>
-              </>
-            )}
-            <button
-              type="button"
-              onClick={big ? closeBig : openBig}
-              aria-label={big ? "Exit full screen" : "Full screen"}
-              title={big ? "Exit full screen (Esc)" : "Full screen"}
-              className={cn(
-                "inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 font-ui text-xs font-semibold text-paper/85 ring-1 ring-white/15 hover:bg-white/10 sm:px-3",
-                shown === "flat" || state === "ready"
-                  ? "ml-auto xl:ml-0"
-                  : "ml-auto",
-              )}
-            >
-              {big ? (
-                <Minimize2 aria-hidden className="size-3.5" />
-              ) : (
-                <Maximize2 aria-hidden className="size-3.5" />
-              )}
-              <span className="sr-only sm:not-sr-only">
-                {big ? "Exit full screen" : "Full screen"}
-              </span>
-            </button>
-          </div>
+                {(shown === "flat" || state === "ready") && (
+                  <>
+                    {shown === "3d" && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handle.current?.flip()}
+                          className="inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 font-ui text-xs font-semibold text-paper/85 ring-1 ring-white/15 hover:bg-white/10 sm:px-3"
+                        >
+                          <Repeat2 aria-hidden className="size-3.5" />{" "}
+                          <span className="sr-only sm:not-sr-only">
+                            Turn over
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handle.current?.reset()}
+                          className="inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 font-ui text-xs font-semibold text-paper/85 ring-1 ring-white/15 hover:bg-white/10 sm:px-3"
+                        >
+                          <RotateCcw aria-hidden className="size-3.5" />{" "}
+                          <span className="sr-only sm:not-sr-only">
+                            Face me
+                          </span>
+                        </button>
+                      </>
+                    )}
+                    <div
+                      role="group"
+                      aria-label="Zoom"
+                      className="inline-flex items-center rounded-full ring-1 ring-white/15"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handle.current?.zoomOut()}
+                        disabled={zoom <= 1}
+                        aria-label="Zoom out"
+                        className="inline-flex size-9 items-center justify-center rounded-l-full text-paper/85 hover:bg-white/10 disabled:opacity-35"
+                      >
+                        <ZoomOut aria-hidden className="size-4" />
+                      </button>
+                      <span
+                        aria-live="polite"
+                        className="min-w-[2.75rem] text-center font-ui text-xs font-semibold tabular-nums text-paper/80"
+                      >
+                        {Math.round(zoom * 100)}%
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handle.current?.zoomIn()}
+                        disabled={zoom >= MAX_ZOOM - 0.01}
+                        aria-label="Zoom in"
+                        className="inline-flex size-9 items-center justify-center rounded-r-full text-paper/85 hover:bg-white/10 disabled:opacity-35"
+                      >
+                        <ZoomIn aria-hidden className="size-4" />
+                      </button>
+                    </div>
+                    <p className="ml-auto hidden text-xs text-paper/60 xl:block">
+                      {zoom > 1
+                        ? "Drag to look around · double-click to zoom out"
+                        : shown === "flat"
+                          ? "Scroll, pinch or double-click to zoom"
+                          : "Drag to turn it · scroll, pinch or double-click to zoom"}
+                    </p>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={big ? closeBig : openBig}
+                  aria-label={big ? "Exit full screen" : "Full screen"}
+                  title={big ? "Exit full screen (Esc)" : "Full screen"}
+                  className={cn(
+                    "inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 font-ui text-xs font-semibold text-paper/85 ring-1 ring-white/15 hover:bg-white/10 sm:px-3",
+                    shown === "flat" || state === "ready"
+                      ? "ml-auto xl:ml-0"
+                      : "ml-auto",
+                  )}
+                >
+                  {big ? (
+                    <Minimize2 aria-hidden className="size-3.5" />
+                  ) : (
+                    <Maximize2 aria-hidden className="size-3.5" />
+                  )}
+                  <span className="sr-only sm:not-sr-only">
+                    {big ? "Exit full screen" : "Full screen"}
+                  </span>
+                </button>
+              </div>
+            </>
+          )}
         </section>
 
         {/* What you can do with it */}
         {!viewOnly && (
           <aside
-            aria-label="Download and share"
+            aria-label={
+              onCard ? "Save and print your card" : "Download and share"
+            }
             className="flex flex-col gap-3 rounded-2xl border border-navy/10 bg-white p-4 sm:p-5"
           >
-            <div>
-              <p className="font-ui text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-gold-700">
-                {cert.kicker}
-              </p>
-              <h2 className="mt-1 font-display text-xl leading-tight text-ink">
-                {cert.label}
-              </h2>
-              {cert.summary && cert.summary !== cert.kicker && (
-                <p className="mt-1 text-sm text-slate-700">{cert.summary}</p>
-              )}
-            </div>
+            {onCard && card ? (
+              <CardActions card={card} serial={cert?.serial ?? null} />
+            ) : cert ? (
+              <>
+                <div>
+                  <p className="font-ui text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-gold-700">
+                    {cert.kicker}
+                  </p>
+                  <h2 className="mt-1 font-display text-xl leading-tight text-ink">
+                    {cert.label}
+                  </h2>
+                  {cert.summary && cert.summary !== cert.kicker && (
+                    <p className="mt-1 text-sm text-slate-700">
+                      {cert.summary}
+                    </p>
+                  )}
+                </div>
 
-            <div className="rounded-xl bg-paper px-3 py-2.5">
-              <p className="font-ui text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-slate">
-                Certificate number
-              </p>
-              <div className="mt-0.5 flex items-center justify-between gap-2">
-                <code className="font-ui text-[0.95rem] font-semibold tracking-wide text-navy">
-                  {cert.serial}
-                </code>
-                <button
-                  type="button"
-                  onClick={copy}
-                  className="inline-flex min-h-9 items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-electric-600 hover:bg-white"
-                  aria-live="polite"
+                <div className="rounded-xl bg-paper px-3 py-2.5">
+                  <p className="font-ui text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-slate">
+                    Certificate number
+                  </p>
+                  <div className="mt-0.5 flex items-center justify-between gap-2">
+                    <code className="font-ui text-[0.95rem] font-semibold tracking-wide text-navy">
+                      {cert.serial}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={copy}
+                      className="inline-flex min-h-9 items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-electric-600 hover:bg-white"
+                      aria-live="polite"
+                    >
+                      {copied ? (
+                        <Check aria-hidden className="size-3.5" />
+                      ) : (
+                        <Copy aria-hidden className="size-3.5" />
+                      )}{" "}
+                      {copied ? "Copied" : "Copy"}
+                    </button>
+                  </div>
+                </div>
+
+                <a
+                  href={`${pdf}?download=1`}
+                  download={cert.fileName}
+                  className="tap inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-navy px-5 font-ui text-sm font-semibold text-paper hover:bg-navy-700"
                 >
-                  {copied ? (
-                    <Check aria-hidden className="size-3.5" />
-                  ) : (
-                    <Copy aria-hidden className="size-3.5" />
-                  )}{" "}
-                  {copied ? "Copied" : "Copy"}
-                </button>
-              </div>
-            </div>
-
-            <a
-              href={`${pdf}?download=1`}
-              download={cert.fileName}
-              className="tap inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-navy px-5 font-ui text-sm font-semibold text-paper hover:bg-navy-700"
-            >
-              <Download aria-hidden className="size-4" /> Download PDF
-            </a>
-            <a
-              href={pdf}
-              target="_blank"
-              rel="noopener"
-              className="tap inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-navy/15 px-5 font-ui text-sm font-semibold text-ink hover:border-navy/35"
-            >
-              <FileText aria-hidden className="size-4" /> Open to print
-            </a>
-            {cert.linkedIn && (
-              <a
-                href={cert.linkedIn}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="tap inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-navy/15 px-5 font-ui text-sm font-semibold text-ink hover:border-navy/35"
-              >
-                <LinkedInMark className="size-4 text-[#0a66c2]" /> Add to LinkedIn
-              </a>
-            )}
-            <a
-              href={cert.verifyUrl}
-              target="_blank"
-              rel="noopener"
-              className="inline-flex min-h-10 items-center justify-center gap-1.5 text-sm font-semibold text-electric-600 hover:underline"
-            >
-              <ShieldCheck aria-hidden className="size-4" />{" "}
-              {admin ? "Public check page" : "How others can check it"}{" "}
-              <ExternalLink aria-hidden className="size-3.5" />
-            </a>
-            <p className="mt-auto text-xs leading-relaxed text-slate">
-              Printed in colour on A4 landscape. Anyone can confirm it&apos;s
-              genuine by entering the number at inspirelincoln.uk/verify.
-            </p>
+                  <Download aria-hidden className="size-4" /> Download PDF
+                </a>
+                <a
+                  href={pdf}
+                  target="_blank"
+                  rel="noopener"
+                  className="tap inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-navy/15 px-5 font-ui text-sm font-semibold text-ink hover:border-navy/35"
+                >
+                  <FileText aria-hidden className="size-4" /> Open to print
+                </a>
+                {cert.linkedIn && (
+                  <a
+                    href={cert.linkedIn}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="tap inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-navy/15 px-5 font-ui text-sm font-semibold text-ink hover:border-navy/35"
+                  >
+                    <LinkedInMark className="size-4 text-[#0a66c2]" /> Add to
+                    LinkedIn
+                  </a>
+                )}
+                <a
+                  href={cert.verifyUrl}
+                  target="_blank"
+                  rel="noopener"
+                  className="inline-flex min-h-10 items-center justify-center gap-1.5 text-sm font-semibold text-electric-600 hover:underline"
+                >
+                  <ShieldCheck aria-hidden className="size-4" />{" "}
+                  {admin ? "Public check page" : "How others can check it"}{" "}
+                  <ExternalLink aria-hidden className="size-3.5" />
+                </a>
+                <p className="mt-auto text-xs leading-relaxed text-slate">
+                  Printed in colour on A4 landscape. Anyone can confirm
+                  it&apos;s genuine by entering the number at
+                  inspirelincoln.uk/verify.
+                </p>
+              </>
+            ) : null}
           </aside>
         )}
       </div>
 
-      {items.length > 1 && (
+      {items.length > 1 && !onCard && (
         <nav
           aria-label="Your certificates"
           className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
