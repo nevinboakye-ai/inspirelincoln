@@ -8,6 +8,7 @@ import {
   MessageSquareHeart,
   Mic,
   Presentation,
+  Quote,
   Shapes,
   Trophy,
 } from "lucide-react";
@@ -20,6 +21,7 @@ import { SnapRow } from "@/components/ui/snap-row";
 import { CountUp } from "@/components/visual/count-up";
 import { GalleryPreview } from "@/components/home/gallery-preview";
 import type { GalleryPhoto } from "@/lib/post-conference/gallery";
+import type { FeedbackQuote } from "@/lib/data/content";
 
 type Winner = StudentPresenter & { award: Award };
 
@@ -209,6 +211,45 @@ function WinnerTile({ p }: { p: Winner }) {
 }
 
 /** Where to go next, as a bento of tiles. */
+const WHO: Record<FeedbackQuote["who"], string> = { delegate: "Delegate", presenter: "Presenter", committee: "Committee member" };
+const QUOTE_TONE = ["border-t-electric", "border-t-gold", "border-t-teal", "border-t-coral", "border-t-plum", "border-t-sky"];
+
+/**
+ * What people said about the day, from feedback they agreed could be quoted
+ * without their name. The committee chooses which comments appear.
+ */
+export function Testimonials({ quotes, year }: { quotes: FeedbackQuote[]; year: number }) {
+  if (!quotes.length) return null;
+  return (
+    <section aria-labelledby="home-testimonials" className="bg-paper py-7 sm:py-16">
+      <div className="container-page">
+        <Header
+          id="home-testimonials"
+          eyebrow={
+            <>
+              <MessageSquareHeart aria-hidden className="size-3.5" /> In their words
+            </>
+          }
+          title={
+            <>
+              What people said about <em className="text-electric-600">INSPIRE {year}</em>
+            </>
+          }
+        />
+        <SnapRow label="What people said" className="mt-4 sm:mt-8">
+          {quotes.map((q, i) => (
+            <figure key={i} className={cn("flex h-full flex-col rounded-2xl border border-t-4 border-navy/10 bg-white p-5 shadow-sm sm:p-6", QUOTE_TONE[i % QUOTE_TONE.length])}>
+              <Quote aria-hidden className="size-6 text-navy/25" />
+              <blockquote className="mt-2 flex-1 whitespace-pre-line text-base leading-relaxed text-ink sm:text-[1.05rem]">{q.quote}</blockquote>
+              <figcaption className="mt-4 font-ui text-sm font-semibold text-slate-700">{WHO[q.who]}, INSPIRE {year}</figcaption>
+            </figure>
+          ))}
+        </SnapRow>
+      </div>
+    </section>
+  );
+}
+
 export function ExploreBento({ presenters, speakers }: { presenters: StudentPresenter[]; speakers: Speaker[] }) {
   const faces = presenters.filter((p) => p.photoUrl).slice(0, 5);
   const speakerFaces = speakers.filter((s) => s.portraitUrl).slice(0, 4);

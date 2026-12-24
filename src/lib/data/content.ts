@@ -619,3 +619,23 @@ export const getSiteOpen = cache(async (): Promise<boolean> => {
   const { data, error } = await db.from("site_switches").select("enabled").eq("key", "site_open").maybeSingle();
   return error || !data ? true : data.enabled;
 });
+
+export type FeedbackQuote = { quote: string; who: "delegate" | "presenter" | "committee" };
+
+/**
+ * Comments from the conference feedback that the committee chose for the
+ * homepage. Only from people who said they can be quoted, and without names.
+ */
+export const getFeedbackQuotes = cache(async (): Promise<FeedbackQuote[]> => {
+  const db = createPublicClient();
+  if (!db) return [];
+  const { data, error } = await db.rpc("public_feedback_quotes");
+  if (error) {
+    // Before the feedback quotes SQL is run, there is nothing to show.
+    if (error.code !== "PGRST202") logError("feedback quotes", error);
+    return [];
+  }
+  return ((data ?? []) as { quote: string | null; who: string }[])
+    .filter((r) => r.quote?.trim())
+    .map((r) => ({ quote: r.quote!.trim(), who: r.who === "presenter" || r.who === "committee" ? r.who : "delegate" }));
+});

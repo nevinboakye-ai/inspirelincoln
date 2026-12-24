@@ -133,6 +133,20 @@ describe("post-conference feedback", () => {
     expect(s.comments[1]).toMatchObject({ quoteOk: true, group: "Presenter" });
     expect(s.groups.find((g) => g.group === "Presenter")).toMatchObject({ n: 1, overallAverage: 5 });
   });
+
+  it("only offers homepage quotes from people happy to be quoted, and never their suggestions", () => {
+    const base: FeedbackRow = { roles: ["delegate"], overall: 5, recommend: 10, parts: {}, highlights: [], highlight_note: null, improvements: [], improve_note: null, comments: null, quote_ok: false, day: "2026-11-23" };
+    const ref = "0123456789abcdef0123456789abcdef";
+    const s = summarise([
+      { ...base, ref, quote_ok: true, highlight_note: "Brilliant day", improve_note: "Longer lunch", comments: "Thanks", featured: ["comments"] },
+      { ...base, ref: "f".repeat(32), highlight_note: "Keep private" },
+    ]);
+    const quote = (text: string) => s.comments.find((c) => c.text === text)?.quote;
+    expect(quote("Brilliant day")).toEqual({ ref, field: "highlight_note", featured: false });
+    expect(quote("Thanks")).toEqual({ ref, field: "comments", featured: true });
+    expect(quote("Longer lunch")).toBeNull();
+    expect(quote("Keep private")).toBeNull();
+  });
 });
 
 describe("gallery", () => {
