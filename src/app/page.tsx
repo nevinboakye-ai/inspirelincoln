@@ -1,8 +1,8 @@
 import { EventJsonLd } from "@/components/seo/event-json-ld";
 import { IntroGate } from "@/components/home/intro-gate";
 import { awardsFirst } from "@/lib/awards";
-import { ExploreBento, RecapHero, WinnersShowcase } from "@/components/home/recap";
-import { getConferenceBundle, getStudentPresenters } from "@/lib/data/content";
+import { ExploreBento, RecapHero, Testimonials, WinnersShowcase } from "@/components/home/recap";
+import { getConferenceBundle, getFeedbackQuotes, getStudentPresenters } from "@/lib/data/content";
 import { loadPublicPhotos } from "@/lib/post-conference/gallery";
 import { formatEventDate } from "@/lib/time";
 import { FollowLinkedIn } from "@/components/ui/follow-linkedin";
@@ -11,11 +11,12 @@ export const revalidate = 60;
 
 /**
  * The homepage after the conference: a thank-you with the day in numbers, the
- * prize winners, then tiles into the rest of the site. Built to fit on about
+ * prize winners, what people said in their feedback (when the committee has
+ * chosen some comments), then tiles into the rest of the site. Built to fit on about
  * two phone screens.
  */
 export default async function HomePage() {
-  const [{ edition, workshops, speakers }, presenters] = await Promise.all([getConferenceBundle(), getStudentPresenters()]);
+  const [{ edition, workshops, speakers }, presenters, quotes] = await Promise.all([getConferenceBundle(), getStudentPresenters(), getFeedbackQuotes()]);
   const photos = await loadPublicPhotos(edition.year);
   return (
     <>
@@ -30,6 +31,7 @@ export default async function HomePage() {
         photos={photos}
       />
       <WinnersShowcase presenters={presenters} year={edition.year} />
+      <Testimonials quotes={quotes} year={edition.year} />
       <ExploreBento presenters={presenters} speakers={speakers} />
       <section aria-label="Follow INSPIRE on LinkedIn" className="bg-paper pb-10 sm:pb-24">
         <div className="container-page">

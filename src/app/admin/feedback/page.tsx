@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { BarChart } from "@/components/admin/bar-chart";
 import { SCALE, summarise, type FeedbackRow, type FeedbackWorkshop } from "@/lib/post-conference/feedback";
 import { ResearchInterestList, type InterestRow } from "@/components/admin/research-interest-list";
+import { FeedbackQuoteToggle } from "@/components/admin/feedback-quote-toggle";
 
 export const metadata: Metadata = { title: "Conference feedback" };
 export const dynamic = "force-dynamic";
@@ -258,6 +259,9 @@ export default async function FeedbackAdmin() {
           </Panel>
 
           <Panel title={`What people wrote (${s.comments.length})`}>
+            <p className="-mt-1 mb-3 text-sm text-slate-700">
+              Comments from people who said they can be quoted have a <span className="font-semibold">Show on homepage</span> button. The homepage shows them without names, only whether they came from a delegate, a presenter or the committee.
+            </p>
             {s.comments.length === 0 ? (
               <p className="text-sm text-slate-700">Nobody has written anything yet.</p>
             ) : (
@@ -276,6 +280,7 @@ export default async function FeedbackAdmin() {
                       )}
                     </div>
                     <p className="whitespace-pre-line text-sm text-ink">{c.text}</p>
+                    {c.quote && <FeedbackQuoteToggle refId={c.quote.ref} field={c.quote.field} featured={c.quote.featured} />}
                   </li>
                 ))}
               </ul>

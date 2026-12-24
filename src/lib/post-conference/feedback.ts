@@ -161,6 +161,8 @@ export const labelOf = (list: Phrase[], id: string) => list.find((p) => p.id ===
 
 /** One answer as the committee sees it: no name, no account id. */
 export type FeedbackRow = {
+  /** A fixed reference for the answer that says nothing about who gave it. */
+  ref?: string;
   roles: string[];
   overall: number;
   recommend: number;
@@ -175,7 +177,12 @@ export type FeedbackRow = {
   comments: string | null;
   quote_ok: boolean;
   day: string;
+  /** Which of its comments are on the homepage. */
+  featured?: QuoteField[];
 };
+
+/** The comments that can go on the homepage: never "To change". */
+export type QuoteField = "highlight_note" | "comments";
 
 const PRESENTING = ["oral_presenter", "poster_presenter"];
 const ATTENDING = ["delegate", "oral_waitlist", ...PRESENTING];
@@ -192,6 +199,14 @@ export type FeedbackWorkshop = { id: string; number: number; title: string; faci
 
 const mean = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);
 const spread = (xs: number[]) => SCALE.map((s) => ({ value: s.value, n: xs.filter((x) => x === s.value).length }));
+
+/** How the committee can put a comment on the homepage, if it can go there. */
+function quotable(r: FeedbackRow, field: QuoteField) {
+  const featured = (r.featured ?? []).includes(field);
+  // Something already on the homepage can always be taken off.
+  if (!r.ref || (!r.quote_ok && !featured)) return { quote: null };
+  return { quote: { ref: r.ref, field, featured } };
+}
 
 export function summarise(rows: FeedbackRow[], workshops: FeedbackWorkshop[] = []) {
   const count = (list: Phrase[], pick: (r: FeedbackRow) => string[]) =>
@@ -230,9 +245,9 @@ export function summarise(rows: FeedbackRow[], workshops: FeedbackWorkshop[] = [
     }),
     comments: rows
       .flatMap((r) => [
-        r.highlight_note && { kind: "Best bits" as const, text: r.highlight_note, quoteOk: r.quote_ok, group: groupOf(r.roles ?? []), overall: r.overall },
-        r.improve_note && { kind: "To change" as const, text: r.improve_note, quoteOk: r.quote_ok, group: groupOf(r.roles ?? []), overall: r.overall },
-        r.comments && { kind: "Anything else" as const, text: r.comments, quoteOk: r.quote_ok, group: groupOf(r.roles ?? []), overall: r.overall },
+        r.highlight_note && { kind: "Best bits" as const, text: r.highlight_note, quoteOk: r.quote_ok, group: groupOf(r.roles ?? []), overall: r.overall, ...quotable(r, "highlight_note") },
+        r.improve_note && { kind: "To change" as const, text: r.improve_note, quoteOk: r.quote_ok, group: groupOf(r.roles ?? []), overall: r.overall, quote: null },
+        r.comments && { kind: "Anything else" as const, text: r.comments, quoteOk: r.quote_ok, group: groupOf(r.roles ?? []), overall: r.overall, ...quotable(r, "comments") },
       ])
       .filter((c): c is Exclude<typeof c, null | "" | undefined> => Boolean(c)),
   };
