@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkChar, checkSerial, normaliseSerial } from "@/lib/certificates/serial";
 import { certificateFileName, certificateWording, type CertEdition, type CertPart } from "@/lib/certificates/kinds";
-import { certificateEmail, certificateEmailLead, prizesToReceive, certificateGreeting, isProfessional } from "@/lib/email/certificate-email";
+import { certificateEmail, certificateEmailLead, certificateEmailGroups, prizesToReceive, certificateGreeting, isProfessional } from "@/lib/email/certificate-email";
 import { renderCertificateSvg } from "@/lib/certificates/render";
 
 const ed: CertEdition = { year: 2026, theme: "Digital Health: From Innovation to Evidence", date: "2026-11-21", venueName: "Lincoln Medical School", venueInstitution: "University of Lincoln" };
@@ -181,6 +181,14 @@ describe("login details in the certificate email", () => {
   it("tells someone whose account was just made that it's been set up", () => {
     const e = certificateEmail({ ...base, login: { kind: "temporary", email: "a@b.co", password: "x", isNew: true } });
     expect(e.html).toContain("set up an INSPIRE Lincoln account for you");
+  });
+});
+
+describe("certificate email groups", () => {
+  it("counts someone in every group they're in, whichever their email leads with", () => {
+    const parts = [P("attendance"), P("presentation", { presentation: "oral", title: "T" }, "oral"), P("award", { presentation: "oral", award: "winner", title: "T" }, "oral"), P("committee", { team: "publicity_team" })];
+    expect(certificateEmailLead(parts)).toBe("award");
+    expect(certificateEmailGroups(parts)).toEqual(["award", "committee", "presentation_oral", "attendance"]);
   });
 });
 

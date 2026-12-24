@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAccess } from "@/lib/auth";
 import { sendBatch, sendEmail } from "@/lib/email/resend";
-import { certificateEmail, certificateEmailLead, certificateGreeting, isProfessional, prizesToReceive, type CertEmailCertificate, type CertEmailLead } from "@/lib/email/certificate-email";
+import { certificateEmail, certificateEmailGroups, certificateEmailLead, certificateGreeting, isProfessional, prizesToReceive, type CertEmailCertificate, type CertEmailLead } from "@/lib/email/certificate-email";
 import { createAccountFor, loginDetailsAvailable, prepareLogins, type LoginDetails } from "@/lib/accounts/login-details";
 import { getCertEdition, getCertificatesBoard } from "@/lib/certificates/server";
 import { renderCertificatePdf } from "@/lib/certificates/pdf";
@@ -19,6 +19,8 @@ export type CertEmailRow = {
   email: string;
   name: string;
   lead: CertEmailLead;
+  /** Every group they're in (an oral presenter who won a prize is in both), lead first. */
+  groups: CertEmailLead[];
   certificates: string[];
   /** Their certificate goes attached to the email (speakers, workshop leads, judges, and anyone without an account). */
   attached: boolean;
@@ -60,6 +62,9 @@ function senderLine(profile: { fullName: string | null; accountType: AccountType
 }
 
 
+/** Someone who'd be expected to get the email but won't, and why. */
+export type CertEmailMissing = { name: string; groups: CertEmailLead[]; reason: string; fix: "certificates" | "none" };
+
 /** Everyone with an issued certificate and an email address, one entry each. */
 async function audience() {
   const { db, profile } = await requireAccess("send_email", "/admin/email");
@@ -72,10 +77,36 @@ async function audience() {
   // committee has added an email address for them (Certificates, Change…).
   // Someone with an account comes first if both share an address.
   const people = new Map<string, Person>();
+  // Anyone left out who was there on the day (checked in, or a role that
+  // doesn't need checking in), with the reason, so nobody is missed silently.
+  const missing: CertEmailMissing[] = [];
+  let notCheckedIn = 0;
   for (const r of [...board.rows].sort((x, y) => Number(!x.userId) - Number(!y.userId))) {
-    if (!r.eligible || !r.email || !r.serial) continue;
+    const groups = certificateEmailGroups(r.parts);
+    const there = Boolean(r.checkedInAt) || !r.needsCheckIn;
+    if (!r.eligible) {
+      if (r.overrideInclude === false) missing.push({ name: r.name, groups, reason: "Held back by hand on the Certificates page, so they have no certificate.", fix: "certificates" });
+      else if (there) missing.push({ name: r.name, groups, reason: "Their certificate has no name to print. Add one on the Certificates page.", fix: "certificates" });
+      else notCheckedIn++;
+      continue;
+    }
+    if (!r.serial) {
+      missing.push({ name: r.name, groups, reason: "Their certificate hasn't been given a number yet. Reload this page in a minute; if it stays, open the Certificates page.", fix: "certificates" });
+      continue;
+    }
+    if (!r.email) {
+      missing.push({ name: r.name, groups, reason: r.userId ? "Their account has no email address." : "Known only from the website, with no email address. Add one on the Certificates page (Change…).", fix: r.userId ? "none" : "certificates" });
+      continue;
+    }
     const email = r.email.toLowerCase();
-    if (people.has(email)) continue;
+    const same = people.get(email);
+    if (same) {
+      // The same person known twice (an account and a website entry) is fine; two people sharing an address isn't.
+      const surname = (n: string) => n.trim().toLowerCase().split(/\s+/).pop();
+      if (!(same.noAccount !== !r.userId && surname(same.name) === surname(r.name)) && same.name.trim().toLowerCase() !== r.name.trim().toLowerCase())
+        missing.push({ name: r.name, groups, reason: `Shares an email address with ${same.name}, who gets the email instead. Give one of them their own address on the Certificates page.`, fix: "certificates" });
+      continue;
+    }
     people.set(email, {
       email,
       name: r.name,
@@ -92,11 +123,11 @@ async function audience() {
   // The booklet is announced too once its public page is switched on (the
   // Release page's own switch; a missing one counts as off).
   const bookletOn = (switches as Partial<Record<string, boolean>>).booklet_release === true;
-  return { ok: true as const, people: [...people.values()], ed, released: switches.certificates, feedbackFirst: switches.post_conference, booklet: bookletOn ? `${SITE_URL}/release` : null, profile };
+  return { ok: true as const, people: [...people.values()], missing, notCheckedIn, ed, released: switches.certificates, feedbackFirst: switches.post_conference, booklet: bookletOn ? `${SITE_URL}/release` : null, profile };
 }
 
 /** Who the email would go to, and what each person's leads with. */
-export async function listCertificateRecipients(): Promise<{ ok: true; people: CertEmailRow[]; released: boolean; booklet: boolean; loginAvailable: boolean } | { ok: false; error: string }> {
+export async function listCertificateRecipients(): Promise<{ ok: true; people: CertEmailRow[]; missing: CertEmailMissing[]; notCheckedIn: number; released: boolean; booklet: boolean; loginAvailable: boolean } | { ok: false; error: string }> {
   const a = await audience();
   if (!a.ok) return a;
   // Who holds each prize, to flag one held by more than one person.
@@ -110,10 +141,13 @@ export async function listCertificateRecipients(): Promise<{ ok: true; people: C
     ok: true,
     released: a.released,
     booklet: Boolean(a.booklet),
+    missing: a.missing,
+    notCheckedIn: a.notCheckedIn,
     people: a.people.map((p) => ({
       email: p.email,
       name: p.name,
       lead: certificateEmailLead(p.cert.parts),
+      groups: certificateEmailGroups(p.cert.parts),
       certificates: [...new Set(p.cert.parts.map((c) => c.kind))],
       attached: p.attached,
       professional: p.professional,
