@@ -6,6 +6,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Download,
   FlaskConical,
   Gauge,
   IdCard,
@@ -28,6 +29,7 @@ import type { PostConference } from "@/lib/post-conference/server";
 import { loadGallery } from "@/lib/post-conference/gallery";
 import { getMyResearch } from "@/lib/research/server";
 import { STAGE_LABEL } from "@/lib/research/instrument";
+import bookletManifest from "@/lib/release/booklet.json";
 import { formatWhen, windowOf } from "@/lib/research/schedule";
 import { getConferenceBundle } from "@/lib/data/content";
 import { getSwitches } from "@/lib/switches";
@@ -108,6 +110,9 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
   const studyOpen = research.eligible && research.settings.enabled && (research.decision !== "declined" || research.canJoin);
   const year = edition.year;
   const certificates = switches.certificates;
+  // The post-conference booklet, once it's out (the owner sees it before, marked as a preview).
+  const booklet = switches.booklet_release;
+  const showBooklet = booklet || profile.access.owner;
   // Their Delegate Card stays theirs after the day, to keep with the certificate.
   const hasCard = profile.accountStatus === "approved" && Boolean(profile.cardCode) && showPeople;
   const tiles = Number(hasCard) + Number(!certificates) + 1 + Number(presenter);
@@ -131,6 +136,7 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
     ...(presenter
       ? [{ label: "Read the judges' feedback", done: false, href: released ? "/portal/feedback" : null, soon: !released, icon: MessageSquareQuote, tone: "tone-gold" }]
       : []),
+    ...(booklet ? [{ label: "Read the post-conference booklet", detail: "Out now: flick through it or download the PDF", done: false, href: "/release", icon: BookOpen, tone: "tone-plum" }] : []),
     {
       label: certificates ? "Download your certificates" : "Download your certificate",
       detail: certificates ? "Ready now, with a number anyone can check" : undefined,
@@ -237,6 +243,8 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
       <Suspense fallback={null}>
         <CertificateReadyCard db={db} owner={profile.access.owner} />
       </Suspense>
+
+      {showBooklet && <BookletOut preview={!booklet} />}
 
       {postDue && (
         <section aria-labelledby="study-h" className="relative overflow-hidden rounded-2xl border-2 border-cyan/50 bg-white p-4 shadow-[var(--shadow-soft)] sm:p-5">
@@ -368,7 +376,11 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
                   {!certificates && (
                     <Coming icon={Award} tone="tone-gold" title="Certificate" body={`Attendance${presenter ? " and presentation" : ""}, ready for your portfolio.`} />
                   )}
-                  <Coming icon={BookOpen} tone="tone-plum" title="Conference booklet" body="Abstracts, prize winners and highlights in one place." />
+                  {booklet ? (
+                    <Coming icon={BookOpen} tone="tone-plum" title="Conference booklet" body="Out now: every presenter, prize winner and photo from the day." href="/release" badge="Out now" />
+                  ) : (
+                    <Coming icon={BookOpen} tone="tone-plum" title="Conference booklet" body="Abstracts, prize winners and highlights in one place." />
+                  )}
                   {presenter && (
                     <Coming
                       icon={MessageSquareQuote}
@@ -504,6 +516,40 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
         </HubItem>
       </HubStagger>
     </div>
+  );
+}
+
+/** "The booklet is out", near the top of My Hub, with its cover and the two ways in. */
+function BookletOut({ preview }: { preview: boolean }) {
+  const m = bookletManifest;
+  const mb = (m.pdf.bytes / 1e6).toFixed(0);
+  return (
+    <section aria-labelledby="booklet-out-h" className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-br from-navy to-plum p-4 text-paper shadow-[var(--shadow-soft)] sm:p-5">
+      <span aria-hidden className="hub-orb -right-14 -top-16 size-52 bg-gold/25" />
+      <div className="relative flex items-center gap-4 sm:gap-5">
+        <Link href="/release" aria-hidden tabIndex={-1} className="tap shrink-0">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`${m.base}/m/01.webp`} alt="" width={72} height={Math.round(72 * m.aspect)} className="w-16 rounded-sm shadow-lg ring-1 ring-white/20 sm:w-[72px]" />
+        </Link>
+        <div className="min-w-0 flex-1">
+          <p className="eyebrow flex items-center gap-1.5 text-gold-300">
+            <BookOpen aria-hidden className="size-3.5" /> {preview ? "Preview: only you can see this until the Booklet switch is on" : "Out now"}
+          </p>
+          <h2 id="booklet-out-h" className="mt-0.5 font-display text-xl leading-tight sm:text-2xl">
+            The post-conference booklet is here
+          </h2>
+          <p className="mt-1 text-sm text-paper/80">Every presenter, prize winner, speaker and photo from the day, in {m.pages} pages.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link href="/release" className="tap inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-gold px-3.5 font-ui text-sm font-semibold text-ink hover:bg-gold-300">
+              Read the booklet <ArrowRight aria-hidden className="size-4" />
+            </Link>
+            <a href={`${m.base}/${m.pdf.name}`} download className="tap inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-white/25 px-3.5 font-ui text-sm font-semibold hover:bg-white/10">
+              <Download aria-hidden className="size-4" /> PDF, {mb} MB
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
 
