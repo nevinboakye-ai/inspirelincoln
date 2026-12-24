@@ -10,6 +10,7 @@ import { renderCertificatePdf } from "@/lib/certificates/pdf";
 import { certificateFileName, type CertEdition, type CertificateData } from "@/lib/certificates/kinds";
 import { getSwitches } from "@/lib/switches";
 import { SITE_URL } from "@/lib/site";
+import { saveScheduled } from "@/lib/email/scheduled";
 import type { AccountType } from "@/lib/types";
 import type { ActionResult } from "@/app/portal/actions";
 
@@ -135,7 +136,7 @@ export async function previewCertificateEmail(input: z.input<typeof previewSchem
 
 const sendSchema = z.object({
   note: z.string().trim().max(1500, "Keep the note under 1,500 characters.").optional().default(""),
-  intent: z.enum(["test", "send"]),
+  intent: z.enum(["test", "send", "schedule"]),
   lead: z.string().optional().default(""),
   /** For a test: the email for someone without an account, with their certificate attached. */
   attached: z.enum(["", "1"]).optional().default(""),
@@ -167,6 +168,7 @@ export async function sendCertificateEmails(_: ActionResult, form: FormData): Pr
       : { ok: false, error: "Email isn't set up yet. Add the Resend settings in Vercel first." };
   }
 
+  if (v.intent === "schedule") return scheduleCertificateEmails(form, v, a, sender);
   if (!a.released) return { ok: false, error: "Release the certificates first (Dashboard, Certificates), so the link in the email works." };
   const excluded = new Set(form.getAll("exclude").map((e) => String(e).toLowerCase()));
   const people = a.people.filter((p) => !excluded.has(p.email));
@@ -242,4 +244,26 @@ export async function sendCertificateEmails(_: ActionResult, form: FormData): Pr
     ok: true,
     message: `Sent to ${delivered} of ${people.length} ${people.length === 1 ? "person" : "people"}${individual.length ? `, ${individual.length - missed.length} of them with their certificate attached` : ""}${logins.size ? ` and ${logins.size} with login details` : ""}.${missed.length ? ` These didn't go: ${missed.join(", ")}. Try again, or download theirs from Certificates and send it by hand.` : ""}${accountProblems.length ? ` Setting up accounts went wrong for: ${accountProblems.join(", ")}. Check them under Certificates.` : ""}`,
   };
+}
+
+/** Saves the certificates email to go later. It only goes if certificates have been released by then. */
+async function scheduleCertificateEmails(form: FormData, v: z.output<typeof sendSchema>, a: Extract<Awaited<ReturnType<typeof audience>>, { ok: true }>, sender: string) {
+  const excluded = new Set(form.getAll("exclude").map((e) => String(e).toLowerCase()));
+  const people = a.people.filter((p) => !excluded.has(p.email));
+  if (!people.length) return { ok: false, error: a.people.length ? "Everyone has been unticked." : "Nobody has a certificate yet." };
+  if (v.login && people.some((p) => p.professional) && !loginDetailsAvailable())
+    return { ok: false, error: "Login details need SUPABASE_SERVICE_ROLE_KEY in Vercel. Add it and redeploy, or untick \"Include login details\"." };
+  const { db, user, profile } = await requireAccess("send_email", "/admin/email");
+  return saveScheduled({ db, user, profile }, form, {
+    kind: "certificates",
+    subject: `Your INSPIRE ${a.ed.year} certificate is ready`,
+    audience: [
+      "Everyone with a certificate when it goes",
+      excluded.size ? `${a.people.length - people.length} unticked` : null,
+      v.login ? "login details for speakers, workshop leads and judges" : null,
+    ].filter(Boolean).join(" · "),
+    count: people.length,
+    sender,
+    warning: a.released ? null : "Certificates aren't released yet: release them before then (Dashboard, Certificates), or it won't send.",
+  });
 }

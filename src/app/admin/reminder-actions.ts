@@ -8,6 +8,7 @@ import { BIO_MIN_WORDS, formatDeadline, needsReminder, wordCount, reminderEmail,
 import { loadReminderAudience } from "@/lib/email/reminder-audience";
 import { loginDetailsAvailable, prepareLogins, type LoginDetails } from "@/lib/accounts/login-details";
 import { SITE_URL } from "@/lib/site";
+import { saveScheduled } from "@/lib/email/scheduled";
 import type { AccountType } from "@/lib/types";
 import type { ActionResult } from "@/app/portal/actions";
 
@@ -23,6 +24,12 @@ export type ReminderRow = {
 };
 
 const kindSchema = z.enum(["final", "sign_in", "presenter"]);
+
+const REMINDER_LABEL: Record<ReminderKind, string> = {
+  final: "Final reminder: all outstanding tasks",
+  sign_in: "Reminder: sign in and complete tasks",
+  presenter: "Reminder: presenter tasks",
+};
 
 function senderLine(profile: { fullName: string | null; accountStatus: string; accountType: AccountType; committeePosition: string | null }) {
   const role =
@@ -142,7 +149,7 @@ const sendSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose the deadline date."),
   time: z.string().regex(/^(\d{2}:\d{2})?$/).optional().default(""),
   note: z.string().trim().max(1500, "Keep the note under 1,500 characters.").optional().default(""),
-  intent: z.enum(["test", "send"]),
+  intent: z.enum(["test", "send", "schedule"]),
 });
 
 /**
@@ -209,6 +216,20 @@ export async function sendReminders(_: ActionResult, form: FormData): Promise<Ac
 
   const needLogin = people.filter((p) => !p.signedIn);
   if (needLogin.length && !loginDetailsAvailable()) return { ok: false, error: "Login details need SUPABASE_SERVICE_ROLE_KEY in Vercel. Add it and redeploy." };
+  const label = REMINDER_LABEL[v.kind];
+  if (v.intent === "schedule")
+    return saveScheduled({ db, user, profile }, form, {
+      kind: "reminder",
+      subject: `${label} by ${deadline}`,
+      audience: [
+        `Everyone who still has ${v.kind === "presenter" ? "presenter tasks" : v.kind === "sign_in" ? "to sign in or finish tasks" : "tasks outstanding"} when it goes`,
+        excluded.size ? `${found.people.length - people.length} unticked` : null,
+        needLogin.length ? "login details for anyone not signed in" : null,
+      ].filter(Boolean).join(" · "),
+      count: people.length,
+      sender,
+      warning: "Anyone who finishes their tasks before then won't get it, and each person's list is worked out when it goes.",
+    });
   const logins = needLogin.length
     ? await prepareLogins(needLogin.map((p) => ({ email: p.email, joined: p.joined, account_type: p.roles[0] })))
     : new Map<string, LoginDetails>();
@@ -232,7 +253,6 @@ export async function sendReminders(_: ActionResult, form: FormData): Promise<Ac
     }),
   );
 
-  const label = v.kind === "final" ? "Final reminder: all outstanding tasks" : v.kind === "sign_in" ? "Reminder: sign in and complete tasks" : "Reminder: presenter tasks";
   await db.from("email_broadcasts").insert({
     sent_by: user.id,
     sender_name: sender,

@@ -8,6 +8,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isSupabaseConfigured } from "./env";
 import { SERVER_DB_TIMEOUT_MS, timedFetch } from "./timed-fetch";
 
 const dbFetch = timedFetch(SERVER_DB_TIMEOUT_MS);
+import { actingAs } from "@/lib/acting-as";
 import { VIEW_AS_COOKIE, openViewAs, readOnlyFetch, type ViewAsPayload } from "@/lib/view-as-seal";
 
 /**
@@ -20,6 +21,9 @@ import { VIEW_AS_COOKIE, openViewAs, readOnlyFetch, type ViewAsPayload } from "@
  */
 export async function createClient() {
   if (!isSupabaseConfigured) return null;
+  // Sending a scheduled email: the client of the person who scheduled it.
+  const acting = actingAs.getStore();
+  if (acting) return acting.db as Awaited<ReturnType<typeof createSessionClient>>;
   const view = await getViewAs();
   if (view) {
     if ((await headers()).get("next-action")) {
