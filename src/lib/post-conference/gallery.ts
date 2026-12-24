@@ -115,16 +115,26 @@ async function signSized(db: AnyClient, rows: { path: string; width: number | nu
   return out;
 }
 
-/** Every accepted photo the signed-in person may see, oldest first. */
-export async function loadGallery(db: SupabaseClient): Promise<GalleryPhoto[]> {
+/**
+ * Every accepted photo the signed-in person may see, oldest first. With
+ * `latest`, only the newest few are signed and returned, plus how many there
+ * are in all (My Hub shows three and a count, so it needn't sign them all).
+ *
+ * Links are shared between visitors while they stay fresh: the feed holds
+ * only accepted photos, which are on the public gallery anyway, and signing
+ * every photo three times for every visit is what overloaded the database.
+ */
+export async function loadGallery(db: SupabaseClient, latest?: number): Promise<GalleryPhoto[] & { total?: number }> {
   const { data, error } = await db.rpc("gallery_feed");
-  if (error || !Array.isArray(data)) return [];
-  const rows = data as { id: string; path: string; width: number | null; height: number | null; caption: string | null; credit: string; captured_by?: string | null; mine: boolean }[];
-  const urls = await signSized(db, rows, TTL);
-  return rows.flatMap((r) => {
+  if (error || !Array.isArray(data)) return Object.assign([], { total: 0 });
+  const all = data as { id: string; path: string; width: number | null; height: number | null; caption: string | null; credit: string; captured_by?: string | null; mine: boolean }[];
+  const rows = latest ? all.slice(-latest) : all;
+  const urls = await signSized(db, rows, TTL, true);
+  const photos = rows.flatMap((r) => {
     const sized = urls.get(r.path);
     return sized ? [{ id: r.id, ...sized, width: r.width, height: r.height, caption: r.caption, credit: r.credit, capturedBy: r.captured_by ?? null, mine: r.mine }] : [];
   });
+  return Object.assign(photos, { total: all.length });
 }
 
 /**
