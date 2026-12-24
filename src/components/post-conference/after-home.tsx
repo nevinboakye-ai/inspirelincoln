@@ -1,7 +1,6 @@
 import Link from "next/link";
 import {
   ArrowRight,
-  ArrowUpRight,
   Award,
   BookOpen,
   Check,
@@ -173,40 +172,46 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
       )}
 
       {/* Light and warm, with prints of the day: a different feel from the dark countdown before it. */}
-      <header className="relative isolate overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-[#fbf3df] via-paper to-[#f3e3d3] px-5 pb-6 pt-6 ring-1 ring-gold/25 sm:px-8 sm:pb-8 sm:pt-8">
+      <header className="relative isolate overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-[#fbf3df] via-paper to-[#f3e3d3] px-4 py-4 ring-1 ring-gold/25 sm:rounded-[1.75rem] sm:px-7 sm:py-5">
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_10%,rgba(212,175,90,0.28),transparent_45%),radial-gradient(circle_at_0%_100%,rgba(194,65,12,0.10),transparent_40%)]" />
-        <img src="/brand/crest-navy.png" alt="" aria-hidden className="pointer-events-none absolute -bottom-8 -left-6 h-36 w-auto opacity-[0.05]" />
-        <div className="relative grid items-center gap-6 md:grid-cols-[minmax(0,1fr)_auto]">
+        <img src="/brand/crest-navy.png" alt="" aria-hidden className="pointer-events-none absolute -bottom-8 -left-6 h-28 w-auto opacity-[0.05] sm:h-36" />
+        <div className="relative grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-6">
           <div className="min-w-0">
             <p className="inline-flex items-center gap-2 rounded-full bg-white/70 px-3 py-1 font-ui text-xs font-semibold text-gold-700 ring-1 ring-gold/30">
               <span className="size-1.5 rounded-full bg-gold-600" /> INSPIRE {year} · that&apos;s a wrap
             </p>
-            <h1 className="mt-3 font-display text-[2.1rem] leading-[1.02] text-ink sm:text-5xl">
+            <h1 className="mt-2 font-display text-[1.7rem] leading-[1.05] text-ink sm:mt-2.5 sm:text-4xl">
               <MaskRise onMount>{firstName ? `Thank you, ${firstName}.` : "Thank you."}</MaskRise>
             </h1>
-            <p className="mt-3 max-w-lg text-[0.95rem] text-slate-700 sm:text-base">
+            <p className="mt-1.5 max-w-lg text-sm text-slate-700 sm:mt-2 sm:text-[0.95rem]">
               {formatEventDate(edition.date, { weekday: "long", month: "long" })} at {edition.venueName} is done. Here&apos;s your day to look back on, and everything that follows from it.
             </p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <Link href="/portal/gallery" className="tap inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-5 font-ui text-sm font-semibold text-paper shadow-[0_10px_24px_-12px_rgba(12,24,44,0.8)]">
+            <div className="mt-3.5 flex flex-wrap gap-2 sm:mt-4">
+              <Link href="/portal/gallery" className="tap inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-4 font-ui text-sm font-semibold text-paper shadow-[0_10px_24px_-12px_rgba(12,24,44,0.8)] sm:px-5">
                 <Images aria-hidden className="size-4" /> See the photos
               </Link>
-              <Link href="/portal/gallery#add" className="tap inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 font-ui text-sm font-semibold text-ink ring-1 ring-navy/15">
+              <Link href="/portal/gallery#add" className="tap inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 font-ui text-sm font-semibold text-ink ring-1 ring-navy/15 sm:px-5">
                 <Upload aria-hidden className="size-4" /> Add yours
               </Link>
+              {after.moderator && (
+                <Link href="/admin/gallery" className="tap inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 font-ui text-sm font-semibold text-electric-600 hover:bg-white/60">
+                  <ShieldCheck aria-hidden className="size-4" />
+                  {waiting ? `${waiting} to review` : "Review photos"}
+                </Link>
+              )}
             </div>
           </div>
-          <Link href="/portal/gallery" aria-label="Open the gallery" className="group relative mx-auto hidden h-56 w-72 shrink-0 sm:block md:mx-0">
+          <Link href="/portal/gallery" aria-label="Open the gallery" className="group relative mx-auto hidden h-40 w-56 shrink-0 sm:block md:mx-0">
             {[0, 1, 2].map((i) => {
               const p = prints[i];
               return (
                 <span
                   key={i}
                   className={cn(
-                    "absolute block w-44 bg-white p-2 pb-7 shadow-[0_18px_36px_-18px_rgba(12,24,44,0.55)] ring-1 ring-navy/10 transition-transform duration-500",
-                    i === 0 && "left-24 top-2 z-30 rotate-[5deg] group-hover:rotate-[8deg]",
-                    i === 1 && "left-10 top-6 z-20 -rotate-[4deg] group-hover:-rotate-[8deg]",
-                    i === 2 && "left-0 top-14 z-10 -rotate-[11deg] group-hover:-rotate-[15deg]",
+                    "absolute block w-[8.5rem] bg-white p-1.5 pb-5 shadow-[0_18px_36px_-18px_rgba(12,24,44,0.55)] ring-1 ring-navy/10 transition-transform duration-500",
+                    i === 0 && "left-[5.25rem] top-1 z-30 rotate-[5deg] group-hover:rotate-[8deg]",
+                    i === 1 && "left-8 top-4 z-20 -rotate-[4deg] group-hover:-rotate-[8deg]",
+                    i === 2 && "left-0 top-9 z-10 -rotate-[11deg] group-hover:-rotate-[15deg]",
                   )}
                 >
                   {p ? (
@@ -216,7 +221,7 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
                       <Images aria-hidden className="size-7" />
                     </span>
                   )}
-                  {i === 0 && <span className="absolute inset-x-0 bottom-1.5 text-center font-display text-sm text-slate-700">INSPIRE {year}</span>}
+                  {i === 0 && <span className="absolute inset-x-0 bottom-1 text-center font-display text-xs text-slate-700">INSPIRE {year}</span>}
                 </span>
               );
             })}
@@ -336,52 +341,6 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
               </section>
             </HubItem>
 
-            {/* The gallery, as a mosaic of the latest photos. */}
-            <HubItem>
-              <section aria-labelledby="gallery-h" className="overflow-hidden rounded-2xl bg-midnight text-paper">
-                <div className="flex items-end justify-between gap-3 p-4 pb-3 sm:p-5 sm:pb-4">
-                  <div>
-                    <h2 id="gallery-h" className="font-display text-2xl leading-tight">
-                      Gallery
-                    </h2>
-                    <p className="text-sm text-paper/70">
-                      {photos.length ? `${photos.length} photo${photos.length === 1 ? "" : "s"} from the day, checked by the committee.` : "Photos from the day will appear here. Add yours too."}
-                    </p>
-                  </div>
-                  <Link href="/portal/gallery" className="tap hidden min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-4 font-ui text-sm font-semibold ring-1 ring-white/15 hover:bg-white/15 sm:inline-flex">
-                    Open <ArrowUpRight aria-hidden className="size-4" />
-                  </Link>
-                </div>
-                <Link href="/portal/gallery" aria-label="Open the gallery" className="grid grid-cols-3 grid-rows-2 gap-0.5 sm:grid-cols-4">
-                  {/* One big photo and two (phones) or four (wider) small ones. */}
-                  {Array.from({ length: 5 }, (_, i) => {
-                    const p = photos[photos.length - 1 - i];
-                    return (
-                      <span
-                        key={i}
-                        className={cn("relative block aspect-square overflow-hidden bg-white/5", i === 0 && "col-span-2 row-span-2 aspect-auto", i > 2 && "hidden sm:block")}
-                      >
-                        {p ? <img src={i === 0 ? p.url : p.thumbUrl} alt="" className="size-full object-cover transition-transform duration-700 hover:scale-105" /> : <span className="lanyard-grid absolute inset-0 opacity-30" />}
-                      </span>
-                    );
-                  })}
-                </Link>
-                <div className="flex flex-wrap items-center gap-2 p-4 sm:p-5">
-                  <Link href="/portal/gallery" className="tap inline-flex min-h-11 items-center gap-2 rounded-full bg-gold px-5 font-ui text-sm font-semibold text-midnight">
-                    Flick through <ArrowRight aria-hidden className="size-4" />
-                  </Link>
-                  <Link href="/portal/gallery#add" className="tap inline-flex min-h-11 items-center gap-2 rounded-full px-4 font-ui text-sm font-semibold text-paper ring-1 ring-white/20 hover:bg-white/10">
-                    <Upload aria-hidden className="size-4" /> Add photos
-                  </Link>
-                  {after.moderator && (
-                    <Link href="/admin/gallery" className="tap ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-cyan hover:bg-white/10">
-                      <ShieldCheck aria-hidden className="size-4" />
-                      {waiting ? `${waiting} waiting for review` : "Review photos"}
-                    </Link>
-                  )}
-                </div>
-              </section>
-            </HubItem>
 
             {/* What's coming to the hub. */}
             <HubItem>

@@ -111,9 +111,16 @@ select pg_temp.expect(pg_temp.mine() -> 'parts' -> 0 -> 'detail' ->> 'keynote' =
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a3');
 select pg_temp.expect(pg_temp.parts() like 'workshop:%', 'workshop lead found from the facilitator line');
 -- Titles (needs 20270102000000_certificate_titles.sql): a name chosen without one takes the Speakers page's.
+-- (Name changes are requests the committee approves: 20270106000000_certificate_name_requests.sql.)
 select public.set_my_certificate_name('Wendy Lead');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
+select public.review_certificate_name('00000000-0000-0000-0000-0000000000a3', true);
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a3');
 select pg_temp.expect(pg_temp.mine() ->> 'name' = 'Dr Wendy Lead', 'a speaker''s title is kept when they leave it out');
 select public.set_my_certificate_name('Professor Wendy Lead');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
+select public.review_certificate_name('00000000-0000-0000-0000-0000000000a3', true);
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a3');
 select pg_temp.expect(pg_temp.mine() ->> 'name' = 'Professor Wendy Lead', 'a title they chose is kept');
 select public.set_my_certificate_name('');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
@@ -211,11 +218,33 @@ select pg_temp.expect(not (public.verify_certificate(pg_temp.mine() ->> 'serial'
 
 -- Names ----------------------------------------------------------------------------
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
+select pg_temp.expect(public.set_my_certificate_name('Dr Amara Okafor-Bénédicte') = 'requested', 'a new name is a request');
+select pg_temp.expect(pg_temp.mine() ->> 'name' = 'Amara Okafor', 'and the certificate keeps its name until it''s approved');
+select pg_temp.expect(pg_temp.mine() ->> 'certificate_name_requested' = 'Dr Amara Okafor-Bénédicte', 'they can see what they asked for');
+select pg_temp.expect(pg_temp.raises($$select public.review_certificate_name('00000000-0000-0000-0000-0000000000c1', true)$$, 'NOT_ALLOWED'), 'nobody approves their own');
+select pg_temp.expect(pg_temp.raises($$select * from public.certificate_name_requests()$$, 'NOT_ALLOWED'), 'or sees everyone''s requests');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
+select pg_temp.expect((select requested from public.certificate_name_requests() where user_id = '00000000-0000-0000-0000-0000000000c1') = 'Dr Amara Okafor-Bénédicte', 'the committee sees the request');
+select public.review_certificate_name('00000000-0000-0000-0000-0000000000c1', false);
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
+select pg_temp.expect(pg_temp.mine() ->> 'name' = 'Amara Okafor' and pg_temp.mine() ->> 'certificate_name_requested' is null, 'a declined request changes nothing');
 select public.set_my_certificate_name('Dr Amara Okafor-Bénédicte');
-select pg_temp.expect(pg_temp.mine() ->> 'name' = 'Dr Amara Okafor-Bénédicte', 'people choose how their name is printed');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
+select public.review_certificate_name('00000000-0000-0000-0000-0000000000c1', true);
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
+select pg_temp.expect(pg_temp.mine() ->> 'name' = 'Dr Amara Okafor-Bénédicte', 'people choose how their name is printed, once approved');
 select pg_temp.expect(pg_temp.raises($$select public.set_my_certificate_name('<script>')$$, 'INVALID_NAME'), 'odd characters are refused');
 select public.set_my_certificate_name('');
 select pg_temp.expect(pg_temp.mine() ->> 'name' = 'Amara Okafor', 'clearing it goes back to the account name');
+-- Renaming yourself on your profile after release doesn't rename your certificate.
+-- (As the app does it; the local test database has no table grants, so as the owner with their sign-in.)
+reset role;
+update public.profiles set full_name = 'Someone Else' where id = '00000000-0000-0000-0000-0000000000c1';
+set local role authenticated;
+select pg_temp.expect(pg_temp.mine() ->> 'name' = 'Amara Okafor', 'a profile rename doesn''t change the certificate');
+select pg_temp.expect(pg_temp.mine() ->> 'certificate_name_requested' = 'Someone Else', 'it waits as a request instead');
+select public.cancel_my_certificate_name_request();
+select pg_temp.expect(pg_temp.mine() ->> 'certificate_name_requested' is null, 'and can be withdrawn');
 select pg_temp.expect(public.verify_certificate(current_setting('test.serial')) ->> 'serial' = current_setting('test.serial'), 'the number never changes');
 
 -- Held back after release: withdrawn.

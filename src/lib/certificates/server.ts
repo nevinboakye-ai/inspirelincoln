@@ -54,6 +54,8 @@ export interface MyCertificates {
   checkedIn: boolean;
   /** The name they chose to print, if they changed it. */
   certificateName: string | null;
+  /** A new name they've asked for, waiting for the committee to approve. */
+  certificateNameRequested: string | null;
   /** Their certificate, if they have one. */
   certificate: MyCertificate | null;
 }
@@ -63,7 +65,7 @@ export async function getMyCertificates(db: Db): Promise<MyCertificates> {
   const { data, error } = await db.rpc("my_certificates");
   if (error || !data) {
     if (error && !missingMigration(error)) console.error("[certificates] my_certificates", error.message);
-    return { ready: !missingMigration(error), released: false, checkedIn: false, certificateName: null, certificate: null };
+    return { ready: !missingMigration(error), released: false, checkedIn: false, certificateName: null, certificateNameRequested: null, certificate: null };
   }
   const d = data as Record<string, unknown>;
   const first = (Array.isArray(d.items) ? d.items : [])[0] as Record<string, unknown> | undefined;
@@ -73,6 +75,7 @@ export async function getMyCertificates(db: Db): Promise<MyCertificates> {
     released: Boolean(d.released),
     checkedIn: Boolean(d.checked_in),
     certificateName: str(d.certificate_name),
+    certificateNameRequested: str(d.certificate_name_requested),
     certificate: c ? { ...c, eligible: Boolean(first!.eligible) } : null,
   };
 }
@@ -166,4 +169,33 @@ export async function verifyCertificate(serial: string): Promise<Verification> {
     return { status: "valid", serial: String(r.serial), kind: r.kind, name: String(r.name ?? ""), issuedAt: str(r.issued_at), parts: partsOf(r.parts), positions: strings(r.positions) };
   }
   return { status: r.status === "not_released" || r.status === "withdrawn" ? r.status : "not_found" };
+}
+
+export interface NameRequest {
+  userId: string;
+  holder: string;
+  /** What their certificate says now. */
+  printed: string;
+  accountName: string | null;
+  email: string | null;
+  requested: string;
+  requestedAt: string | null;
+}
+
+/** Name changes people have asked for, waiting for the committee. Empty before the migration is run. */
+export async function getCertificateNameRequests(db: Db): Promise<NameRequest[]> {
+  const { data, error } = await db.rpc("certificate_name_requests");
+  if (error) {
+    if (!missingMigration(error)) console.error("[certificates] name requests", error.message);
+    return [];
+  }
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+    userId: String(r.user_id),
+    holder: String(r.holder),
+    printed: str(r.printed) ?? "",
+    accountName: str(r.account_name),
+    email: str(r.email),
+    requested: str(r.requested) ?? "",
+    requestedAt: str(r.requested_at),
+  }));
 }
