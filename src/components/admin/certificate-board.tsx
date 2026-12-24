@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useDeferredValue, useMemo, useState, useTransition } from "react";
-import { Ban, CheckCircle2, Download, Eye, Search, Undo2, UserCheck } from "lucide-react";
-import { setCertificateEmail, setCertificateOverride } from "@/app/admin/certificates/actions";
+import { Award, Ban, CheckCircle2, Download, Eye, Search, Undo2, UserCheck } from "lucide-react";
+import { setCertificateEmail, setCertificateOverride, setCertificateRecognition } from "@/app/admin/certificates/actions";
 import type { CertKind } from "@/lib/certificates/kinds";
 import { cn } from "@/lib/cn";
 
@@ -21,6 +21,8 @@ export interface BoardPerson {
   overrideNote: string | null;
   overrideName: string | null;
   overridePositions: string[] | null;
+  /** Special recognition the committee wrote: the certificate's sentence and the email's paragraph. */
+  recognition: { text: string | null; email: string | null };
   /** Only delegates and presenters need to have been checked in. */
   needsCheckIn: boolean;
   eligible: boolean;
@@ -51,7 +53,7 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "committee", label: "Committee" },
 ];
 
-const manual = (p: BoardPerson) => p.overrideInclude !== null || p.overrideName !== null || p.overridePositions !== null;
+const manual = (p: BoardPerson) => p.overrideInclude !== null || p.overrideName !== null || p.overridePositions !== null || Boolean(p.recognition.text || p.recognition.email);
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
 
@@ -145,6 +147,10 @@ function PersonRow({ p, released }: { p: BoardPerson; released: boolean }) {
   const [name, setName] = useState(p.overrideName ?? (p.userId ? "" : p.name));
   const [positions, setPositions] = useState((p.overridePositions ?? p.positions).join(", "));
   const [email, setEmail] = useState(p.email ?? "");
+  const [recText, setRecText] = useState(p.recognition.text ?? "");
+  const [recEmail, setRecEmail] = useState(p.recognition.email ?? "");
+  const [recOpen, setRecOpen] = useState(Boolean(p.recognition.text || p.recognition.email));
+  const recChanged = recText.trim() !== (p.recognition.text ?? "") || recEmail.trim() !== (p.recognition.email ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const committee = p.kinds.includes("committee");
@@ -154,6 +160,10 @@ function PersonRow({ p, released }: { p: BoardPerson; released: boolean }) {
     start(async () => {
       setError(null);
       const list = committee ? positions.split(",").map((x) => x.trim()).filter(Boolean) : [];
+      if (recChanged) {
+        const r = await setCertificateRecognition({ holder: p.holder, text: recText, email: recEmail });
+        if (!r.ok) return setError(r.error ?? "That didn't save.");
+      }
       if (noAccount && email.trim().toLowerCase() !== (p.email ?? "")) {
         const e = await setCertificateEmail({ holder: p.holder, email });
         if (!e.ok) return setError(e.error ?? "That didn't save.");
@@ -187,6 +197,11 @@ function PersonRow({ p, released }: { p: BoardPerson; released: boolean }) {
             <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-ui text-[0.68rem] font-semibold uppercase tracking-wider", status.tone)}>
               <status.Icon aria-hidden className="size-3" /> {status.text}
             </span>
+            {(p.recognition.text || p.recognition.email) && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 font-ui text-[0.68rem] font-semibold uppercase tracking-wider text-gold-700">
+                <Award aria-hidden className="size-3" /> Special recognition
+              </span>
+            )}
             {noAccount && <span className="rounded-full bg-gold/15 px-2 py-0.5 font-ui text-[0.68rem] font-semibold uppercase tracking-wider text-gold-700">No account · from the website</span>}
           </p>
           <p className="mt-0.5 text-sm text-slate-700">
@@ -280,6 +295,48 @@ function PersonRow({ p, released }: { p: BoardPerson; released: boolean }) {
               <p className="mt-1 text-xs text-slate-700">Up to four. Leave it empty to print their team instead.</p>
             </div>
           )}
+          <div className="rounded-xl border border-gold/30 bg-white p-3">
+            <button type="button" onClick={() => setRecOpen((v) => !v)} aria-expanded={recOpen} className="flex w-full items-center gap-2 text-left text-sm font-semibold text-ink">
+              <Award aria-hidden className="size-4 text-gold-700" /> Special recognition
+              <span className="ml-auto text-xs font-normal text-slate-700">{recOpen ? "Hide" : "For someone whose part went beyond the usual wording"}</span>
+            </button>
+            {recOpen && (
+              <div className="mt-3 space-y-3">
+                <div>
+                  <label className="block text-sm font-semibold text-ink" htmlFor={`rec-${p.holder}`}>
+                    What the certificate says, after their name
+                  </label>
+                  <textarea
+                    id={`rec-${p.holder}`}
+                    value={recText}
+                    maxLength={400}
+                    rows={3}
+                    onChange={(e) => setRecText(e.target.value)}
+                    placeholder="e.g. played a major role in making the **INSPIRE Lincoln 2026 National Medical Research Conference** possible, …"
+                    className="mt-1 w-full rounded-lg border border-navy/15 bg-white px-3 py-2 text-sm focus:border-electric focus:outline-none focus:ring-2 focus:ring-electric/30"
+                  />
+                  <p className="mt-1 text-xs text-slate-700">
+                    It becomes a Certificate of Recognition headed &ldquo;Special Recognition&rdquo;, and &ldquo;Hosted at …, on …&rdquo; follows. Put **two stars** round words to print them in bold. {recText.trim().length}/400
+                  </p>
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-ink" htmlFor={`recmail-${p.holder}`}>
+                    The thank-you their email opens with
+                  </label>
+                  <textarea
+                    id={`recmail-${p.holder}`}
+                    value={recEmail}
+                    maxLength={1500}
+                    rows={5}
+                    onChange={(e) => setRecEmail(e.target.value)}
+                    placeholder="Takes the place of the usual thank-you. A blank line starts a new paragraph."
+                    className="mt-1 w-full rounded-lg border border-navy/15 bg-white px-3 py-2 text-sm focus:border-electric focus:outline-none focus:ring-2 focus:ring-electric/30"
+                  />
+                  <p className="mt-1 text-xs text-slate-700">Only they see this: it isn&apos;t shown on the check page. Clear both boxes to go back to the usual wording.</p>
+                </div>
+              </div>
+            )}
+          </div>
           <div>
             <label className="block text-sm font-semibold text-ink" htmlFor={`note-${p.holder}`}>
               Note for the committee (optional)
@@ -299,7 +356,7 @@ function PersonRow({ p, released }: { p: BoardPerson; released: boolean }) {
               : `Issue ${p.name}'s certificate even though they weren't checked in, for anyone who was there but wasn't scanned.`}
           </p>
           <div className="flex flex-wrap gap-2">
-            {(noAccount || committee) && (
+            {(noAccount || committee || recChanged || recOpen) && (
               <button type="button" disabled={pending} onClick={() => save(p.overrideInclude)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-navy px-4 text-sm font-semibold text-paper">
                 <CheckCircle2 aria-hidden className="size-4" /> {pending ? "Saving…" : "Save"}
               </button>

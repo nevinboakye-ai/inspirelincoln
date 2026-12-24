@@ -157,6 +157,17 @@ select pg_temp.expect((select email from public.certificates_board() where holde
 select pg_temp.expect((select name from public.certificates_board() where holder = 'n:' || public.certificate_name_key('Olu Website')) = 'Dr Olu Website', 'and the name goes back to the website''s');
 select pg_temp.expect((select email from public.certificates_board() where user_id = '00000000-0000-0000-0000-0000000000c1') = 'delegate@example.test', 'people with an account: their account address');
 select public.set_certificate_override('n:' || public.certificate_name_key('Olu Website'), null, null, 'Dr Olúwaseun Website', null);
+-- Special recognition (needs 20270104000000_certificate_recognition.sql).
+select public.set_certificate_recognition('n:' || public.certificate_name_key('Olu Website'), 'played a major role in making the conference possible.', 'The conference simply would not have happened without you. Thank you.');
+select pg_temp.expect((select parts -> 0 -> 'detail' ->> 'recognition' from public.certificates_board() where holder = 'n:' || public.certificate_name_key('Olu Website')) = 'played a major role in making the conference possible.', 'a recognition is carried on the certificate');
+select pg_temp.expect(pg_temp.raises($$select public.set_certificate_recognition('n:x', 'too short', null)$$, 'INVALID_RECOGNITION'), 'a recognition needs real wording');
+select public.set_certificate_email('n:' || public.certificate_name_key('Olu Website'), null);
+select public.set_certificate_override('n:' || public.certificate_name_key('Olu Website'), null, null, null, null);
+select pg_temp.expect((select parts -> 0 -> 'detail' ->> 'recognitionEmail' from public.certificates_board() where holder = 'n:' || public.certificate_name_key('Olu Website')) like 'The conference simply%', 'clearing other changes keeps a recognition');
+select public.set_certificate_recognition('n:' || public.certificate_name_key('Olu Website'), null, null);
+select pg_temp.expect((select parts -> 0 -> 'detail' -> 'recognition' from public.certificates_board() where holder = 'n:' || public.certificate_name_key('Olu Website')) is null, 'and clearing it puts the certificate back');
+select public.set_certificate_email('n:' || public.certificate_name_key('Olu Website'), 'olu@example.test');
+select public.set_certificate_override('n:' || public.certificate_name_key('Olu Website'), null, null, 'Dr Olúwaseun Website', null);
 -- Making an account for a website-only keynote speaker keeps their certificate and its number.
 select set_config('test.pat_serial', (select serial from public.certificates_board() where holder = 'n:' || public.certificate_name_key('Pat Public')), true);
 select public.set_certificate_email('n:' || public.certificate_name_key('Pat Public'), 'pat@example.test');

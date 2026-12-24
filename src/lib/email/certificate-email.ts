@@ -1,6 +1,6 @@
 import { escapeHtml, renderEmail } from "./template";
 import type { LoginDetails } from "@/lib/accounts/login-details";
-import { CERT_ORDER, certificateWording, isExecCommittee, cleanTitle, prizeOf, type CertDetail, type CertEdition, type CertKind, type CertPart } from "@/lib/certificates/kinds";
+import { CERT_ORDER, certificateWording, recognitionOf, isExecCommittee, cleanTitle, prizeOf, type CertDetail, type CertEdition, type CertKind, type CertPart } from "@/lib/certificates/kinds";
 
 /**
  * "Your certificate is ready": one email per person, written around what
@@ -191,13 +191,23 @@ export function certificateEmail(input: CertEmailInput) {
   const pro = isProfessional(certs);
   const several = w.roles.length > 1;
 
+  // Special recognition: the committee's own words take the place of the usual thanks.
+  const rec = recognitionOf(input.cert.parts);
+  const own = rec.email
+    ? rec.email
+        .split(/\n\s*\n/)
+        .map((x) => escapeHtml(x.trim()).replace(/\n/g, "<br>"))
+        .filter(Boolean)
+    : null;
+  // A special recognition isn't signed by the person it thanks (made for Prof McLaughlin, who signs everyone else's).
+  const signed = rec.text ? "It's signed by Nadhisha Kesavan and Nevin Essel Boakye on behalf of the INSPIRE Committee, and carries a unique number so anyone can confirm it's genuine." : "It's signed by Prof Danny McLaughlin, Nadhisha Kesavan and Nevin Essel Boakye, and carries a unique number so anyone can confirm it's genuine.";
   const paragraphs = [
     `Dear ${escapeHtml(input.firstName?.trim() || "colleague")},`,
-    ...parts.map((c, i) => thanks(c, ed, i === 0, input.cert.positions)),
+    ...(own ?? parts.map((c, i) => thanks(c, ed, i === 0, input.cert.positions))),
     ...(input.note?.trim() ? [escapeHtml(input.note.trim()).replace(/\n/g, "<br>")] : []),
     input.attached
-      ? `Your certificate is attached to this email as a PDF, ready to print or keep.${several ? " It names every part you played on the day." : ""} It's signed by Prof Danny McLaughlin, Nadhisha Kesavan and Nevin Essel Boakye, and carries a unique number so anyone can confirm it's genuine.`
-      : `Your certificate is now live in My Hub and ready to download.${several ? " It names every part you played on the day." : ""} It's signed by Prof Danny McLaughlin, Nadhisha Kesavan and Nevin Essel Boakye, and carries a unique number so anyone can confirm it's genuine.`,
+      ? `Your certificate is attached to this email as a PDF, ready to print or keep.${several ? " It names every part you played on the day." : ""} ${signed}`
+      : `Your certificate is now live in My Hub and ready to download.${several ? " It names every part you played on the day." : ""} ${signed}`,
     ...(login
       ? [
           login !== "sample" && login.kind === "existing"
@@ -280,6 +290,6 @@ export function certificateEmail(input: CertEmailInput) {
       : `You're getting this because you took part in INSPIRE ${ed.year}. Sign in with the email address this was sent to.`,
   });
   const committee = certs.find((c) => c.kind === "committee");
-  const subject = lead === "committee" && committee && !isExec(committee.detail) ? `Thank you for your contribution to INSPIRE ${ed.year}: your certificate is ready` : SUBJECT[lead](ed.year);
+  const subject = rec.email || rec.text ? `With thanks from INSPIRE ${ed.year}: your Certificate of Recognition` : lead === "committee" && committee && !isExec(committee.detail) ? `Thank you for your contribution to INSPIRE ${ed.year}: your certificate is ready` : SUBJECT[lead](ed.year);
   return { subject, lead, ...e };
 }
