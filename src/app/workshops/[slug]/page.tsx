@@ -10,6 +10,7 @@ import { PlaceholderTag } from "@/components/ui/badge";
 import { Reveal } from "@/components/motion/reveal";
 import { getConferenceBundle, getWorkshops } from "@/lib/data/content";
 import { formatTime } from "@/lib/time";
+import { WORKSHOP_ASSISTANTS, listNames } from "@/content/workshop-assistants";
 
 export const revalidate = 60;
 
@@ -37,6 +38,7 @@ export default async function WorkshopPage({ params }: { params: Promise<{ slug:
   const nc = workshopColour(next.number);
   const leads = w.leads ?? [];
   const hasFaces = leads.some((l) => l.portraitUrl);
+  const assistants = listNames(WORKSHOP_ASSISTANTS[w.number] ?? []);
   const time = session?.startsAt ? `${formatTime(session.startsAt)}${session.endsAt ? ` to ${formatTime(session.endsAt)}` : ""}` : null;
 
   return (
@@ -81,6 +83,7 @@ export default async function WorkshopPage({ params }: { params: Promise<{ slug:
                 </div>
               </div>
             )}
+            {assistants && <p className="mt-4 font-display text-base italic text-white/85 sm:text-lg">With assistance from {assistants}</p>}
             <ul className="mt-5 flex flex-wrap gap-2 text-sm">
               {[
                 { icon: UserRound, v: hasFaces ? null : w.facilitator },
@@ -160,6 +163,7 @@ export default async function WorkshopPage({ params }: { params: Promise<{ slug:
                 {[
                   { icon: Users, label: "Intended audience", value: w.audience || "All delegates" },
                   { icon: UserRound, label: "Facilitator", value: w.facilitator ?? "To be announced" },
+                  ...(assistants ? [{ icon: Users, label: "With assistance from", value: assistants }] : []),
                   { icon: Clock, label: "Time", value: time ?? "To be confirmed" },
                   { icon: MapPin, label: "Room", value: room?.name ?? "To be confirmed" },
                   { icon: Users, label: "Capacity", value: w.capacity ? `${w.capacity} places` : "To be confirmed" },
