@@ -66,15 +66,17 @@ function labelFor(roles: SpeakerRoles | undefined, judge: boolean) {
  */
 export function withProfessionals(people: NetworkPerson[], speakers: SpeakerEntry[], roles: Map<string, SpeakerRoles>): NetworkPerson[] {
   const byId = new Map(people.map((p) => [p.id, p]));
-  // Accounts that hold a professional role, by name, to match speakers who were never linked to theirs.
+  // Accounts by name, to match speakers who were never linked to theirs. Anyone already
+  // listed (a committee member on the Speakers page, say) isn't added a second time.
   const byName = new Map<string, NetworkPerson>();
-  for (const p of people) if (p.joined && rolesOf(p).some((r) => GUEST_TYPES.includes(r))) byName.set(nameKey(p.full_name), p);
+  for (const p of people) if (p.joined) byName.set(nameKey(p.full_name), p);
 
   const added: NetworkPerson[] = [];
   const used = new Set<string>();
   for (const s of speakers) {
     const r = roles.get(s.id);
     const match = (s.profileId && byId.get(s.profileId)) || byName.get(nameKey(s.fullName));
+    if (match && !isProfessional(match)) continue;
     if (match && !used.has(match.id)) {
       used.add(match.id);
       match.position ??= s.position;
