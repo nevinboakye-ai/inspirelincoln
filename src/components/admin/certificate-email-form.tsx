@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useEffect, useMemo, useState } from "react";
-import { Award, Eye, KeyRound, Loader2, Lock, Paperclip, X } from "lucide-react";
+import { Award, BookOpen, Eye, KeyRound, Loader2, Lock, Paperclip, X } from "lucide-react";
 import { listCertificateRecipients, previewCertificateEmail, sendCertificateEmails, type CertEmailRow } from "@/app/admin/certificate-email-actions";
 import type { ActionResult } from "@/app/portal/actions";
 import { ResultBanner } from "@/components/portal/profile-forms";
@@ -23,6 +23,7 @@ const LEAD_LABEL = Object.fromEntries(CERT_EMAIL_LEADS.map((l) => [l.id, l.label
 export function CertificateEmailForm() {
   const [people, setPeople] = useState<CertEmailRow[] | null>(null);
   const [released, setReleased] = useState(false);
+  const [booklet, setBooklet] = useState(false);
   const [loginAvailable, setLoginAvailable] = useState(true);
   const [withLogin, setWithLogin] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -41,6 +42,7 @@ export function CertificateEmailForm() {
       if (!live) return;
       setPeople(r.ok ? r.people : []);
       setReleased(r.ok && r.released);
+      setBooklet(r.ok && r.booklet);
       setLoginAvailable(!r.ok || r.loginAvailable);
       setLoadError(r.ok ? null : r.error);
     });
@@ -94,6 +96,25 @@ export function CertificateEmailForm() {
               Release them
             </Link>{" "}
             first so the link in the email works.
+          </span>
+        </p>
+      )}
+
+      {people !== null && !loadError && (
+        <p className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+          <BookOpen aria-hidden className="mt-0.5 size-4 shrink-0 text-electric-600" />
+          <span>
+            {booklet ? (
+              <>The post-conference booklet is switched on, so the email also announces it and links everyone to the Release page.</>
+            ) : (
+              <>
+                The Release page is switched off, so the email doesn&apos;t mention the post-conference booklet yet. Switch it on in{" "}
+                <Link href="/admin/platform" className="font-semibold text-electric-600 underline">
+                  Site switches
+                </Link>{" "}
+                and the email will announce both. A scheduled send checks this when it goes.
+              </>
+            )}
           </span>
         </p>
       )}
