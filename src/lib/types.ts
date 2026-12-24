@@ -191,6 +191,15 @@ export interface Workshop {
   notes: string | null;
   /** The room it runs in, as the committee set it on Workshop places. */
   room?: string | null;
+  /** The people on the facilitator line, with their speaker portrait where one matches. */
+  leads?: WorkshopLead[];
+}
+
+export interface WorkshopLead {
+  name: string;
+  portraitUrl: string | null;
+  /** Their speaker page, if they are on the Speakers page. */
+  speakerSlug: string | null;
 }
 
 export interface Announcement {

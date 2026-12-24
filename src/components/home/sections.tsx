@@ -4,6 +4,21 @@ import type { Workshop } from "@/lib/types";
 import { WorkshopMotif } from "@/components/visual/workshop-motif";
 import { Stagger, StaggerItem } from "@/components/motion/reveal";
 import { workshopColour } from "@/lib/workshops/colours";
+import { Face } from "@/components/home/recap";
+import { cn } from "@/lib/cn";
+
+/** The faces of a workshop's leads, overlapping when there are several. Nothing if none has a photo. */
+export function LeadFaces({ w, className, ring = "ring-white" }: { w: Workshop; className?: string; ring?: string }) {
+  const leads = (w.leads ?? []).filter((l) => l.portraitUrl);
+  if (!leads.length) return null;
+  return (
+    <span className="flex -space-x-3">
+      {leads.map((l) => (
+        <Face key={l.name} name={l.name} url={l.portraitUrl} className={cn("ring-2", ring, className)} />
+      ))}
+    </span>
+  );
+}
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -22,10 +37,13 @@ function WorkshopTile({ w }: { w: Workshop }) {
       <div aria-hidden className="pointer-events-none absolute -right-8 -top-6 h-28 w-40 opacity-35 transition-opacity duration-500 group-hover:opacity-60">
         <WorkshopMotif motif={w.motif} accent={w.accent} color="#fff" base={c.solid} className="ws-drift" />
       </div>
-      <span className="relative font-display text-[2rem] font-light leading-none text-white/90">
-        <span className="sr-only">Workshop </span>
-        {pad(w.number)}
-      </span>
+      <div className="relative flex items-start justify-between gap-2">
+        <span className="font-display text-[2rem] font-light leading-none text-white/90">
+          <span className="sr-only">Workshop </span>
+          {pad(w.number)}
+        </span>
+        <LeadFaces w={w} className="size-10" ring="ring-white/80" />
+      </div>
       <h3 className="relative mt-auto pt-3 font-display text-[1.02rem] font-normal leading-snug text-white">{w.title}</h3>
       {w.facilitator && <p className="relative mt-1 line-clamp-1 text-[0.72rem] text-white/80">{w.facilitator}</p>}
       <ArrowUpRight aria-hidden className="absolute bottom-3 right-3 size-4 text-white/70 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
@@ -42,6 +60,7 @@ function WorkshopCard({ w, compact = false }: { w: Workshop; compact?: boolean }
       className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-navy/10 bg-white transition-[transform,box-shadow] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-1.5 hover:shadow-[0_36px_60px_-34px_var(--ws)]"
       style={{ ["--ws" as string]: c.solid }}
     >
+      <div className="relative">
       <div className="relative h-40 overflow-hidden lg:h-44" style={{ background: c.solid }}>
         <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_80%_10%,rgba(255,255,255,0.28),transparent_55%)]" />
         <div aria-hidden className="absolute inset-y-0 right-0 w-[70%] opacity-80 transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:scale-105">
@@ -52,9 +71,13 @@ function WorkshopCard({ w, compact = false }: { w: Workshop; compact?: boolean }
           {pad(w.number)}
         </span>
       </div>
+      <div className="absolute -bottom-8 right-5 z-10">
+        <LeadFaces w={w} className="size-16 shadow-[0_10px_24px_-12px_rgba(11,21,38,0.6)] ring-4" />
+      </div>
+      </div>
       <span aria-hidden className="h-1 w-0 transition-[width] duration-700 ease-[var(--ease-out-expo)] group-hover:w-full" style={{ background: c.solid }} />
       <div className="flex flex-1 flex-col p-5 sm:p-6">
-        <h3 className="font-display text-xl font-normal leading-tight text-ink">{w.title}</h3>
+        <h3 className={cn("font-display text-xl font-normal leading-tight text-ink", w.leads?.some((l) => l.portraitUrl) && "pr-16")}>{w.title}</h3>
         <p className="mt-2 line-clamp-3 text-[0.93rem] leading-relaxed text-slate-700">{w.summary}</p>
         {w.topics.length > 0 && (
           <ul className="mt-4 flex flex-wrap gap-1.5">
