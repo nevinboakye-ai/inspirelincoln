@@ -25,6 +25,7 @@ import {
   Scene,
   Texture,
   Vector2,
+  Vector3,
   WebGLRenderer,
 } from "three";
 
@@ -72,6 +73,10 @@ const US = Array.from({ length: SEG + 1 }, (_, j) => Math.pow(j / SEG, 1.45));
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
+
+/** Where the light comes from, from the viewer's side: a little above and to the right. */
+const LIGHT = new Vector3(0.22, 0.4, 1).normalize();
+const lightN = new Vector3();
 
 /** Scratch space for one leaf's shape. */
 const curve = { x: new Float32Array(SEG + 1), z: new Float32Array(SEG + 1), phi: new Float32Array(SEG + 1) };
@@ -132,8 +137,8 @@ interface Leaf {
   held: boolean;
   front: Mesh;
   back: Mesh;
-  frontMat: MeshStandardMaterial;
-  backMat: MeshStandardMaterial;
+  frontMat: MeshBasicMaterial;
+  backMat: MeshBasicMaterial;
   pos: BufferAttribute;
   nor: BufferAttribute;
   col: BufferAttribute;
@@ -428,10 +433,9 @@ export class Flipbook {
         g.setIndex(idx);
         return g;
       };
-      // The covers are coated card with a little more sheen.
-      const cover = i === 0 || i === this.L - 1;
-      const mat = (side: typeof FrontSide | typeof BackSide) =>
-        new MeshStandardMaterial({ map: this.blank, vertexColors: true, roughness: cover ? 0.55 : 0.82, metalness: 0, side });
+      // Unlit, so a page facing you shows exactly the colours of the PDF. The
+      // shading of a curling or tilted page comes from the vertex colours.
+      const mat = (side: typeof FrontSide | typeof BackSide) => new MeshBasicMaterial({ map: this.blank, vertexColors: true, side });
       const frontMat = mat(FrontSide);
       const backMat = mat(BackSide);
       const front = new Mesh(make(uvF), frontMat);
@@ -532,7 +536,7 @@ export class Flipbook {
    * Bends one leaf to its angle. The leaf is a strip of paper fixed at the
    * spine: each step across turns by the local angle, so it never stretches.
    */
-  private shapeLeaf(l: Leaf, shade: Float32Array | null) {
+  private shapeLeaf(l: Leaf, shade: Float32Array | null, gutterOn: boolean) {
     const rise = this.restRise(l.i);
     leafCurve(l.theta, l.dir, rise.r, rise.l, this.Zs, curve);
     const pos = l.pos.array as Float32Array;
@@ -559,9 +563,14 @@ export class Flipbook {
       nor[o + 3] = nx;
       nor[o + 4] = 0;
       nor[o + 5] = nz;
-      // A soft shadow into the gutter, and whatever a turning page casts.
-      const gut = 1 - 0.2 * Math.exp(-u * 16) - 0.05 * Math.exp(-u * 4);
-      const c = gut * (shade ? 1 - shade[j] : 1);
+      // Light: full strength on a page facing you (so it matches the PDF
+      // exactly), darker as it curls or tilts away. Never brighter than the print.
+      lightN.set(nx, 0, nz).applyQuaternion(this.pivot.quaternion);
+      const f = Math.abs(lightN.dot(LIGHT)) / LIGHT.z;
+      const lit = Math.min(1, 0.6 + 0.4 * f);
+      // A soft shadow into the gutter of an open book, and whatever a turning page casts.
+      const gut = gutterOn ? 1 - 0.14 * Math.exp(-u * 18) - 0.03 * Math.exp(-u * 5) : 1;
+      const c = lit * gut * (shade ? 1 - shade[j] : 1);
       col[o] = col[o + 1] = col[o + 2] = c;
       col[o + 3] = col[o + 4] = col[o + 5] = c;
     }
@@ -642,8 +651,9 @@ export class Flipbook {
     }
     this.wake();
     this.schedule();
-    // Show the book once the pages in view are sharp, or soon anyway.
-    window.setTimeout(() => this.fireReady(), 1600);
+    // Show the book once the pages in view are sharp. The cover stays up, crisp,
+    // until then; on a very slow connection, show the book anyway after a while.
+    window.setTimeout(() => this.fireReady(), 8000);
   }
 
   private fireReady() {
@@ -1254,6 +1264,12 @@ export class Flipbook {
     const shadeR = topR >= 0 ? this.castShade(true, movers) : null;
     const shadeL = topL >= 0 ? this.castShade(false, movers) : null;
     const three = this.mode === "3d" || Math.abs(this.pose.pitch) > 0.05 || Math.abs(this.pose.yaw) > 0.05;
+    // The pose for this frame, which the page shading depends on.
+    this.pivot.rotation.set(this.pose.pitch, this.pose.yaw, 0, "YXZ");
+    this.pivot.updateMatrix();
+    const poseSig = `${this.pose.pitch.toFixed(3)},${this.pose.yaw.toFixed(3)}`;
+    // Shade into the spine only when the book is open (never on a closed cover).
+    const bookOpen = (this.s > 0 && this.s < this.L) || movers.length > 0;
     for (const l of this.leaves) {
       const isMover = movers.includes(l);
       const shade = l.i === topR ? shadeR : l.i === topL ? shadeL : null;
@@ -1262,10 +1278,10 @@ export class Flipbook {
       const show = three || isMover || nearTop;
       l.front.visible = l.back.visible = show;
       if (!show) continue;
-      const sig = `${l.theta.toFixed(5)}|${l.dir}|${shade ? Array.from(shade.filter((_, k) => k % 4 === 0), (v) => v.toFixed(3)).join(",") : ""}`;
+      const sig = `${l.theta.toFixed(5)}|${l.dir}|${poseSig}|${bookOpen}|${shade ? Array.from(shade.filter((_, k) => k % 4 === 0), (v) => v.toFixed(3)).join(",") : ""}`;
       if (sig !== l.sig) {
         l.sig = sig;
-        this.shapeLeaf(l, shade);
+        this.shapeLeaf(l, shade, bookOpen);
       }
     }
     // The piles of paper under the top leaves, for depth when tilted.
