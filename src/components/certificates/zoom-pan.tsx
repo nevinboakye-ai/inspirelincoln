@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { certificateArtUrl, type ArtSource } from "./load-art";
 
 export interface ZoomPanHandle {
   zoomIn: () => void;
@@ -9,31 +10,45 @@ export interface ZoomPanHandle {
   reset: () => void;
 }
 
+/** The sheet, in millimetres. */
+const SHEET = { w: 297, h: 210 };
+
 /**
- * Lets the flat certificate be inspected as closely as the 3D one: scroll
- * or pinch to zoom towards the pointer, drag to look around, double-click
- * (or double-tap) to zoom in and back out, and + / - / 0 on the keyboard.
+ * The flat certificate, as closely as the 3D one: scroll or pinch to zoom
+ * towards the pointer, drag to look around, double-click (or double-tap) to
+ * zoom in and back out, and + / - / 0 and the arrow keys.
  *
- * The picture is moved with a transform, written straight to the element
- * rather than through React, so it keeps up with a finger. It's an SVG
- * image, so the browser redraws it sharp at each zoom once it settles.
- * While it isn't zoomed, a vertical swipe still scrolls the page.
+ * It never scales up a picture of the whole sheet. That made a layer five
+ * times the size of the screen, which browsers (Safari above all, and in
+ * full screen especially) stop drawing past a size limit, so parts of the
+ * certificate went missing. Instead an <svg> a little larger than the view
+ * shows only the part in view, through its viewBox, drawn sharp at the
+ * zoom it's at. While a finger or the wheel is moving, that same small
+ * layer is moved and scaled (fast, on the graphics card); a moment after
+ * it stops, the view is redrawn exactly. While it isn't zoomed, a vertical
+ * swipe still scrolls the page.
  */
 export function ZoomPan({
-  children,
+  serial,
+  source = "owner",
+  label,
   max = 5,
   onControls,
   onZoom,
   className,
 }: {
-  children: ReactNode;
+  serial: string;
+  source?: ArtSource;
+  label: string;
   max?: number;
   onControls?: (c: ZoomPanHandle | null) => void;
   onZoom?: (zoom: number) => void;
   className?: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const inner = useRef<HTMLDivElement>(null);
+  const svg = useRef<SVGSVGElement>(null);
+  const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const controls = useRef(onControls);
   const zoomed = useRef(onZoom);
   useEffect(() => {
@@ -42,43 +57,101 @@ export function ZoomPan({
   });
 
   useEffect(() => {
+    let live = true;
+    certificateArtUrl(serial, "colour", source).then(
+      (u) => live && setSrc(u),
+      () => live && setFailed(true),
+    );
+    return () => {
+      live = false;
+    };
+  }, [serial, source]);
+
+  useEffect(() => {
     const el = box.current;
-    const pic = inner.current;
-    if (!el || !pic) return;
+    const pic = svg.current;
+    if (!el || !pic || !src) return;
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
+    // Where the sheet is: zoom, and its centre's offset from the view's centre (px).
     const v = { z: 1, x: 0, y: 0 };
+    // What the <svg> was last drawn for.
+    const c = { z: 1, x: 0, y: 0 };
+    // How much bigger than the view the drawn layer is, so a pan doesn't
+    // show an empty edge before it's redrawn.
+    const M = 1.5;
     let lastZ = 1;
+    let settle = 0;
+    let drawnAt = 0;
 
-    /** Keeps the picture covering the view when zoomed, and centred when not. */
-    const clamp = () => {
+    const size = () => {
       const bw = el.clientWidth;
       const bh = el.clientHeight;
-      // The picture itself, centred in the full-size layer that moves.
-      const art = (pic.firstElementChild as HTMLElement | null) ?? pic;
-      const pw = art.offsetWidth * v.z;
-      const ph = art.offsetHeight * v.z;
-      const mx = Math.max(0, (pw - bw) / 2);
-      const my = Math.max(0, (ph - bh) / 2);
+      const pad = bw < 640 ? 16 : 32;
+      // Millimetres to pixels at 100%: the whole sheet fits inside the padding.
+      const s0 = Math.max(
+        0.01,
+        Math.min((bw - 2 * pad) / SHEET.w, (bh - 2 * pad) / SHEET.h),
+      );
+      return { bw, bh, s0 };
+    };
+
+    /** Keeps the sheet covering the view when zoomed, and centred when not. */
+    const clamp = () => {
+      const { bw, bh, s0 } = size();
+      const mx = Math.max(0, (SHEET.w * s0 * v.z - bw) / 2);
+      const my = Math.max(0, (SHEET.h * s0 * v.z - bh) / 2);
       v.x = Math.max(-mx, Math.min(mx, v.x));
       v.y = Math.max(-my, Math.min(my, v.y));
     };
+
+    /** Redraws exactly what's in view, at the zoom it's at. */
+    const commit = () => {
+      const { bw, bh, s0 } = size();
+      const W = bw * M;
+      const H = bh * M;
+      const k = s0 * v.z; // px per mm
+      // The sheet's top-left, in the layer's pixels.
+      const left = (W - SHEET.w * k) / 2 + v.x;
+      const top = (H - SHEET.h * k) / 2 + v.y;
+      pic.setAttribute("width", String(W));
+      pic.setAttribute("height", String(H));
+      pic.setAttribute("viewBox", `${-left / k} ${-top / k} ${W / k} ${H / k}`);
+      pic.style.left = `${(bw - W) / 2}px`;
+      pic.style.top = `${(bh - H) / 2}px`;
+      pic.style.transition = "";
+      pic.style.transform = "";
+      c.z = v.z;
+      c.x = v.x;
+      c.y = v.y;
+      drawnAt = performance.now();
+    };
+
+    /** Moves the drawn layer to where the sheet is now, until it's redrawn. */
     const apply = (animate = false) => {
       clamp();
+      const { bw, bh } = size();
+      const r = v.z / c.z;
+      // Scale about the sheet's centre as it was drawn.
+      pic.style.transformOrigin = `${(bw * M) / 2 + c.x}px ${(bh * M) / 2 + c.y}px`;
       pic.style.transition =
         animate && !reduced ? "transform 220ms cubic-bezier(.2,.7,.2,1)" : "";
-      pic.style.transform = `translate3d(${v.x}px, ${v.y}px, 0) scale(${v.z})`;
-      // At rest size a vertical swipe scrolls the page; zoomed in, it pans.
+      pic.style.transform = `translate(${v.x - c.x}px, ${v.y - c.y}px) scale(${r})`;
       el.style.touchAction = v.z > 1.001 ? "none" : "pan-y";
       el.style.cursor = v.z > 1.001 ? "grab" : "zoom-in";
       if (Math.abs(v.z - lastZ) > 0.001) {
         lastZ = v.z;
         zoomed.current?.(v.z);
       }
+      window.clearTimeout(settle);
+      // A long drag or pinch is redrawn as it goes, a few times a second, so
+      // it never runs past the edge of what was drawn.
+      if (!animate && performance.now() - drawnAt > 220) commit();
+      else settle = window.setTimeout(commit, animate && !reduced ? 240 : 140);
     };
 
-    /** Zooms by a factor towards a point given relative to the box's centre. */
+    /** Zooms by a factor towards a point given relative to the view's centre. */
     const zoomAt = (
       factor: number,
       px: number,
@@ -138,15 +211,27 @@ export function ZoomPan({
         const p = local(s.mx, s.my);
         v.x += s.mx - pinch.mx;
         v.y += s.my - pinch.my;
-        zoomAt(s.d / Math.max(1, pinch.d), p.x, p.y);
-        apply();
+        const f = s.d / Math.max(1, pinch.d);
         pinch = s;
         moved += 10;
+        if (f !== 1) zoomAt(f, p.x, p.y);
+        else apply();
       } else if (pts.size === 1 && v.z > 1.001) {
         v.x += now.x - prev.x;
         v.y += now.y - prev.y;
         moved += Math.abs(now.x - prev.x) + Math.abs(now.y - prev.y);
         apply();
+      }
+    };
+    const toggle = (cx: number, cy: number) => {
+      if (v.z > 1.001) {
+        v.z = 1;
+        v.x = 0;
+        v.y = 0;
+        apply(true);
+      } else {
+        const p = local(cx, cy);
+        zoomAt(2.5, p.x, p.y, true);
       }
     };
     const up = (e: PointerEvent) => {
@@ -165,17 +250,6 @@ export function ZoomPan({
           toggle(e.clientX, e.clientY);
           lastTap = 0;
         } else lastTap = t;
-      }
-    };
-    const toggle = (cx: number, cy: number) => {
-      if (v.z > 1.001) {
-        v.z = 1;
-        v.x = 0;
-        v.y = 0;
-        apply(true);
-      } else {
-        const p = local(cx, cy);
-        zoomAt(2.5, p.x, p.y, true);
       }
     };
     const dbl = (e: MouseEvent) => {
@@ -200,7 +274,12 @@ export function ZoomPan({
       } else return;
       e.preventDefault();
     };
-    const resize = new ResizeObserver(() => apply());
+    // Entering or leaving full screen, or turning the phone: keep the same
+    // spot in view, then redraw for the new size straight away.
+    const resize = new ResizeObserver(() => {
+      clamp();
+      commit();
+    });
     resize.observe(el);
 
     el.addEventListener("wheel", wheel, { passive: false });
@@ -210,7 +289,9 @@ export function ZoomPan({
     el.addEventListener("pointercancel", up);
     el.addEventListener("dblclick", dbl);
     el.addEventListener("keydown", key);
-    apply();
+    commit();
+    el.style.touchAction = "pan-y";
+    el.style.cursor = "zoom-in";
     zoomed.current?.(1);
     controls.current?.({
       zoomIn: () => zoomAt(1.5, 0, 0, true),
@@ -218,6 +299,7 @@ export function ZoomPan({
       reset: () => toggle(0, 0),
     });
     return () => {
+      window.clearTimeout(settle);
       controls.current?.(null);
       resize.disconnect();
       el.removeEventListener("wheel", wheel);
@@ -228,24 +310,60 @@ export function ZoomPan({
       el.removeEventListener("dblclick", dbl);
       el.removeEventListener("keydown", key);
     };
-  }, [max]);
+  }, [max, src]);
+
+  if (failed)
+    return (
+      <div
+        className={cn(
+          "absolute inset-0 grid place-items-center p-6 text-center text-sm text-paper/80",
+          className,
+        )}
+      >
+        {source === "verify"
+          ? "Couldn't load the certificate. The details above still confirm it."
+          : "Couldn't load the preview. The PDF still works."}
+      </div>
+    );
 
   return (
     <div
       ref={box}
       tabIndex={0}
       aria-label="Zoomable picture of the certificate. Use plus and minus to zoom, arrow keys to look around."
+      onContextMenu={
+        source === "verify" ? (e) => e.preventDefault() : undefined
+      }
       className={cn(
-        "relative flex select-none items-center justify-center overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-paper/40",
+        "absolute inset-0 select-none overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-paper/40",
         className,
       )}
     >
-      <div
-        ref={inner}
-        className="flex h-full w-full origin-center items-center justify-center"
-      >
-        {children}
-      </div>
+      {src ? (
+        <svg
+          ref={svg}
+          role="img"
+          aria-label={label}
+          className="absolute max-w-none drop-shadow-[0_24px_32px_rgba(0,0,0,0.5)]"
+          style={{ willChange: "transform" }}
+        >
+          <image
+            href={src}
+            x={0}
+            y={0}
+            width={SHEET.w}
+            height={SHEET.h}
+            preserveAspectRatio="none"
+          />
+        </svg>
+      ) : (
+        <div
+          aria-hidden
+          className="absolute inset-0 grid place-items-center p-4 sm:p-8"
+        >
+          <div className="aspect-[297/210] max-h-full w-full animate-pulse rounded-[3px] bg-white/10" />
+        </div>
+      )}
     </div>
   );
 }

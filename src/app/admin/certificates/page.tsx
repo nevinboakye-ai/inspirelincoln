@@ -6,7 +6,7 @@ import { AdminHeader, btn } from "@/components/admin/ui";
 import { Notice } from "@/components/ui/notice";
 import { ACCOUNT_TYPE_LABEL } from "@/lib/accounts";
 import { getCertEdition, getCertificatesBoard } from "@/lib/certificates/server";
-import { recognitionOf, CERT_KINDS, CERT_KIND_LABEL, certificateWording } from "@/lib/certificates/kinds";
+import { recognitionOf, isExecCommittee, supportTeamOf, CERT_KINDS, CERT_KIND_LABEL, certificateWording } from "@/lib/certificates/kinds";
 import { getSwitches } from "@/lib/switches";
 import { CertificateBoard, type BoardPerson } from "@/components/admin/certificate-board";
 import { ReleaseControl } from "@/components/admin/certificate-release";
@@ -40,6 +40,7 @@ export default async function CertificatesAdminPage() {
       overrideName: r.overrideName,
       overridePositions: r.overridePositions,
       recognition: recognitionOf(r.parts),
+      noTeam: r.parts.some((x) => x.kind === "committee" && !isExecCommittee(x.detail) && !supportTeamOf(x.detail)),
       needsCheckIn: r.needsCheckIn,
       eligible: r.eligible,
       kinds: [...new Set(r.parts.map((x) => x.kind))],

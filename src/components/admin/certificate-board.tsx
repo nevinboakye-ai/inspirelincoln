@@ -23,6 +23,8 @@ export interface BoardPerson {
   overridePositions: string[] | null;
   /** Special recognition the committee wrote: the certificate's sentence and the email's paragraph. */
   recognition: { text: string | null; email: string | null };
+  /** On the supporting committee without a team recorded, so the certificate can't name one. */
+  noTeam: boolean;
   /** Only delegates and presenters need to have been checked in. */
   needsCheckIn: boolean;
   eligible: boolean;
@@ -37,7 +39,7 @@ export interface BoardPerson {
   title: string | null;
 }
 
-type Filter = "all" | "issued" | "not_in" | "manual" | "no_account" | CertKind;
+type Filter = "all" | "issued" | "not_in" | "manual" | "no_account" | "no_team" | CertKind;
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: "all", label: "Everyone" },
@@ -45,6 +47,7 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "not_in", label: "Not checked in" },
   { key: "manual", label: "Changed by hand" },
   { key: "no_account", label: "No account" },
+  { key: "no_team", label: "No team recorded" },
   { key: "presentation", label: "Presenters" },
   { key: "award", label: "Prizes" },
   { key: "speaker", label: "Speakers" },
@@ -73,6 +76,7 @@ export function CertificateBoard({ people, released }: { people: BoardPerson[]; 
       if (p.needsCheckIn && !p.checkedInAt) c.not_in = (c.not_in ?? 0) + 1;
       if (manual(p)) c.manual = (c.manual ?? 0) + 1;
       if (!p.userId) c.no_account = (c.no_account ?? 0) + 1;
+      if (p.noTeam) c.no_team = (c.no_team ?? 0) + 1;
       for (const k of new Set(p.kinds)) c[k] = (c[k] ?? 0) + 1;
     }
     return c;
@@ -85,7 +89,8 @@ export function CertificateBoard({ people, released }: { people: BoardPerson[]; 
         if (filter === "not_in" && (!p.needsCheckIn || p.checkedInAt)) return false;
         if (filter === "manual" && !manual(p)) return false;
         if (filter === "no_account" && p.userId) return false;
-        if (!["all", "issued", "not_in", "manual", "no_account"].includes(filter) && !p.kinds.includes(filter as CertKind)) return false;
+        if (filter === "no_team" && !p.noTeam) return false;
+        if (!["all", "issued", "not_in", "manual", "no_account", "no_team"].includes(filter) && !p.kinds.includes(filter as CertKind)) return false;
         if (!query) return true;
         return [p.name, p.accountName, p.email, p.serial, p.title, p.kicker].some((v) => v?.toLowerCase().includes(query));
       }),
@@ -200,6 +205,11 @@ function PersonRow({ p, released }: { p: BoardPerson; released: boolean }) {
             {(p.recognition.text || p.recognition.email) && (
               <span className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 font-ui text-[0.68rem] font-semibold uppercase tracking-wider text-gold-700">
                 <Award aria-hidden className="size-3" /> Special recognition
+              </span>
+            )}
+            {p.noTeam && (
+              <span className="rounded-full bg-danger/10 px-2 py-0.5 font-ui text-[0.68rem] font-semibold uppercase tracking-wider text-danger" title="Their certificate says Supporting Committee without a team. Set their team (Academic, Publicity, Finance or Logistics) on their account.">
+                No team recorded
               </span>
             )}
             {noAccount && <span className="rounded-full bg-gold/15 px-2 py-0.5 font-ui text-[0.68rem] font-semibold uppercase tracking-wider text-gold-700">No account · from the website</span>}

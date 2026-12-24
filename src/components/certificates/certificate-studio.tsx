@@ -270,20 +270,15 @@ export function CertificateStudio({
               <ZoomPan
                 key={cert.serial}
                 max={MAX_ZOOM}
+                source={source}
+                serial={cert.serial}
+                label={`${cert.label}, number ${cert.serial}`}
                 onControls={(c) =>
                   (handle.current = c && { ...c, flip: () => {} })
                 }
                 onZoom={setZoom}
-                className="absolute inset-0 p-4 sm:p-8"
-              >
-                <Flat
-                  fit
-                  source={source}
-                  serial={cert.serial}
-                  label={`${cert.label}, number ${cert.serial}`}
-                  className="shadow-[0_30px_60px_-24px_rgba(0,0,0,0.65)]"
-                />
-              </ZoomPan>
+                className="absolute inset-0"
+              />
             )}
           </div>
 

@@ -1,6 +1,6 @@
 import { escapeHtml, renderEmail } from "./template";
 import type { LoginDetails } from "@/lib/accounts/login-details";
-import { CERT_ORDER, certificateWording, recognitionOf, isExecCommittee, cleanTitle, prizeOf, type CertDetail, type CertEdition, type CertKind, type CertPart } from "@/lib/certificates/kinds";
+import { CERT_ORDER, certificateWording, recognitionOf, signatoriesFor, supportTeamOf, isExecCommittee, cleanTitle, prizeOf, type CertDetail, type CertEdition, type CertKind, type CertPart } from "@/lib/certificates/kinds";
 
 /**
  * "Your certificate is ready": one email per person, written around what
@@ -18,6 +18,8 @@ export interface CertEmailCert {
 
 /** Someone's certificate, as the email needs it. */
 export interface CertEmailCertificate {
+  /** As printed: one of the signatories isn't told they signed their own. */
+  name?: string;
   parts: CertPart[];
   positions: string[];
   serial: string | null;
@@ -105,11 +107,11 @@ const TEAM: Record<string, string> = {
   president: "as President",
   vice_president: "as Vice President",
   executive_committee: "on the executive committee",
-  academic_team: "in the Academic Team of the supporting committee",
-  publicity_team: "in the Publicity Team of the supporting committee",
-  finance_team: "in the Finance Team of the supporting committee",
-  logistics_team: "in the Logistics Team of the supporting committee",
-  supporting_committee: "on the supporting committee",
+  academic_team: "in the Academic Team of the Supporting Committee",
+  publicity_team: "in the Publicity Team of the Supporting Committee",
+  finance_team: "in the Finance Team of the Supporting Committee",
+  logistics_team: "in the Logistics Team of the Supporting Committee",
+  supporting_committee: "on the Supporting Committee",
 };
 
 /** A paragraph of thanks for one part of their day. Trusted HTML. */
@@ -142,7 +144,11 @@ function thanks(c: CertEmailCert, ed: CertEdition, first: boolean, positions: st
     case "committee": {
       const named = positions.length ? positions : d.position?.trim() ? [d.position.trim()] : [];
       const list = named.map((x) => `<strong>${escapeHtml(x)}</strong>`);
-      const role = list.length ? `as ${list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : list[0]} on the ${isExec(d) ? "organising" : "supporting"} committee` : (TEAM[d.team ?? ""] ?? "on the organising committee");
+      const team = supportTeamOf(d);
+      const as = list.length ? `as ${list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : list[0]}` : "";
+      const role = isExec(d)
+        ? as ? `${as} on the organising committee` : (TEAM[d.team ?? ""] ?? "on the organising committee")
+        : as ? `${as} ${team ? `in the ${team} of the Supporting Committee` : "on the Supporting Committee"}` : (TEAM[d.team ?? ""] ?? "on the Supporting Committee");
       // The executive committee planned it for months; everyone else is thanked for their contribution.
       if (isExec(d))
         return `${also || "Thank you "}for everything you did ${role}. INSPIRE ${ed.year} happened because of the months of planning you and the team put in, long before and long after the day itself. It has been a privilege to build it with you.`;
@@ -199,8 +205,10 @@ export function certificateEmail(input: CertEmailInput) {
         .map((x) => escapeHtml(x.trim()).replace(/\n/g, "<br>"))
         .filter(Boolean)
     : null;
-  // A special recognition isn't signed by the person it thanks (made for Prof McLaughlin, who signs everyone else's).
-  const signed = rec.text ? "It's signed by Nadhisha Kesavan and Nevin Essel Boakye on behalf of the INSPIRE Committee, and carries a unique number so anyone can confirm it's genuine." : "It's signed by Prof Danny McLaughlin, Nadhisha Kesavan and Nevin Essel Boakye, and carries a unique number so anyone can confirm it's genuine.";
+  // Nobody signs their own; a special recognition is given by the committee as a whole.
+  const signers = signatoriesFor(input.cert.name);
+  const signedBy = signers.length > 2 ? `${signers.slice(0, -1).join(", ")} and ${signers[signers.length - 1]}` : signers.join(" and ");
+  const signed = `It's signed by ${signedBy}${rec.text && signers.length < 3 ? " on behalf of the INSPIRE Committee" : ""}, and carries a unique number so anyone can confirm it's genuine.`;
   const paragraphs = [
     `Dear ${escapeHtml(input.firstName?.trim() || "colleague")},`,
     ...(own ?? parts.map((c, i) => thanks(c, ed, i === 0, input.cert.positions))),
