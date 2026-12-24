@@ -29,6 +29,14 @@ export interface CertDetail {
   team?: string | null;
   /** Committee: their position, e.g. "Conference Chair". */
   position?: string | null;
+  /**
+   * Special recognition, written by the committee for someone whose part
+   * went beyond the usual wording. Carried on the first part. The sentence
+   * the certificate says, with **bold** where wanted.
+   */
+  recognition?: string | null;
+  /** And the paragraph their email opens with (never shown publicly). */
+  recognitionEmail?: string | null;
 }
 
 /** One part someone played on the day. */
@@ -177,11 +185,40 @@ export function partLabel(p: CertPart, positions: string[]): string[] {
   }
 }
 
+/** Special recognition text for a certificate, if the committee wrote one. */
+export const recognitionOf = (parts: CertPart[] | undefined) => ({
+  text: tidy(parts?.find((p) => p.detail?.recognition)?.detail.recognition) || null,
+  email: (parts?.find((p) => p.detail?.recognitionEmail)?.detail.recognitionEmail ?? "").trim() || null,
+});
+
+/** "Some **bold** words" as runs. */
+const marked = (t: string): Run[] =>
+  t
+    .split(/\*\*/)
+    .map((text, i) => (i % 2 ? b(text) : { text }))
+    .filter((r) => r.text);
+
 /** What a certificate says: every part they played, in one sentence. */
 export function certificateWording(c: CertContent, ed: CertEdition): CertWording {
   const conf = conferenceName(ed.year);
   const at = `${tidy(ed.venueName)}${ed.venueInstitution ? `, ${tidy(ed.venueInstitution)}` : ""}`;
   const on = `on ${formatCertDate(ed.date)}`;
+
+  // Special recognition: the committee's own sentence, then where and when.
+  const rec = recognitionOf(c.parts);
+  if (rec.text) {
+    const sentence = /[.!]$/.test(rec.text) ? rec.text : `${rec.text}.`;
+    return {
+      kicker: "Special Recognition",
+      of: "Recognition",
+      sealLabel: "SPECIAL RECOGNITION",
+      body: [...marked(sentence), { text: ` Hosted at ${at}, ${on}.` }],
+      title: null,
+      label: "Certificate of Recognition",
+      summary: "Special recognition",
+      roles: ["Special recognition"],
+    };
+  }
   const parts = printedParts(c.parts ?? []);
   const positions = (c.positions ?? []).map(tidy).filter(Boolean);
   const roles = [...new Set(parts.flatMap((p) => partLabel(p, positions)))];

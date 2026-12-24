@@ -110,6 +110,33 @@ describe("the copy on the check page", () => {
   });
 });
 
+describe("special recognition", () => {
+  const rec = { recognition: "played a major role in making the **INSPIRE Lincoln 2026 National Medical Research Conference** possible, supporting the organising committee throughout the months of planning", recognitionEmail: "INSPIRE Lincoln 2026 simply would not have happened without you.\n\nThank you." };
+  it("makes a Certificate of Recognition in the committee's own words", () => {
+    const w = certificateWording(one([P("committee", { team: "executive_committee", ...rec })]), ed);
+    expect(w.label).toBe("Certificate of Recognition");
+    expect(w.kicker).toBe("Special Recognition");
+    expect(plain(w.body)).toBe("played a major role in making the INSPIRE Lincoln 2026 National Medical Research Conference possible, supporting the organising committee throughout the months of planning. Hosted at Lincoln Medical School, University of Lincoln, on Saturday 21 November 2026.");
+    expect(w.body.find((r) => r.text.startsWith("INSPIRE Lincoln 2026 National"))?.style).toBe("bold");
+  });
+  it("leaves their own signature off a special recognition, but not a committee member's own certificate", () => {
+    const danny = { ...one([P("committee", { team: "executive_committee", ...rec })]), name: "Prof Danny McLaughlin", serial: "IL26-COM-AAAA-AAAAA" };
+    expect(renderCertificateSvg(danny, ed)).not.toContain("DEPUTY HEAD OF LINCOLN MEDICAL SCHOOL");
+    expect(renderCertificateSvg(danny, ed)).toContain(">Nadhisha Kesavan<");
+    const nevin = { ...one([P("committee", { team: "vice_president" })], ["Vice President"]), name: "Nevin Essel Boakye", serial: "IL26-COM-AAAA-AAAAB" };
+    expect(renderCertificateSvg(nevin, ed)).toContain(">Nevin Essel Boakye<");
+    expect(renderCertificateSvg(nevin, ed)).toContain("DEPUTY HEAD OF LINCOLN MEDICAL SCHOOL");
+  });
+  it("opens the email with their paragraph instead of the usual thanks", () => {
+    const e = certificateEmail({ siteUrl: "https://inspirelincoln.uk", ed, firstName: "Professor McLaughlin", cert: { parts: [P("committee", { team: "executive_committee", ...rec })], positions: [], serial: "IL26-COM-AAAA-AAAAA" } });
+    expect(e.html).toContain("Dear Professor McLaughlin");
+    expect(e.html).toContain("simply would not have happened without you.");
+    expect(e.html).not.toMatch(/months of planning you and the team put in/);
+    expect(e.html).not.toMatch(/signed by Prof Danny McLaughlin/);
+    expect(e.subject).toMatch(/Certificate of Recognition/);
+  });
+});
+
 describe("drawing for the browser", () => {
   it("draws every letter as a shape, so nothing waits on a font", () => {
     const c = { ...one([P("attendance")]), name: "Dr Andrew Prayle", serial: "IL26-ATT-K7MQ-2XRPH" };

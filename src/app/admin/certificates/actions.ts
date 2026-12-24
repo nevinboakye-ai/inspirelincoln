@@ -90,3 +90,30 @@ export async function setCertificateEmail(input: { holder: string; email: string
   revalidatePath("/admin/email");
   return { ok: true };
 }
+
+const recognitionSchema = z.object({
+  holder: z.string().regex(/^(u|n):.+/).max(200),
+  text: z.union([z.literal(""), z.string().trim().min(20).max(400)]),
+  email: z.union([z.literal(""), z.string().trim().min(20).max(1500)]),
+});
+
+/**
+ * Special recognition for one person: the sentence their certificate says
+ * (it becomes a Certificate of Recognition) and the paragraph of thanks
+ * their email opens with. Both blank puts it back to the usual wording.
+ */
+export async function setCertificateRecognition(input: { holder: string; text: string; email: string }): Promise<CertActionResult> {
+  const { db } = await requireAccess("manage_certificates", "/admin/certificates");
+  const v = recognitionSchema.safeParse({ holder: input.holder, text: input.text.trim(), email: input.email.trim() });
+  if (!v.success) return { ok: false, error: "Write 20 to 400 characters for the certificate and 20 to 1,500 for the email, or leave both blank." };
+  const { error } = await db.rpc("set_certificate_recognition", { p_holder: v.data.holder, p_text: v.data.text || null, p_email: v.data.email || null });
+  if (error) {
+    if (/INVALID_RECOGNITION/.test(error.message)) return { ok: false, error: "Write 20 to 400 characters for the certificate and 20 to 1,500 for the email, or leave both blank." };
+    if (missingMigration(error))
+      return { ok: false, error: "Run supabase/migrations/20270104000000_certificate_recognition.sql in the Supabase SQL editor first." };
+    return failure(error.message);
+  }
+  refresh();
+  revalidatePath("/admin/email");
+  return { ok: true };
+}
