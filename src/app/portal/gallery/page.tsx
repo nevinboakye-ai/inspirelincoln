@@ -18,8 +18,8 @@ export default async function GalleryPage() {
   const { db, profile, user } = await requireUser("/portal/gallery");
   const after = await getPostConference(db, profile);
   if (!after.member) redirect("/portal");
-  // Before feedback the portal layout shows the form here instead; the site owner and moderators go straight in.
-  if (!after.ready || (!after.done && !after.moderator)) redirect("/portal/after");
+  // Until they give or skip feedback the portal layout shows the form here instead; the site owner and moderators go straight in.
+  if (!after.ready || (!after.unlocked && !after.moderator)) redirect("/portal/after");
 
   const [photos, mine, edition, waiting] = await Promise.all([
     loadGallery(db),

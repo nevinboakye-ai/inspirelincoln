@@ -67,13 +67,14 @@ export default async function PortalLayout({
   // Feedback comes first once the hub opens (never while viewing as someone).
   const feedbackFirst = after.required && !jar.has(VIEW_AS_COOKIE);
   // After the conference, My Hub becomes the post-conference hub (the site owner sees it once the switch is on).
-  const afterMode = after.open && after.member && (after.done || profile.access.owner);
+  const afterMode = after.open && after.member && (after.unlocked || profile.access.owner);
   const formWorkshops = feedbackFirst ? await loadFeedbackWorkshops(db, profile.id) : undefined;
 
   // The research invitation (or "your questionnaire is open"), until they
   // answer, never on top of the profile prompt or while viewing as someone.
+  // Never on the post-conference hub either: the study is an optional task on it there.
   const researchMode =
-    jar.has(VIEW_AS_COOKIE) || jar.has(RESEARCH_LATER_COOKIE) || gaps.length > 0 || askEmail || feedbackFirst
+    jar.has(VIEW_AS_COOKIE) || jar.has(RESEARCH_LATER_COOKIE) || gaps.length > 0 || askEmail || feedbackFirst || afterMode
       ? null
       : needsDecision(research)
         ? ("invite" as const)

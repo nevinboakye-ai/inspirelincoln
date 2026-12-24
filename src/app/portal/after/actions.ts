@@ -1,5 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
+import { FEEDBACK_SKIP_COOKIE } from "@/lib/post-conference/server";
 import { requireUser } from "@/lib/auth";
 import { feedbackSchema, partsFor, type FeedbackInput } from "@/lib/post-conference/feedback";
 import { presenterKindOf } from "@/lib/accounts";
@@ -53,4 +55,14 @@ export async function submitFeedback(input: FeedbackInput): Promise<FeedbackResu
   if (data !== "ok") return { ok: false, error: ERRORS[String(data)] ?? "We couldn't send your feedback. Please try again." };
   revalidatePath("/portal", "layout");
   return { ok: true };
+}
+
+/**
+ * "Skip for now": opens the post-conference hub without feedback. Nothing is
+ * sent or recorded; the hub checklist keeps "Give your feedback" as a task.
+ */
+export async function skipFeedback() {
+  await requireUser("/portal");
+  (await cookies()).set(FEEDBACK_SKIP_COOKIE, "1", { path: "/", httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 60 * 60 * 24 * 365 });
+  revalidatePath("/portal", "layout");
 }

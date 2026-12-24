@@ -33,8 +33,8 @@ export default async function AfterHub({ searchParams }: { searchParams: Promise
   const workshops = sp.form || !after.done ? await loadFeedbackWorkshops(db, profile.id) : undefined;
   // The committee can look at the form without sending anything.
   if (sp.form === "preview") return <FeedbackUnlock presenter={presenter} firstName={firstName} workshops={workshops} preview />;
-  // Everyone else meets the form in front of My Hub (see the portal layout). The site owner is never held up, but can open it here.
-  if (!after.done && (!profile.access.owner || sp.form)) return <FeedbackUnlock presenter={presenter} firstName={firstName} workshops={workshops} />;
+  // Everyone else meets the form in front of My Hub until they send or skip it (see the portal layout); after skipping, the hub's feedback task opens it here. The site owner is never held up, but can open it here.
+  if (!after.done && (sp.form || (!after.unlocked && !profile.access.owner))) return <FeedbackUnlock presenter={presenter} firstName={firstName} workshops={workshops} />;
   // Once it's open for everyone, My Hub is the post-conference hub.
   if (after.open) redirect(sp.thanks ? "/portal?thanks=1" : "/portal");
   return <AfterHome db={db} profile={profile} after={after} thanks={Boolean(sp.thanks)} />;

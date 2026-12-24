@@ -1,7 +1,11 @@
 import "server-only";
 import { cache } from "react";
 import type { Profile, requireUser } from "@/lib/auth";
+import { cookies } from "next/headers";
 import { getSwitches } from "@/lib/switches";
+
+/** Set by "Skip for now" on the feedback form: My Hub opens without feedback on this device. */
+export const FEEDBACK_SKIP_COOKIE = "inspire_feedback_skipped";
 
 type SupabaseClient = Awaited<ReturnType<typeof requireUser>>["db"];
 
@@ -14,7 +18,11 @@ export type PostConference = {
   member: boolean;
   /** Has given feedback this year. */
   done: boolean;
-  /** Must give feedback before using My Hub (see PostConferenceGate). */
+  /** Chose "Skip for now" on the feedback form, so My Hub opens without it. */
+  skipped: boolean;
+  /** Can use the post-conference hub: gave feedback or skipped it. */
+  unlocked: boolean;
+  /** Is shown the feedback form before My Hub until they send or skip it (see PostConferenceGate). */
   required: boolean;
   /** Moderates the gallery. */
   moderator: boolean;
@@ -22,7 +30,8 @@ export type PostConference = {
 
 /**
  * Where the signed-in person stands with the post-conference hub. Everyone
- * with an approved account gives feedback once it opens. The site owner is
+ * with an approved account is asked for feedback once it opens, and can
+ * skip it ("Skip for now") and still use the hub. The site owner is
  * never held up by it (they need to see everything) but can still give it.
  */
 export const getPostConference = cache(async (db: SupabaseClient, profile: Profile): Promise<PostConference> => {
@@ -30,7 +39,8 @@ export const getPostConference = cache(async (db: SupabaseClient, profile: Profi
   const moderator = profile.access.owner || profile.access.can.moderate_gallery;
   const open = switches.post_conference;
   const member = profile.accountStatus === "approved" || profile.access.owner;
-  const none = { ready: false, open, member: false, done: false, required: false, moderator };
+  const skipped = (await cookies()).has(FEEDBACK_SKIP_COOKIE);
+  const none = { ready: false, open, member: false, done: false, skipped, unlocked: false, required: false, moderator };
   if (!open && !profile.access.owner) return none;
   const { data, error } = await db.rpc("gave_feedback");
   if (error) return { ...none, member: profile.access.owner };
@@ -40,7 +50,9 @@ export const getPostConference = cache(async (db: SupabaseClient, profile: Profi
     open,
     member: member && (open || profile.access.owner),
     done,
-    required: open && profile.accountStatus === "approved" && !profile.access.owner && !done,
+    skipped,
+    unlocked: done || skipped,
+    required: open && profile.accountStatus === "approved" && !profile.access.owner && !done && !skipped,
     moderator,
   };
 });
