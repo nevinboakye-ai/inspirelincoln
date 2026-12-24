@@ -65,6 +65,7 @@ import { ResearchTaskCard } from "@/components/research/research-task-card";
 import { getPostConference } from "@/lib/post-conference/server";
 import { PartyPopper } from "lucide-react";
 import { AfterHome } from "@/components/post-conference/after-home";
+import { CertificateReadyCard } from "@/components/certificates/certificate-ready-card";
 
 export const dynamic = "force-dynamic";
 
@@ -503,6 +504,10 @@ export default async function PortalHome({
           <ArrowRight aria-hidden className="size-5 shrink-0 transition-transform group-hover:translate-x-1" />
         </Link>
       )}
+
+      <Suspense fallback={null}>
+        <CertificateReadyCard db={db} owner={profile.access.owner} />
+      </Suspense>
 
       {needsDecision(research) ? (
         <ResearchTaskCard

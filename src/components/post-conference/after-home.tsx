@@ -39,6 +39,8 @@ import { MaskRise } from "@/components/motion/effects";
 import { Notice } from "@/components/ui/notice";
 import { cn } from "@/lib/cn";
 import { FollowLinkedIn } from "@/components/ui/follow-linkedin";
+import { Suspense } from "react";
+import { CertificateReadyCard } from "@/components/certificates/certificate-ready-card";
 
 type SupabaseClient = Awaited<ReturnType<typeof requireUser>>["db"];
 
@@ -221,6 +223,11 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
           </Link>
         </div>
       </header>
+
+      {/* Their certificate, as soon as it's theirs to download. */}
+      <Suspense fallback={null}>
+        <CertificateReadyCard db={db} owner={profile.access.owner} />
+      </Suspense>
 
       {postDue && (
         <section aria-labelledby="study-h" className="relative overflow-hidden rounded-2xl border-2 border-cyan/50 bg-white p-4 shadow-[var(--shadow-soft)] sm:p-5">
