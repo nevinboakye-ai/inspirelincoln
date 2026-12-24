@@ -47,4 +47,11 @@ describe("withProfessionals", () => {
     expect(isProfessional(committee)).toBe(false);
     expect(out.find((p) => p.id === "c")!.pro_label).toBeUndefined();
   });
+
+  it("doesn't list a committee member from the Speakers page twice", () => {
+    const vp = person({ id: "v", full_name: "Vic Rae", account_type: "vice_president", roles: ["vice_president"] });
+    const out = withProfessionals([vp], [speaker({ id: "s3", slug: "vic", fullName: "Dr Vic Rae" })], roles);
+    expect(out).toHaveLength(1);
+    expect(isProfessional(out[0])).toBe(false);
+  });
 });
