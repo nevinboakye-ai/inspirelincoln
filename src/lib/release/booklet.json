@@ -1,0 +1,69 @@
+{
+  "version": "0754d81bb3",
+  "base": "/booklet/0754d81bb3",
+  "pages": 40,
+  "aspect": 1.41553,
+  "thumb": {
+    "w": 160,
+    "h": 226,
+    "cols": 8
+  },
+  "sizes": {
+    "m": 1024,
+    "h": 2048
+  },
+  "pdf": {
+    "name": "INSPIRE-2026-Post-Conference-Booklet.pdf",
+    "bytes": 9231270
+  },
+  "contents": [
+    {
+      "title": "Welcome",
+      "page": 3
+    },
+    {
+      "title": "About the INSPIRE Conference",
+      "page": 4
+    },
+    {
+      "title": "Our Reach",
+      "page": 5
+    },
+    {
+      "title": "About Lincoln Medical School",
+      "page": 6
+    },
+    {
+      "title": "Organising Committee",
+      "page": 7
+    },
+    {
+      "title": "Keynote Speakers",
+      "page": 9
+    },
+    {
+      "title": "Workshops",
+      "page": 10
+    },
+    {
+      "title": "Oral Presentations",
+      "page": 12
+    },
+    {
+      "title": "Poster Presentations",
+      "page": 18
+    },
+    {
+      "title": "Closing Ceremony",
+      "page": 34
+    },
+    {
+      "title": "Sponsors and Acknowledgements",
+      "page": 35
+    },
+    {
+      "title": "Gallery",
+      "page": 36
+    }
+  ]
+}

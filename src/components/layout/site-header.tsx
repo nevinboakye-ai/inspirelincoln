@@ -2,6 +2,7 @@
 import { AnimatePresence, m } from "motion/react";
 import {
   ArrowUpRight,
+  BookOpen,
   CalendarDays,
   Home,
   Images,
@@ -45,10 +46,13 @@ export function SiteHeader({
   edition,
   ribbon,
   siteOpen = true,
+  booklet = false,
 }: {
   edition: { year: number; date: string };
   ribbon: Announcement | null;
   siteOpen?: boolean;
+  /** The post-conference booklet is out: Release goes in the menu. */
+  booklet?: boolean;
 }) {
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
@@ -99,8 +103,11 @@ export function SiteHeader({
 
   // The map fills the screen under a fixed-height header, so the ribbon stays off it.
   const onMap = pathname.startsWith("/map");
-  const showRibbon = ribbon && !ribbonHidden && !inAccountArea && !onMap;
-  const solid = scrolled || inAccountArea || inAuth || onMap;
+  // The booklet reader fills the screen too, under a solid header.
+  const onRelease = pathname.startsWith("/release");
+  const showRibbon = ribbon && !ribbonHidden && !inAccountArea && !onMap && !onRelease;
+  const solid = scrolled || inAccountArea || inAuth || onMap || onRelease;
+  const nav = booklet ? [{ label: "Release", href: "/release" }, ...NAV] : NAV;
 
   return (
     <>
@@ -150,7 +157,7 @@ export function SiteHeader({
               className={cn("ml-auto hidden", !closed && "lg:block")}
             >
               <ul className="flex items-center gap-1">
-                {NAV.map((item) => {
+                {nav.map((item) => {
                   const active = isActive(pathname, item.href);
                   return (
                     <li key={item.href}>
@@ -233,6 +240,7 @@ export function SiteHeader({
         onClose={() => setMenuOpen(false)}
         pathname={pathname}
         member={member}
+        booklet={booklet}
       />
       {!pathname.startsWith("/admin") && !pathname.startsWith("/judge") && !inAuth && !closed && (
         <BottomBar pathname={pathname} />
@@ -301,11 +309,13 @@ function MobileMenu({
   onClose,
   pathname,
   member,
+  booklet,
 }: {
   open: boolean;
   onClose: () => void;
   pathname: string;
   member: boolean;
+  booklet: boolean;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -334,7 +344,8 @@ function MobileMenu({
   }, [open, onClose]);
 
   const tiles = [
-    { label: "Presenters & winners", href: "/presenters", icon: Trophy, hot: true },
+    ...(booklet ? [{ label: "Release: the booklet", href: "/release", icon: BookOpen, hot: true }] : []),
+    { label: "Presenters & winners", href: "/presenters", icon: Trophy, hot: !booklet },
     { label: "Speakers", href: "/speakers", icon: Mic },
     { label: "Workshops", href: "/workshops", icon: Shapes },
     { label: "Gallery", href: "/gallery", icon: Images },

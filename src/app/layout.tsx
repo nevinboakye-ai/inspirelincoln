@@ -18,6 +18,7 @@ import { AuthHashHandler } from "@/components/auth/auth-hash-handler";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import {
   getAnnouncements,
+  getBookletReleased,
   getEdition,
   getSiteOpen,
   getSponsors,
@@ -67,12 +68,13 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [edition, announcements, siteOpen, sponsors] =
+  const [edition, announcements, siteOpen, sponsors, booklet] =
     await Promise.all([
       getEdition(),
       getAnnouncements(),
       getSiteOpen(),
       getSponsors(),
+      getBookletReleased(),
     ]);
 
   const ribbon =
@@ -101,6 +103,7 @@ export default async function RootLayout({
             }}
             ribbon={ribbon}
             siteOpen={siteOpen}
+            booklet={booklet}
           />
 
           <main
@@ -115,6 +118,7 @@ export default async function RootLayout({
             edition={edition}
             siteOpen={siteOpen}
             sponsors={sponsors}
+            booklet={booklet}
           />
 
           <EditShortcut />

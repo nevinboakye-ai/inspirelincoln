@@ -10,10 +10,10 @@ import { AuthLink } from "@/components/auth/auth-link";
 const linkClass = "inline-flex min-h-10 items-center gap-1 text-paper/75 transition-colors hover:text-paper";
 
 /** A compact footer: who we are, the key links, and the legal small print. */
-export function SiteFooter({ edition, siteOpen = true, sponsors = [] }: { edition: Edition; siteOpen?: boolean; sponsors?: Sponsor[] }) {
+export function SiteFooter({ edition, siteOpen = true, sponsors = [], booklet = false }: { edition: Edition; siteOpen?: boolean; sponsors?: Sponsor[]; booklet?: boolean }) {
   const year = new Date().getFullYear();
   const links = siteOpen
-    ? [...FOOTER_LINKS.explore, { label: "About", href: "/about" }, { label: "Contact", href: "/contact" }]
+    ? [...(booklet ? [{ label: "Booklet", href: "/release" }] : []), ...FOOTER_LINKS.explore, { label: "About", href: "/about" }, { label: "Contact", href: "/contact" }]
     : [{ label: "Set up your account", href: "/auth/activate" }, { label: "Register", href: "/signup" }, { label: "Contact", href: "/contact" }];
   return (
     <footer className="site-footer surface-midnight relative pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0">

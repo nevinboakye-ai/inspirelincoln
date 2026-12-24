@@ -13,6 +13,7 @@ export const SWITCHES = {
   oral_presenters_public: { label: "Presenters page", on: "Accepted oral and poster presenters are shown on the public Presenters page with their photo, bio and presentation title (each can hide themselves in My Hub)", off: "Hidden from the public website" },
   presentation_library: { label: "Slides & posters", on: "Visitors can read presenters' slides and posters from their cards and profiles on the Presenters page, unless they've taken theirs off in My Hub", off: "Hidden from the public website. Turn on once presenters have been told (they can opt out in My Hub > My submission)" },
   certificates: { label: "Certificates", on: "Released: everyone checked in can download their certificates from My Hub, and anyone can check a certificate number", off: "Not released. The committee can still see and download everyone's (Dashboard, Certificates)" },
+  booklet_release: { label: "Booklet (Release page)", on: "The post-conference booklet is on the public Release page and in the menu, for everyone, signed in or not", off: "Hidden: the Release page says it's coming soon. You can still preview it at /release" },
   presenting_public: { label: "Who's presenting", on: "Shown on cards and the delegate network", off: "Hidden: presenters show as delegates to everyone but themselves and the committee" },
 } as const;
 export type SwitchKey = keyof typeof SWITCHES;
@@ -20,7 +21,7 @@ export type SwitchKey = keyof typeof SWITCHES;
 /** The owner's switches. Anything missing (migration not run yet) counts as open, so nobody is locked out by accident. */
 export const getSwitches = cache(async (): Promise<Record<SwitchKey, boolean>> => {
   const db = await createClient();
-  const out = { site_open: true, network_open: false, delegate_card: true, map_open: true, presenting_public: false, delegate_messages: true, whatsapp_group: false, post_conference: false, oral_presenters_public: false, presentation_library: false, certificates: false } as Record<SwitchKey, boolean>;
+  const out = { site_open: true, network_open: false, delegate_card: true, map_open: true, presenting_public: false, delegate_messages: true, whatsapp_group: false, post_conference: false, oral_presenters_public: false, presentation_library: false, certificates: false, booklet_release: false } as Record<SwitchKey, boolean>;
   if (!db) return out;
   const { data, error } = await db.from("site_switches").select("key, enabled");
   if (error || !data) return out;
