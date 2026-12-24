@@ -89,7 +89,7 @@ export async function saveScheduled(
 
 function missingTable(e: { message: string; code?: string }) {
   return e.code === "42P01" || e.code === "PGRST205" || (/scheduled_emails/.test(e.message) && /does not exist|schema cache/.test(e.message))
-    ? "Scheduling isn't set up yet. Run supabase/migrations/20270102000000_scheduled_emails.sql in Supabase first."
+    ? "Scheduling isn't set up yet. Run supabase/migrations/20270103000000_scheduled_emails.sql in Supabase first."
     : null;
 }
 

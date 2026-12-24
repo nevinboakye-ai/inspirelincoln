@@ -207,7 +207,7 @@ Never commit secrets or paste the service role key anywhere public.
   out again when it goes, so people who join a group in the meantime get it too and anyone you
   unticked still doesn't. Under *Scheduled emails* you can preview each person's own email, change
   the time or wording, send yourself a test, send it now or cancel it, and see what happened to
-  recent ones. Setup file: `supabase/migrations/20270102000000_scheduled_emails.sql`. Needs
+  recent ones. Setup file: `supabase/migrations/20270103000000_scheduled_emails.sql`. Needs
   `SUPABASE_SERVICE_ROLE_KEY` and `CRON_SECRET` (see below).
 - **Programme:** set start/end times in settings to enable the precise countdown and calendar
   files. Add times, rooms and speakers to sessions as they are confirmed; untimed sessions are

@@ -44,7 +44,7 @@ export default async function EmailPage() {
   };
   const scheduledReady = !upcoming.error;
   const scheduleProblem = !scheduledReady
-    ? "Scheduling isn't set up yet. Run supabase/migrations/20270102000000_scheduled_emails.sql in Supabase, then you can schedule emails."
+    ? "Scheduling isn't set up yet. Run supabase/migrations/20270103000000_scheduled_emails.sql in Supabase, then you can schedule emails."
     : !process.env.SUPABASE_SERVICE_ROLE_KEY
       ? "Scheduled emails can't go until SUPABASE_SERVICE_ROLE_KEY is added in Vercel. Add it and redeploy."
       : !process.env.CRON_SECRET
