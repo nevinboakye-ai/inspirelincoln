@@ -48,3 +48,23 @@ export function photoCredit(p: { credit: string; capturedBy?: string | null; min
 
 /** The longest comment someone can leave on a photo. */
 export const COMMENT_MAX = 500;
+
+/**
+ * Where the Inspire Lincoln 2026 logo goes on a downloaded photo: the
+ * bottom-right corner, its width about a third of the photo's shorter side,
+ * so it reads on a phone screen without getting in the way. Never wider than
+ * the photo can spare, and never shrunk below the size where its words read.
+ */
+export function watermarkBox(width: number, height: number, logoWidth: number, logoHeight: number) {
+  const short = Math.min(width, height);
+  const w = Math.round(Math.min(width * 0.45, Math.max(short * 0.32, 220)));
+  const h = Math.round((w * logoHeight) / logoWidth);
+  const margin = Math.round(Math.max(12, short * 0.03));
+  return { x: width - w - margin, y: height - h - margin, width: w, height: h };
+}
+
+/** The name a downloaded photo is saved under, such as "inspire-lincoln-photo-3f2a9c1d.jpg". */
+export function downloadName(id: string) {
+  const tag = id.replace(/^official-/, "").replace(/[^a-z0-9]/gi, "").slice(0, 8).toLowerCase() || "photo";
+  return `inspire-lincoln-photo-${tag}.jpg`;
+}

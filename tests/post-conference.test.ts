@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HIGHLIGHTS, IMPROVEMENTS, IMPROVE_NOTHING, PARTS, feedbackSchema, groupOf, netPromoter, partScore, partsFor, summarise, type FeedbackRow } from "@/lib/post-conference/feedback";
-import { GALLERY_PATH, fitWithin, shuffled, swipeDirection, wrapIndex } from "@/lib/post-conference/photos";
+import { GALLERY_PATH, downloadName, fitWithin, shuffled, swipeDirection, watermarkBox, wrapIndex } from "@/lib/post-conference/photos";
 
 const base = { overall: 5, recommend: 9 };
 
@@ -177,5 +177,25 @@ describe("shuffled", () => {
     const items = [1, 2, 3, 4, 5, 6];
     expect(shuffled(items, () => 0)).not.toEqual(shuffled(items, () => 0.99));
     expect(shuffled([], () => 0.5)).toEqual([]);
+  });
+});
+
+describe("gallery downloads", () => {
+  it("puts the logo in the bottom-right corner, small and inside the photo", () => {
+    for (const [w, h] of [[2400, 1600], [1600, 2400], [800, 800], [300, 200]]) {
+      const b = watermarkBox(w, h, 1200, 175);
+      expect(b.x).toBeGreaterThan(w / 2);
+      expect(b.y).toBeGreaterThan(h / 2);
+      expect(b.x + b.width).toBeLessThan(w);
+      expect(b.y + b.height).toBeLessThan(h);
+      expect(b.width).toBeLessThanOrEqual(Math.ceil(w * 0.45));
+      expect(b.width / b.height).toBeCloseTo(1200 / 175, 0);
+    }
+    expect(watermarkBox(2400, 1600, 1200, 175).width).toBe(512);
+  });
+
+  it("names a download after the photo", () => {
+    expect(downloadName("3f2a9c1d-0000-4000-8000-000000000000")).toBe("inspire-lincoln-photo-3f2a9c1d.jpg");
+    expect(downloadName("official-12")).toBe("inspire-lincoln-photo-12.jpg");
   });
 });

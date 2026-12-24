@@ -2,13 +2,14 @@
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
-import { ChevronLeft, ChevronRight, Expand, Flag, Images, Loader2, Pause, Play, Shrink, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Expand, Flag, Images, Loader2, Pause, Play, Shrink, X } from "lucide-react";
 import { reportPhoto } from "@/app/portal/gallery/actions";
-import { isSharedPhoto, photoCredit, shuffled, swipeDirection, wrapIndex } from "@/lib/post-conference/photos";
+import { downloadName, isSharedPhoto, photoCredit, shuffled, swipeDirection, wrapIndex } from "@/lib/post-conference/photos";
 import { PhotoReactions, useGallerySocial } from "@/components/post-conference/gallery-social";
 import type { GalleryPhoto } from "@/lib/post-conference/gallery";
 import { cn } from "@/lib/cn";
 import { viewingAs } from "@/lib/view-as-client";
+import { saveFile, watermarkedPhoto } from "@/lib/post-conference/watermark";
 
 const AUTOPLAY_MS = 5000;
 const REASONS = ["I'm in this photo and would like it taken down", "It shouldn't be shared", "Something else"];
@@ -43,6 +44,9 @@ export function GallerySlideshow({ photos: input, canReport = true, shuffle = fa
   const [full, setFull] = useState(false);
   const [drag, setDrag] = useState(0);
   const [reporting, setReporting] = useState(false);
+  // The photo being saved, and whether the last try failed.
+  const [saving, setSaving] = useState<string | null>(null);
+  const [saveFailed, setSaveFailed] = useState<string | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const start = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -120,6 +124,21 @@ export function GallerySlideshow({ photos: input, canReport = true, shuffle = fa
   const toggleFull = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void stage.current?.requestFullscreen?.().catch(() => {});
+  };
+
+  // Saves the current photo with the INSPIRE Lincoln logo in the corner.
+  const download = async (p: GalleryPhoto) => {
+    if (!p.downloadUrl || saving) return;
+    setPlaying(false);
+    setSaving(p.id);
+    setSaveFailed(null);
+    try {
+      saveFile(await watermarkedPhoto(p.downloadUrl), downloadName(p.id));
+    } catch {
+      setSaveFailed(p.id);
+    } finally {
+      setSaving(null);
+    }
   };
 
   if (!count || !photo) {
@@ -229,6 +248,18 @@ export function GallerySlideshow({ photos: input, canReport = true, shuffle = fa
                 {playing ? <Pause aria-hidden className="size-5" /> : <Play aria-hidden className="size-5" />}
               </button>
             )}
+            {photo.downloadUrl && (
+              <button
+                type="button"
+                onClick={() => void download(photo)}
+                disabled={saving !== null}
+                className="tap grid size-11 place-items-center rounded-full bg-midnight/60 text-paper backdrop-blur hover:bg-midnight/80 focus-visible:outline-2 focus-visible:outline-gold disabled:opacity-70"
+                aria-label="Download this photo"
+                title="Download (with the INSPIRE Lincoln logo)"
+              >
+                {saving === photo.id ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <Download aria-hidden className="size-5" />}
+              </button>
+            )}
             {canFull && (
               <button
                 type="button"
@@ -294,6 +325,12 @@ export function GallerySlideshow({ photos: input, canReport = true, shuffle = fa
       </div>
 
       {shown && isSharedPhoto(photo.id) && <PhotoReactions photoId={photo.id} social={social} patch={patch} />}
+
+      {saveFailed === photo.id && (
+        <p role="alert" className="text-sm font-medium text-danger">
+          That photo couldn&apos;t be downloaded just now. Please try again in a moment.
+        </p>
+      )}
 
       <p aria-live="polite" className="sr-only">
         {playing ? "" : `Photo ${at + 1} of ${count}${photo.caption ? `: ${photo.caption}` : ""}`}

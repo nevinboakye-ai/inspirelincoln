@@ -33,7 +33,7 @@ export default async function GalleryPage() {
             The day <em className="text-gold-300">in pictures</em>
           </>
         }
-        intro="Photos from the talks, posters, workshops and prize-giving. Flick through them here, or go full screen."
+        intro="Photos from the talks, posters, workshops and prize-giving. Flick through them here, go full screen, or download your favourites."
       />
 
       <section className="bg-paper pb-12 pt-5 sm:py-14">
