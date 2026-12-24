@@ -5,7 +5,8 @@ import { requireAccess } from "@/lib/auth";
 import { AdminHeader, btn } from "@/components/admin/ui";
 import { Notice } from "@/components/ui/notice";
 import { ACCOUNT_TYPE_LABEL } from "@/lib/accounts";
-import { getCertEdition, getCertificatesBoard } from "@/lib/certificates/server";
+import { getCertEdition, getCertificateNameRequests, getCertificatesBoard } from "@/lib/certificates/server";
+import { CertificateNameRequests } from "@/components/admin/certificate-name-requests";
 import { recognitionOf, isExecCommittee, supportTeamOf, CERT_KINDS, CERT_KIND_LABEL, certificateWording } from "@/lib/certificates/kinds";
 import { getSwitches } from "@/lib/switches";
 import { CertificateBoard, type BoardPerson } from "@/components/admin/certificate-board";
@@ -21,7 +22,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function CertificatesAdminPage() {
   const { db } = await requireAccess("manage_certificates", "/admin/certificates");
-  const [board, ed, switches] = await Promise.all([getCertificatesBoard(db), getCertEdition(), getSwitches()]);
+  const [board, ed, switches, nameRequests] = await Promise.all([getCertificatesBoard(db), getCertEdition(), getSwitches(), getCertificateNameRequests(db)]);
   const released = switches.certificates;
 
   // One certificate per person.
@@ -89,6 +90,7 @@ export default async function CertificatesAdminPage() {
         </Notice>
       ) : (
         <div className="space-y-6">
+          <CertificateNameRequests requests={nameRequests} />
           <ReleaseControl released={released} certificates={issued.length} notCheckedIn={notIn} counts={counts} />
           <CertificateBoard people={list} released={released} />
         </div>

@@ -70,7 +70,7 @@ export default async function CertificatesPage() {
         <>
           <CertificateStudio items={studio} />
           <FollowLinkedIn variant="note" />
-          <NameEditor printed={printed} custom={mine.certificateName} accountName={profile.fullName} />
+          <NameEditor printed={printed} custom={mine.certificateName} requested={mine.certificateNameRequested} accountName={profile.fullName} />
         </>
       ) : !mine.released && c?.eligible && w ? (
         <>
@@ -87,7 +87,7 @@ export default async function CertificatesPage() {
               {w.title && <span className="mt-1 block text-sm italic text-paper/80">“{w.title}”</span>}
             </div>
           </section>
-          <NameEditor printed={printed} custom={mine.certificateName} accountName={profile.fullName} />
+          <NameEditor printed={printed} custom={mine.certificateName} requested={mine.certificateNameRequested} accountName={profile.fullName} />
         </>
       ) : c && !c.eligible && !mine.checkedIn ? (
         <section className="rounded-2xl border border-navy/10 bg-white p-5 sm:p-6">

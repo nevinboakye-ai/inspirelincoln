@@ -117,3 +117,21 @@ export async function setCertificateRecognition(input: { holder: string; text: s
   revalidatePath("/admin/email");
   return { ok: true };
 }
+
+/** Approves or declines a name someone asked to have printed on their certificate. */
+export async function reviewCertificateName(input: { userId: string; approve: boolean }): Promise<CertActionResult> {
+  const { db } = await requireAccess("manage_certificates", "/admin/certificates");
+  if (!z.string().uuid().safeParse(input.userId).success) return { ok: false, error: "That request couldn't be found." };
+  const { error } = await db.rpc("review_certificate_name", { p_user: input.userId, p_approve: Boolean(input.approve) });
+  if (error) {
+    if (/NO_REQUEST/.test(error.message)) {
+      refresh();
+      return { ok: false, error: "That request has already been dealt with, or was withdrawn." };
+    }
+    if (missingMigration(error)) return { ok: false, error: "Run supabase/migrations/20270106000000_certificate_name_requests.sql in the Supabase SQL editor first." };
+    return failure(error.message);
+  }
+  refresh();
+  revalidatePath("/admin/email");
+  return { ok: true };
+}
