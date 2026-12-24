@@ -122,6 +122,15 @@ describe("special recognition", () => {
     expect(plain(w.body)).toBe("played a major role in making the INSPIRE Lincoln 2026 National Medical Research Conference possible, supporting the organising committee throughout the months of planning. Hosted at Lincoln Medical School, University of Lincoln, on Saturday 21 November 2026.");
     expect(w.body.find((r) => r.text.startsWith("INSPIRE Lincoln 2026 National"))?.style).toBe("bold");
   });
+  it("still names the other parts they played, such as judging", () => {
+    const parts = [P("judge", rec), P("attendance")];
+    const w = certificateWording(one(parts), ed);
+    expect(plain(w.body)).toBe("played a major role in making the INSPIRE Lincoln 2026 National Medical Research Conference possible, supporting the organising committee throughout the months of planning, and served as a judge. Hosted at Lincoln Medical School, University of Lincoln, on Saturday 21 November 2026.");
+    expect(w.roles).toEqual(["Special recognition", "Judge"]);
+    const e = certificateEmail({ siteUrl: "https://inspirelincoln.uk", ed, firstName: "Professor McLaughlin", cert: { name: "Prof Danny McLaughlin", parts, positions: [], serial: "IL26-JDG-AAAA-AAAAA" } });
+    expect(e.html).toContain("simply would not have happened without you.");
+    expect(e.html).toContain("And thank you for judging at INSPIRE 2026.");
+  });
   it("never has anyone sign their own certificate", () => {
     const danny = { ...one([P("committee", { team: "executive_committee", ...rec })]), name: "Prof Danny McLaughlin", serial: "IL26-COM-AAAA-AAAAA" };
     const d = renderCertificateSvg(danny, ed);
