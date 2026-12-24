@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, Mail, MessagesSquare } from "lucide-react";
 import { PageHero } from "@/components/layout/page-hero";
 import { CONTACT_EMAIL } from "@/lib/site";
+import { FollowLinkedIn } from "@/components/ui/follow-linkedin";
 
 export const metadata: Metadata = {
   title: "Contact",
@@ -48,6 +49,7 @@ export default function ContactPage() {
               Go to Enquiries <ArrowRight aria-hidden className="size-4" />
             </Link>
           </div>
+          <FollowLinkedIn variant="banner" className="md:col-span-2" />
         </div>
       </section>
     </>

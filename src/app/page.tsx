@@ -5,6 +5,7 @@ import { ExploreBento, RecapHero, WinnersShowcase } from "@/components/home/reca
 import { getConferenceBundle, getStudentPresenters } from "@/lib/data/content";
 import { loadPublicPhotos } from "@/lib/post-conference/gallery";
 import { formatEventDate } from "@/lib/time";
+import { FollowLinkedIn } from "@/components/ui/follow-linkedin";
 
 export const revalidate = 60;
 
@@ -30,6 +31,11 @@ export default async function HomePage() {
       />
       <WinnersShowcase presenters={presenters} year={edition.year} />
       <ExploreBento presenters={presenters} speakers={speakers} />
+      <section aria-label="Follow INSPIRE on LinkedIn" className="bg-paper pb-10 sm:pb-24">
+        <div className="container-page">
+          <FollowLinkedIn variant="banner" />
+        </div>
+      </section>
     </>
   );
 }

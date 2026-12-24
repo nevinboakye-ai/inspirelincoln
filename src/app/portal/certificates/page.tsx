@@ -8,6 +8,7 @@ import { SITE_URL } from "@/lib/site";
 import { CertificateStudio, type StudioCertificate } from "@/components/certificates/certificate-studio";
 import { NameEditor } from "@/components/certificates/name-editor";
 import { Notice } from "@/components/ui/notice";
+import { FollowLinkedIn } from "@/components/ui/follow-linkedin";
 
 export const metadata: Metadata = { title: "Certificates" };
 export const dynamic = "force-dynamic";
@@ -68,6 +69,7 @@ export default async function CertificatesPage() {
       ) : studio.length > 0 ? (
         <>
           <CertificateStudio items={studio} />
+          <FollowLinkedIn variant="note" />
           <NameEditor printed={printed} custom={mine.certificateName} accountName={profile.fullName} />
         </>
       ) : !mine.released && c?.eligible && w ? (

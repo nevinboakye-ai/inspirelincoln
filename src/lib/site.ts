@@ -10,9 +10,10 @@ export const SITE_NAME = "INSPIRE National Medical Research Conference";
 export const SITE_SHORT = "INSPIRE";
 export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL ?? null;
 
-export const SOCIAL_LINKS: { label: string; url: string }[] = [
-  // Add official accounts here once confirmed, e.g. { label: "Instagram", url: "https://..." }
-];
+/** The INSPIRE society's LinkedIn page, which we prompt people to follow. */
+export const LINKEDIN_URL = "https://www.linkedin.com/company/inspire-lincoln";
+
+export const SOCIAL_LINKS: { label: string; url: string }[] = [{ label: "LinkedIn", url: LINKEDIN_URL }];
 
 export interface NavItem {
   label: string;
