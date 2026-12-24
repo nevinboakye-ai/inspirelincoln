@@ -22,6 +22,12 @@ export type GalleryPhoto = {
   url: string;
   /** A small version (longest side 320px), for thumbnails, the blurred background and the placeholder while loading. */
   thumbUrl: string;
+  /**
+   * The full-size photo, for downloading with the INSPIRE logo added. Null
+   * when it can't be downloaded: an official photo the committee hasn't
+   * marked "Allow download".
+   */
+  downloadUrl: string | null;
   width: number | null;
   height: number | null;
   caption: string | null;
@@ -58,7 +64,7 @@ const THUMB_SIDE = 320;
 /** How many links are made at once. Resized links have to be made one at a time. */
 const SIGN_AT_ONCE = 16;
 
-type Sized = { url: string; thumbUrl: string };
+type Sized = { url: string; thumbUrl: string; downloadUrl: string };
 
 /** The size to ask for: the photo's own shape, its longest side at most `side`. */
 function fit(r: { width: number | null; height: number | null }, side: number) {
@@ -100,7 +106,7 @@ async function signSized(db: AnyClient, rows: { path: string; width: number | nu
         bucket.createSignedUrl(r.path, ttl, { transform: { ...fit(r, DISPLAY_SIDE), resize: "contain", quality: 78 } }),
         bucket.createSignedUrl(r.path, ttl, { transform: { ...fit(r, THUMB_SIDE), resize: "contain", quality: 70 } }),
       ]);
-      const sized = { url: big.data?.signedUrl ?? original, thumbUrl: small.data?.signedUrl ?? original };
+      const sized = { url: big.data?.signedUrl ?? original, thumbUrl: small.data?.signedUrl ?? original, downloadUrl: original };
       out.set(r.path, sized);
       if (reuse && big.data && small.data) REUSE.set(r.path, { ...sized, until: now + ttl * 1000 });
     }
@@ -155,6 +161,7 @@ export async function loadPublicPhotos(year: number): Promise<GalleryPhoto[]> {
         id: `official-${p.id}`,
         url: p.url,
         thumbUrl: p.thumbnailUrl ?? p.url,
+        downloadUrl: p.downloadable ? p.url : null,
         width: p.width || null,
         height: p.height || null,
         caption: p.caption || p.alt || null,
