@@ -25,7 +25,7 @@ import {
   type Texture,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { certificateImage } from "./load-art";
+import { certificateImage, type ArtSource } from "./load-art";
 
 /** A4 landscape, in metres. */
 const W = 0.297;
@@ -65,8 +65,11 @@ export function Certificate3D({
   onState,
   onControls,
   onZoom,
+  source = "owner",
 }: {
   serial: string;
+  /** The holder's own copy, or the check page's "Verified copy". */
+  source?: ArtSource;
   /** Read out to screen readers. */
   label: string;
   onState?: (s: ViewerState) => void;
@@ -562,7 +565,7 @@ export function Certificate3D({
     // matt paper), then the foil's shine and the label on the back.
     (async () => {
       try {
-        const front = await certificateImage(serial, "colour");
+        const front = await certificateImage(serial, "colour", source);
         if (disposed) return;
         const frontTex = texture(paint(front, texW, texH), true);
         const frontMat = new MeshPhysicalMaterial({
@@ -597,7 +600,7 @@ export function Certificate3D({
         lastInput = performance.now();
         wake();
 
-        const [foil, back] = await Promise.all([certificateImage(serial, "foil"), certificateImage(serial, "back")]);
+        const [foil, back] = await Promise.all([certificateImage(serial, "foil", source), certificateImage(serial, "back", source)]);
         if (disposed) return;
         // Let the first frames draw before the heavier work.
         await new Promise((r) => setTimeout(r, 120));
@@ -669,7 +672,7 @@ export function Certificate3D({
       disposed = true;
       for (const c of cleanups.reverse()) c();
     };
-  }, [serial]);
+  }, [serial, source]);
 
   return (
     <div
