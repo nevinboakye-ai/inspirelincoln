@@ -251,58 +251,9 @@ const marked = (t: string): Run[] =>
     .map((text, i) => (i % 2 ? b(text) : { text }))
     .filter((r) => r.text);
 
-/** What a certificate says: every part they played, in one sentence. */
-export function certificateWording(c: CertContent, ed: CertEdition): CertWording {
-  const conf = conferenceName(ed.year);
-  const at = `${tidy(ed.venueName)}${ed.venueInstitution ? `, ${tidy(ed.venueInstitution)}` : ""}`;
-  const on = `on ${formatCertDate(ed.date)}`;
-
-  // Special recognition: the committee's own sentence, then where and when.
-  const rec = recognitionOf(c.parts);
-  if (rec.text) {
-    const sentence = /[.!]$/.test(rec.text) ? rec.text : `${rec.text}.`;
-    return {
-      kicker: "Special Recognition",
-      of: "Recognition",
-      sealLabel: "SPECIAL RECOGNITION",
-      body: [...marked(sentence), { text: ` Hosted at ${at}, ${on}.` }],
-      title: null,
-      label: "Certificate of Recognition",
-      summary: "Special recognition",
-      roles: ["Special recognition"],
-    };
-  }
-  const parts = printedParts(c.parts ?? []);
-  const positions = (c.positions ?? []).map(tidy).filter(Boolean);
-  const roles = [...new Set(parts.flatMap((p) => partLabel(p, positions)))];
-  const kicker = roles.join(" · ") || "Delegate";
-  const has = (k: CertKind) => parts.some((p) => p.kind === k);
-  // A prize first; then the organising committee, recognised for the role
-  // they held; then guests thanked for their time and expertise.
-  const of: CertWording["of"] = has("award") ? "Achievement" : has("committee") ? "Recognition" : parts.some((p) => ["speaker", "workshop", "judge", "committee"].includes(p.kind)) ? "Appreciation" : has("presentation") ? "Presentation" : "Attendance";
-  const label = `Certificate of ${of}`;
-  const sealLabel = (roles[0] ?? "Delegate").toUpperCase();
-
-  // A delegate: the conference, its theme and where it was held.
-  if (!parts.length || (parts.length === 1 && parts[0].kind === "attendance")) {
-    return {
-      kicker: "Delegate",
-      of: "Attendance",
-      sealLabel: "DELEGATE",
-      body: [
-        { text: "attended the " },
-        b(conf),
-        ...(tidy(ed.theme) ? [{ text: ", " }, { text: tidy(ed.theme), style: "italic" as const }] : []),
-        { text: `, hosted by the INSPIRE Society at ${at}, ${on}.` },
-      ],
-      title: null,
-      label: "Certificate of Attendance",
-      summary: "Delegate",
-      roles: ["Delegate"],
-    };
-  }
-
-  const single = parts.length === 1;
+/** One clause for each part they played: "served as a judge", "delivered an invited keynote address". */
+function roleClauses(parts: CertPart[], positions: string[], brief = false): Run[][] {
+  const single = parts.length === 1 && !brief;
   const clauses: Run[][] = [];
   const workshops = parts.filter((p) => p.kind === "workshop");
   let doneWorkshops = false;
@@ -369,6 +320,65 @@ export function certificateWording(c: CertContent, ed: CertEdition): CertWording
         break;
     }
   }
+  return clauses;
+}
+
+/** What a certificate says: every part they played, in one sentence. */
+export function certificateWording(c: CertContent, ed: CertEdition): CertWording {
+  const conf = conferenceName(ed.year);
+  const at = `${tidy(ed.venueName)}${ed.venueInstitution ? `, ${tidy(ed.venueInstitution)}` : ""}`;
+  const on = `on ${formatCertDate(ed.date)}`;
+
+  // Special recognition: the committee's own sentence, then where and when.
+  const rec = recognitionOf(c.parts);
+  if (rec.text) {
+    // Anything else they did on the day (judging, a keynote) follows it, so no role goes unrecognised.
+    const others = printedParts(c.parts ?? []).filter((p) => p.kind !== "committee" && p.kind !== "attendance");
+    const also = others.length ? roleClauses(others, [], true) : [];
+    const sentence = rec.text.replace(/[.!]+$/, "");
+    const roles = ["Special recognition", ...new Set(others.flatMap((p) => partLabel(p, [])))];
+    return {
+      kicker: "Special Recognition",
+      of: "Recognition",
+      sealLabel: "SPECIAL RECOGNITION",
+      body: [...marked(sentence), ...(also.length ? [{ text: ", and " }, ...joinRuns(also)] : []), { text: `. Hosted at ${at}, ${on}.` }],
+      title: null,
+      label: "Certificate of Recognition",
+      summary: joinText(roles),
+      roles,
+    };
+  }
+  const parts = printedParts(c.parts ?? []);
+  const positions = (c.positions ?? []).map(tidy).filter(Boolean);
+  const roles = [...new Set(parts.flatMap((p) => partLabel(p, positions)))];
+  const kicker = roles.join(" · ") || "Delegate";
+  const has = (k: CertKind) => parts.some((p) => p.kind === k);
+  // A prize first; then the organising committee, recognised for the role
+  // they held; then guests thanked for their time and expertise.
+  const of: CertWording["of"] = has("award") ? "Achievement" : has("committee") ? "Recognition" : parts.some((p) => ["speaker", "workshop", "judge", "committee"].includes(p.kind)) ? "Appreciation" : has("presentation") ? "Presentation" : "Attendance";
+  const label = `Certificate of ${of}`;
+  const sealLabel = (roles[0] ?? "Delegate").toUpperCase();
+
+  // A delegate: the conference, its theme and where it was held.
+  if (!parts.length || (parts.length === 1 && parts[0].kind === "attendance")) {
+    return {
+      kicker: "Delegate",
+      of: "Attendance",
+      sealLabel: "DELEGATE",
+      body: [
+        { text: "attended the " },
+        b(conf),
+        ...(tidy(ed.theme) ? [{ text: ", " }, { text: tidy(ed.theme), style: "italic" as const }] : []),
+        { text: `, hosted by the INSPIRE Society at ${at}, ${on}.` },
+      ],
+      title: null,
+      label: "Certificate of Attendance",
+      summary: "Delegate",
+      roles: ["Delegate"],
+    };
+  }
+
+  const clauses = roleClauses(parts, positions);
 
   // The title of what they presented: their talk or poster, or their keynote.
   const shown = parts.find((p) => (p.kind === "award" || p.kind === "presentation") && cleanTitle(p.detail?.title)) ?? parts.find((p) => p.kind === "speaker" && p.detail?.keynote !== false && cleanTitle(p.detail?.title));

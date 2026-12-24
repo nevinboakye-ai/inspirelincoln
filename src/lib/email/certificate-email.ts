@@ -210,7 +210,8 @@ export function certificateEmail(input: CertEmailInput) {
   const signed = `It's signed by ${signedBy}${rec.text && signers.length < 3 ? " on behalf of the INSPIRE Committee" : ""}, and carries a unique number so anyone can confirm it's genuine.`;
   const paragraphs = [
     `Dear ${escapeHtml(input.firstName?.trim() || "colleague")},`,
-    ...(own ?? parts.map((c, i) => thanks(c, ed, i === 0, input.cert.positions))),
+    // After the committee's own words, thanks for anything else they did on the day, such as judging.
+    ...(own ? [...own, ...parts.filter((c) => c.kind !== "committee" && c.kind !== "attendance").map((c) => thanks(c, ed, false, input.cert.positions))] : parts.map((c, i) => thanks(c, ed, i === 0, input.cert.positions))),
     ...(input.note?.trim() ? [escapeHtml(input.note.trim()).replace(/\n/g, "<br>")] : []),
     input.attached
       ? `Your certificate is attached to this email as a PDF, ready to print or keep.${several ? " It names every part you played on the day." : ""} ${signed}`
