@@ -198,9 +198,9 @@ export function partLabel(p: CertPart, positions: string[]): string[] {
   const d = p.detail ?? {};
   switch (p.kind) {
     case "committee": {
-      // The supporting committee is always named, with their team.
       const role = committeeRole(d, positions);
-      if (!isExecCommittee(d)) return [...role.positions, ["Supporting Committee", role.team].filter(Boolean).join(" · ")];
+      // The heading just says Supporting Committee; their team is named in the sentence below.
+      if (!isExecCommittee(d)) return [...role.positions, "Supporting Committee"];
       return role.positions.length ? role.positions : [tidy(d.position) || (COMMITTEE_TEAM[d.team ?? ""] ?? COMMITTEE_TEAM.supporting_committee).label];
     }
     case "award": {
