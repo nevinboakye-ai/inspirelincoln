@@ -43,3 +43,21 @@ export const teamLabel = (team: string | null | undefined) => COMMITTEE_TEAMS.fi
 export function byTeam<T extends Pick<CommitteeMember, "team">>(members: T[]) {
   return COMMITTEE_TEAMS.map((t) => ({ ...t, members: members.filter((m) => (m.team ?? "supporting_committee") === t.key) })).filter((t) => t.members.length);
 }
+
+/** "3", "year 3" or "Y3" all read "Year 3"; anything else is kept as typed. */
+export function yearLabel(y: string | null | undefined) {
+  const t = y?.trim();
+  if (!t) return null;
+  const n = t.match(/^(?:y(?:ear)?\s*)?(\d{1,2})$/i);
+  return n ? `Year ${n[1]}` : t;
+}
+
+/** Their position, unless it only repeats their team's name ("Academic team" on the Academic Team). */
+export function distinctRole(m: Pick<CommitteeMember, "role" | "team">) {
+  const r = m.role.trim().toLowerCase();
+  const generic = [teamLabel(m.team), "Supporting committee"].map((x) => x.toLowerCase());
+  return generic.includes(r) ? null : m.role.trim();
+}
+
+/** University and year on one line. */
+export const metaLine = (m: Pick<CommitteeMember, "institution" | "yearOfStudy">) => [m.institution?.trim(), yearLabel(m.yearOfStudy)].filter(Boolean).join(" · ");

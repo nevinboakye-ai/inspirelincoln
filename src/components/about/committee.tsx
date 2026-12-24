@@ -7,7 +7,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import { Overlay } from "@/components/ui/overlay";
 import type { CommitteeMember } from "@/lib/types";
 import { SpeakerPortrait } from "@/components/speakers/speaker-portrait";
-import { byTeam, committeeHref, contributionList, firstName, teamLabel } from "@/lib/committee";
+import { byTeam, committeeHref, contributionList, distinctRole, firstName, metaLine, teamLabel } from "@/lib/committee";
 import { cn } from "@/lib/cn";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -50,54 +50,67 @@ export function ExecutiveCommittee({ members }: { members: CommitteeMember[] }) 
 }
 
 /**
- * The supporting committee, team by team, as a lighter grid kept apart from
- * the executive. A card opens that person's profile in an overlay, with
- * arrows to step through the rest of the committee.
+ * The supporting committee as one compact portrait grid, kept apart from
+ * the executive. Chips filter it by team; every card has the same shape
+ * whatever is filled in. A card opens that person's profile in an overlay,
+ * with arrows to step through whoever is shown.
  */
 export function SupportingCommittee({ members }: { members: CommitteeMember[] }) {
   const teams = byTeam(members);
-  const order = teams.flatMap((t) => t.members);
+  const [only, setOnly] = useState<string>("all");
   const [openId, setOpenId] = useState<string | null>(null);
   const close = useCallback(() => setOpenId(null), []);
   if (!members.length) return null;
-  const at = order.findIndex((p) => p.id === openId);
-  const open = at >= 0 ? order[at] : null;
-  const go = (d: 1 | -1) => setOpenId(order[(at + d + order.length) % order.length].id);
+  const shown = (only === "all" ? teams : teams.filter((t) => t.key === only)).flatMap((t) => t.members);
+  const at = shown.findIndex((p) => p.id === openId);
+  const open = at >= 0 ? shown[at] : null;
+  const go = (d: 1 | -1) => setOpenId(shown[(at + d + shown.length) % shown.length].id);
   return (
     <Group id="supporting" title="Supporting committee" blurb="The academic, publicity, finance and logistics teams who made the day happen." count={members.length}>
-      <div className="mt-5 space-y-7 sm:mt-8 sm:space-y-10">
-        {teams.map((t) => (
-          <section key={t.key} aria-labelledby={`team-${t.key}`}>
-            <h3 id={`team-${t.key}`} className="flex items-center gap-3 font-ui text-xs font-semibold uppercase tracking-[0.2em] text-electric-600">
-              {t.label}
-              <span className="h-px flex-1 bg-navy/10" aria-hidden />
-              <span className="tabular-nums text-slate">{t.members.length}</span>
-            </h3>
-            <ul className="mt-3 grid gap-2.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
-              {t.members.map((p, i) => (
-                <m.li key={p.id} initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.5, delay: (i % 3) * 0.06, ease: EASE }}>
-                  <button
-                    type="button"
-                    onClick={() => setOpenId(p.id)}
-                    aria-haspopup="dialog"
-                    className="group flex h-full w-full items-center gap-3 rounded-xl border border-navy/10 bg-white p-2.5 text-left transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-0.5 hover:border-navy/20 hover:shadow-[0_20px_40px_-28px_rgb(26_49_84/0.6)] sm:gap-4 sm:p-3"
-                  >
-                    <CommitteePhoto member={p} sizes="80px" className="size-16 shrink-0 rounded-xl sm:size-20 [&>span]:text-2xl" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-display text-[1.05rem] leading-tight text-ink sm:text-lg">{p.name}</span>
-                      <span className="mt-0.5 line-clamp-2 text-[0.78rem] font-semibold leading-snug text-electric-600">{p.role}</span>
-                      {(p.institution || p.yearOfStudy) && <span className="mt-0.5 line-clamp-1 text-xs text-slate-700">{[p.institution, p.yearOfStudy].filter(Boolean).join(" · ")}</span>}
-                    </span>
-                    <ChevronRight aria-hidden className="size-4 shrink-0 text-slate transition-transform group-hover:translate-x-0.5" />
-                  </button>
-                </m.li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
+      {teams.length > 1 && (
+        <div role="group" aria-label="Show team" className="snap-row -mx-5 mt-4 flex gap-1.5 overflow-x-auto px-5 sm:mx-0 sm:px-0">
+          {[{ key: "all", label: "Everyone", members }, ...teams].map((t) => {
+            const on = only === t.key;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setOnly(t.key)}
+                className={cn(
+                  "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full px-3.5 font-ui text-sm font-semibold transition-colors",
+                  on ? "bg-midnight text-paper" : "bg-white text-slate-700 ring-1 ring-navy/10 hover:text-ink",
+                )}
+              >
+                {t.key === "supporting_committee" ? "Other roles" : t.label}
+                <span className={cn("text-xs tabular-nums", on ? "text-paper/65" : "text-slate")}>{t.members.length}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <ul className="mt-4 grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 sm:gap-x-4 md:grid-cols-4 lg:grid-cols-6">
+        {shown.map((p, i) => {
+          const role = distinctRole(p);
+          const team = p.team && p.team !== "supporting_committee" ? teamLabel(p.team) : null;
+          const meta = metaLine(p);
+          return (
+            <m.li key={`${only}-${p.id}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: Math.min(i, 12) * 0.03, ease: EASE }}>
+              <button type="button" onClick={() => setOpenId(p.id)} aria-haspopup="dialog" className="group block w-full text-left">
+                <span className="relative block overflow-hidden rounded-xl bg-navy-700">
+                  <CommitteePhoto member={p} sizes="(min-width: 1024px) 16vw, (min-width: 640px) 25vw, 50vw" className="aspect-square transition-transform duration-500 sm:aspect-[4/5] ease-[var(--ease-out-expo)] group-hover:scale-[1.04] [&>span]:text-3xl" />
+                  <span aria-hidden className="absolute inset-0 rounded-xl ring-1 ring-inset ring-navy/10" />
+                </span>
+                <span className="mt-2.5 block truncate font-display text-[1.02rem] leading-tight text-ink group-hover:text-electric-600 sm:text-lg">{p.name}</span>
+                <span className="mt-0.5 block truncate text-[0.78rem] font-semibold text-electric-600">{role ?? team ?? "Supporting committee"}</span>
+                <span className="mt-0.5 block truncate text-xs text-slate-700">{meta || "\u00a0"}</span>
+              </button>
+            </m.li>
+          );
+        })}
+      </ul>
       <Overlay open={Boolean(open)} onClose={close} labelledBy="committee-overlay-name">
-        {open && <MemberSheet p={open} n={at + 1} total={order.length} onPrev={() => go(-1)} onNext={() => go(1)} />}
+        {open && <MemberSheet p={open} n={at + 1} total={shown.length} onPrev={() => go(-1)} onNext={() => go(1)} />}
       </Overlay>
     </Group>
   );
@@ -122,8 +135,8 @@ function MemberSheet({ p, n, total, onPrev, onNext }: { p: CommitteeMember; n: n
             <h2 id="committee-overlay-name" className="mt-2 font-display text-2xl font-normal leading-tight sm:text-3xl">
               {p.name}
             </h2>
-            <p className="mt-1 font-display text-base italic text-gold-300">{p.role}</p>
-            {(p.institution || p.yearOfStudy) && <p className="mt-0.5 text-sm text-paper/70">{[p.institution, p.yearOfStudy].filter(Boolean).join(" · ")}</p>}
+            <p className="mt-1 font-display text-base italic text-gold-300">{distinctRole(p) ?? team ?? "Supporting committee"}</p>
+            {metaLine(p) && <p className="mt-0.5 text-sm text-paper/70">{metaLine(p)}</p>}
           </div>
         </div>
       </div>

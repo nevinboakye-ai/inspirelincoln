@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, ChevronRight, ExternalLink } from "lucide-react";
 import { CommitteePhoto } from "@/components/about/committee";
 import { getCommittee } from "@/lib/data/content";
-import { committeeHref, committeeOrder, committeeSlug, contributionList, firstName, teamLabel } from "@/lib/committee";
+import { committeeHref, committeeOrder, committeeSlug, contributionList, firstName, metaLine, teamLabel } from "@/lib/committee";
 import type { CommitteeMember } from "@/lib/types";
 import { cn } from "@/lib/cn";
 
@@ -66,7 +66,7 @@ export default async function CommitteeMemberPage({ params }: { params: Promise<
             </p>
             <h1 className="mt-4 text-display-lg font-normal">{p.name}</h1>
             <p className="mt-3 font-display text-xl italic text-gold-300 sm:text-2xl">{p.role}</p>
-            {(p.institution || p.yearOfStudy) && <p className="mt-2 text-base text-paper/70 sm:text-lg">{[p.institution, p.yearOfStudy].filter(Boolean).join(" · ")}</p>}
+            {metaLine(p) && <p className="mt-2 text-base text-paper/70 sm:text-lg">{metaLine(p)}</p>}
             {p.links.length > 0 && (
               <ul className="mt-6 flex flex-wrap gap-2.5">
                 {p.links.map((l) => (
