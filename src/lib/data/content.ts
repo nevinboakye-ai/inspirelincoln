@@ -6,6 +6,7 @@ import { signAvatars } from "@/lib/avatar";
 import { isAward } from "@/lib/awards";
 import { previewKind } from "@/lib/judging";
 import { teamLabel } from "@/lib/committee";
+import { COMMITTEE_EXTRAS } from "@/content/committee-extras";
 import type {
   AbstractConfig,
   Announcement,
@@ -448,7 +449,7 @@ export const getSponsors = cache(async (): Promise<Sponsor[]> => {
 
 export const getCommittee = cache(async (): Promise<CommitteeMember[]> => {
   const db = createPublicClient();
-  if (!db) return seed.seedCommittee;
+  if (!db) return seed.seedCommittee.map(withExtras);
   const [{ data, error }, teams] = await Promise.all([db.from("committee_members").select("*").eq("published", true).order("sort"), getSupportingCommittee(db)]);
   if (error) logError("committee", error);
   const accounts = new Map(teams.map((m) => [m.id.slice(2), m]));
@@ -473,8 +474,16 @@ export const getCommittee = cache(async (): Promise<CommitteeMember[]> => {
   // Someone written up in Admin > Committee is shown from there, not twice.
   const linked = new Set((data ?? []).map((r) => (r.profile_id ? String(r.profile_id) : "")));
   const named = new Set(written.map((m) => m.name.trim().toLowerCase()));
-  return [...written, ...teams.filter((m) => !linked.has(m.id.slice(2)) && !named.has(m.name.trim().toLowerCase()))];
+  return [...written, ...teams.filter((m) => !linked.has(m.id.slice(2)) && !named.has(m.name.trim().toLowerCase()))].map(withExtras);
 });
+
+/** A missing photo or a first-name-only name, filled in from COMMITTEE_EXTRAS. */
+function withExtras(m: CommitteeMember): CommitteeMember {
+  const x = COMMITTEE_EXTRAS[m.name.trim().toLowerCase()];
+  if (!x) return m;
+  const name = x.name && m.name.trim().split(/\s+/).length === 1 ? x.name : m.name;
+  return { ...m, name, photoUrl: m.photoUrl ?? x.photoUrl ?? null };
+}
 
 type SupportingRow = { id: string; full_name: string; team: string | null; committee_position: string | null; institution: string | null; year_of_study: string | null; bio: string | null; avatar_path: string | null };
 
