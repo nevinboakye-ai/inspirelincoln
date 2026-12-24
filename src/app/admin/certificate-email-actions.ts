@@ -83,16 +83,20 @@ async function audience() {
       noAccount: !r.userId,
     });
   }
-  return { ok: true as const, people: [...people.values()], ed, released: switches.certificates, feedbackFirst: switches.post_conference, profile };
+  // The booklet is announced too once its public page is switched on (the
+  // Release page's own switch; a missing one counts as off).
+  const bookletOn = (switches as Partial<Record<string, boolean>>).booklet_release === true;
+  return { ok: true as const, people: [...people.values()], ed, released: switches.certificates, feedbackFirst: switches.post_conference, booklet: bookletOn ? `${SITE_URL}/release` : null, profile };
 }
 
 /** Who the email would go to, and what each person's leads with. */
-export async function listCertificateRecipients(): Promise<{ ok: true; people: CertEmailRow[]; released: boolean; loginAvailable: boolean } | { ok: false; error: string }> {
+export async function listCertificateRecipients(): Promise<{ ok: true; people: CertEmailRow[]; released: boolean; booklet: boolean; loginAvailable: boolean } | { ok: false; error: string }> {
   const a = await audience();
   if (!a.ok) return a;
   return {
     ok: true,
     released: a.released,
+    booklet: Boolean(a.booklet),
     people: a.people.map((p) => ({ email: p.email, name: p.name, lead: certificateEmailLead(p.cert.parts), certificates: [...new Set(p.cert.parts.map((c) => c.kind))], attached: p.attached, professional: p.professional, noAccount: p.noAccount })),
     loginAvailable: loginDetailsAvailable(),
   };
@@ -124,7 +128,7 @@ export async function previewCertificateEmail(input: z.input<typeof previewSchem
     ? a.people.find((p) => p.email === v.data.email!.toLowerCase())
     : sampleOf(a.people, v.data.lead, v.data.attached);
   if (!person) return { ok: false, error: "Nobody has a certificate yet." };
-  const e = certificateEmail({ siteUrl: SITE_URL, firstName: person.firstName, cert: person.cert, ed: a.ed, feedbackFirst: a.feedbackFirst, note: v.data.note, sender: senderLine(a.profile), attached: person.attached, login: person.professional && v.data.login ? "sample" : null });
+  const e = certificateEmail({ siteUrl: SITE_URL, firstName: person.firstName, cert: person.cert, ed: a.ed, feedbackFirst: a.feedbackFirst, booklet: a.booklet, note: v.data.note, sender: senderLine(a.profile), attached: person.attached, login: person.professional && v.data.login ? "sample" : null });
   const who = person.professional ? `${person.name} (certificate attached${v.data.login ? ", with login details" : ""})` : person.attached ? `${person.name} (no account: certificate attached)` : person.name;
   return { ok: true, who, subject: e.subject, html: e.html };
 }
@@ -156,7 +160,7 @@ export async function sendCertificateEmails(_: ActionResult, form: FormData): Pr
   if (v.intent === "test") {
     const sample = sampleOf(a.people, v.lead || undefined, v.attached === "1" ? true : undefined);
     if (!sample) return { ok: false, error: "Nobody has a certificate yet, so there's nothing to test." };
-    const e = certificateEmail({ siteUrl: SITE_URL, firstName: a.profile.fullName?.split(" ")[0] ?? null, cert: sample.cert, ed: a.ed, feedbackFirst: a.feedbackFirst, note: v.note, sender, attached: sample.attached, login: sample.professional && v.login ? "sample" : null });
+    const e = certificateEmail({ siteUrl: SITE_URL, firstName: a.profile.fullName?.split(" ")[0] ?? null, cert: sample.cert, ed: a.ed, feedbackFirst: a.feedbackFirst, booklet: a.booklet, note: v.note, sender, attached: sample.attached, login: sample.professional && v.login ? "sample" : null });
     const ok = await sendEmail({ to: user.email!, subject: `[Test] ${e.subject}`, html: e.html, text: e.text, attachments: await attachmentFor(sample, a.ed) });
     return ok
       ? { ok: true, message: `A test has been sent to ${user.email}, written as ${sample.name}'s email but addressed to you${sample.attached ? ", with their certificate attached" : ""}.` }
@@ -204,13 +208,13 @@ export async function sendCertificateEmails(_: ActionResult, form: FormData): Pr
   const individual = people.filter((p) => p.attached);
   let delivered = await sendBatch(
     batched.map((p) => {
-      const e = certificateEmail({ siteUrl: SITE_URL, firstName: p.firstName, cert: p.cert, ed: a.ed, feedbackFirst: a.feedbackFirst, note: v.note, sender });
+      const e = certificateEmail({ siteUrl: SITE_URL, firstName: p.firstName, cert: p.cert, ed: a.ed, feedbackFirst: a.feedbackFirst, booklet: a.booklet, note: v.note, sender });
       return { to: p.email, subject: e.subject, html: e.html, text: e.text };
     }),
   );
   const missed: string[] = [];
   for (const p of individual) {
-    const e = certificateEmail({ siteUrl: SITE_URL, firstName: p.firstName, cert: p.cert, ed: a.ed, feedbackFirst: a.feedbackFirst, note: v.note, sender, attached: true, login: p.professional ? (logins.get(p.email) ?? null) : null });
+    const e = certificateEmail({ siteUrl: SITE_URL, firstName: p.firstName, cert: p.cert, ed: a.ed, feedbackFirst: a.feedbackFirst, booklet: a.booklet, note: v.note, sender, attached: true, login: p.professional ? (logins.get(p.email) ?? null) : null });
     let ok = false;
     try {
       ok = await sendEmail({ to: p.email, replyTo: user.email ?? undefined, subject: e.subject, html: e.html, text: e.text, attachments: await attachmentFor(p, a.ed) });

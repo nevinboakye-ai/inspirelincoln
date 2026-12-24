@@ -184,6 +184,32 @@ describe("login details in the certificate email", () => {
   });
 });
 
+describe("the post-conference booklet in the certificate email", () => {
+  const base = { siteUrl: "https://inspirelincoln.uk", ed, cert: { parts: [P("attendance")], positions: [], serial: "IL26-ATT-AAAA-AAAAA" } };
+  const booklet = "https://inspirelincoln.uk/release";
+  it("leaves the booklet out until its page is switched on", () => {
+    const e = certificateEmail({ ...base, firstName: "Amara" });
+    expect(e.html).not.toMatch(/booklet/i);
+    expect(e.subject).toBe("Your INSPIRE 2026 certificate is ready to download");
+  });
+  it("announces both as ready and points to each", () => {
+    const e = certificateEmail({ ...base, firstName: "Amara", booklet });
+    expect(e.subject).toBe("Your INSPIRE 2026 certificate and post-conference booklet are ready");
+    expect(e.html).toContain(`href="${booklet}"`);
+    expect(e.html).toContain("Read the booklet");
+    expect(e.html).toContain("no need to sign in");
+    expect(e.html).toContain("https://inspirelincoln.uk/portal/certificates");
+    expect(e.text).toContain("Post-conference booklet: out now");
+    const judge = certificateEmail({ ...base, firstName: "Jo", cert: { parts: [P("judge")], positions: [], serial: null }, booklet });
+    expect(judge.subject).toBe("Thank you for judging at INSPIRE 2026: your certificate and the booklet are ready");
+  });
+  it("doesn't ask people to sign in for the booklet once it's open to all", () => {
+    const pro = { ...base, firstName: "Dr Prayle", attached: true, cert: { parts: [P("workshop", { title: "Suturing" })], positions: [], serial: "IL26-WSL-AAAA-AAAAA" }, login: { kind: "existing" as const, email: "a@b.co" } };
+    expect(certificateEmail(pro).html).toContain("account for the post-conference booklet, photos");
+    expect(certificateEmail({ ...pro, booklet }).html).toContain("account for photos from the day");
+  });
+});
+
 describe("drawing for the browser", () => {
   it("draws every letter as a shape, so nothing waits on a font", () => {
     const c = { ...one([P("attendance")]), name: "Dr Andrew Prayle", serial: "IL26-ATT-K7MQ-2XRPH" };

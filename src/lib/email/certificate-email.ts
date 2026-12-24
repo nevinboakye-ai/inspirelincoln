@@ -48,6 +48,11 @@ export interface CertEmailInput {
    * need signing in.
    */
   login?: LoginDetails | "sample" | null;
+  /**
+   * The post-conference booklet's public page, once it's switched on: the
+   * email then announces the booklet as well and shows them the way to it.
+   */
+  booklet?: string | null;
 }
 
 /** Speakers, workshop leads and judges: their certificate is attached, with login details. */
@@ -180,6 +185,10 @@ export function certificateEmail(input: CertEmailInput) {
   const login = input.attached ? (input.login ?? null) : null;
   const hub = `${siteUrl}/portal/certificates`;
   const site = siteUrl.replace(/^https?:\/\//, "");
+  const booklet = input.booklet?.trim() || null;
+  const bookletShort = booklet?.replace(/^https?:\/\//, "") ?? "";
+  // What signing in gives them: the booklet is open to everyone once it's out.
+  const forSignIn = `${booklet ? "" : "the post-conference booklet, "}photos from the day, the conference feedback form and your certificate in 3D`;
 
   // Thank them for the two parts of their day that mean most (attendance
   // goes without saying once they presented, spoke or judged).
@@ -216,14 +225,19 @@ export function certificateEmail(input: CertEmailInput) {
     input.attached
       ? `Your certificate is attached to this email as a PDF, ready to print or keep.${several ? " It names every part you played on the day." : ""} ${signed}`
       : `Your certificate is now live in My Hub and ready to download.${several ? " It names every part you played on the day." : ""} ${signed}`,
+    ...(booklet
+      ? [
+          `The <strong>INSPIRE ${ed.year} post-conference booklet</strong> is out too. It brings the whole day together in one place: the abstracts, the prize winners and the highlights. You can read it online at <a href="${booklet}" style="color:#1a3154;font-weight:600;">${escapeHtml(bookletShort)}</a>, turning its pages like a printed copy. It's open to everyone, with no need to sign in, so please share it with friends and colleagues.`,
+        ]
+      : []),
     ...(login
       ? [
           // Only someone whose account was made for this email is told it was set up for them.
           login !== "sample" && login.kind === "existing"
-            ? `You can also log in to your INSPIRE Lincoln account for the post-conference booklet, photos from the day, the conference feedback form and your certificate in 3D. As a reminder, your login details are below: the email address this was sent to, and the password you chose.`
+            ? `You can also log in to your INSPIRE Lincoln account for ${forSignIn}. As a reminder, your login details are below: the email address this was sent to, and the password you chose.`
             : login !== "sample" && !login.isNew
-              ? `You can also log in to your INSPIRE Lincoln account for the post-conference booklet, photos from the day, the conference feedback form and your certificate in 3D. Your login details are below. As you hadn't chosen your own password yet, there's a new temporary one, and you'll be asked to choose your own when you log in.`
-              : `We've also set up an INSPIRE Lincoln account for you, with the details below. Sign in for the post-conference booklet, photos from the day, the conference feedback form and your certificate in 3D. You'll be asked to choose your own password the first time.`,
+              ? `You can also log in to your INSPIRE Lincoln account for ${forSignIn}. Your login details are below. As you hadn't chosen your own password yet, there's a new temporary one, and you'll be asked to choose your own when you log in.`
+              : `We've also set up an INSPIRE Lincoln account for you, with the details below. Sign in for ${forSignIn}. You'll be asked to choose your own password the first time.`,
         ]
       : []),
   ];
@@ -235,6 +249,14 @@ export function certificateEmail(input: CertEmailInput) {
       detail:
         [w.title ? `“${w.title}”` : null, ...workshops.map((t) => `“${t}”`), input.cert.serial ? `Certificate no. ${input.cert.serial}` : null].filter(Boolean).join(" · ") || undefined,
     },
+    ...(booklet
+      ? [
+          {
+            title: `Post-conference booklet: out now`,
+            detail: `Open to everyone at ${bookletShort}. ${input.attached && !login ? "No sign-in needed." : "No sign-in needed: your certificate stays private in My Hub."}`,
+          },
+        ]
+      : []),
   ];
 
   const verifyUrl = input.cert.serial ? `${siteUrl}/verify/${input.cert.serial}` : `${siteUrl}/verify`;
@@ -270,8 +292,8 @@ export function certificateEmail(input: CertEmailInput) {
 
   const e = renderEmail({
     siteUrl,
-    preheader: input.attached ? `Your certificate from INSPIRE ${ed.year} is attached, ready to print and share.` : `Your certificate from INSPIRE ${ed.year} is ready to download, print and share.`,
-    eyebrow: `INSPIRE ${ed.year} · Certificates`,
+    preheader: `${input.attached ? `Your certificate from INSPIRE ${ed.year} is attached, ready to print and share.` : `Your certificate from INSPIRE ${ed.year} is ready to download, print and share.`}${booklet ? " The post-conference booklet is out too." : ""}`,
+    eyebrow: booklet ? `INSPIRE ${ed.year} · Certificates & booklet` : `INSPIRE ${ed.year} · Certificates`,
     heading: lead === "award" ? "Congratulations, and thank you" : input.firstName?.trim() ? `Thank you, ${input.firstName.trim()}` : "Thank you",
     paragraphs,
     checklist,
@@ -293,6 +315,12 @@ export function certificateEmail(input: CertEmailInput) {
           : undefined,
     cta: login ? { label: "Log in to My Hub", url: `${siteUrl}/login` } : input.attached ? { label: "See it on the check page", url: verifyUrl } : { label: "Download your certificate", url: hub },
     notes: [{ title: "Make the most of it", body: `<ul style="margin:0;padding-left:18px;">${tips.map((t) => `<li style="margin:0 0 6px;">${t}</li>`).join("")}</ul>` }],
+    callout: booklet
+      ? {
+          title: "Out now: the post-conference booklet",
+          body: `<p style="margin:0 0 10px;">Flick through it page by page, or pick it up and turn it round in 3D. It works on your phone too.</p> <a href="${booklet}" style="display:inline-block;padding:10px 18px;background:#1a3154;border-radius:3px;color:#f6f3ec;font-weight:600;text-decoration:none;">Read the booklet</a>`,
+        }
+      : undefined,
     closing,
     footnote: login && login !== "sample" && login.kind === "temporary"
       ? `Keep this email private. The temporary password only works until you choose your own, which you'll be asked to do when you first log in.`
@@ -301,6 +329,14 @@ export function certificateEmail(input: CertEmailInput) {
       : `You're getting this because you took part in INSPIRE ${ed.year}. Sign in with the email address this was sent to.`,
   });
   const committee = certs.find((c) => c.kind === "committee");
-  const subject = rec.email || rec.text ? `With thanks from INSPIRE ${ed.year}: your Certificate of Recognition` : lead === "committee" && committee && !isExec(committee.detail) ? `Thank you for your contribution to INSPIRE ${ed.year}: your certificate is ready` : SUBJECT[lead](ed.year);
+  const base = rec.email || rec.text ? `With thanks from INSPIRE ${ed.year}: your Certificate of Recognition` : lead === "committee" && committee && !isExec(committee.detail) ? `Thank you for your contribution to INSPIRE ${ed.year}: your certificate is ready` : SUBJECT[lead](ed.year);
+  // With the booklet out, the subject says both are ready.
+  const subject = !booklet
+    ? base
+    : lead === "attendance" && !(rec.email || rec.text)
+      ? `Your INSPIRE ${ed.year} certificate and post-conference booklet are ready`
+      : base.endsWith("your certificate is ready")
+        ? base.replace(/your certificate is ready$/, "your certificate and the booklet are ready")
+        : `${base}, and the conference booklet`;
   return { subject, lead, ...e };
 }
