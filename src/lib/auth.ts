@@ -6,6 +6,7 @@ import { after } from "next/server";
 import { createClient, createSessionClient, getViewAs } from "@/lib/supabase/server";
 import type { AccountStatus, AccountType, UserRole } from "@/lib/types";
 import { accessFor, accessFromCaps, effectiveRole, type Access, type Capability } from "@/lib/accounts";
+import { actingAs } from "@/lib/acting-as";
 
 export interface Profile {
   id: string;
@@ -72,12 +73,39 @@ async function verifiedUser(db: NonNullable<Awaited<ReturnType<typeof createClie
   };
 }
 
+type Db = NonNullable<Awaited<ReturnType<typeof createClient>>>;
+
 /** The verified current user (from a verified access token, never the unverified session) and profile. */
-export const getCurrentUser = cache(async () => {
+const sessionUser = cache(async () => {
   const db = await createClient();
   if (!db) return null;
   const user = await verifiedUser(db);
   if (!user) return null;
+  const current = await loadCurrent(db, user);
+  if (!current) return null;
+  // Note when they were last active (the database only writes every five
+  // minutes). Never while the site owner is viewing as someone else.
+  after(async () => {
+    try {
+      if (await getViewAs()) return;
+      await (await createSessionClient())?.rpc("touch_last_seen");
+    } catch {}
+  });
+  return current;
+});
+
+/**
+ * The signed-in person and their profile. While a scheduled email is being
+ * sent, it's the person who scheduled it (see src/lib/acting-as.ts).
+ */
+export async function getCurrentUser() {
+  const acting = actingAs.getStore();
+  if (acting) return acting.current as Awaited<ReturnType<typeof sessionUser>>;
+  return sessionUser();
+}
+
+/** Someone's profile and access, read through their own database client. */
+export async function loadCurrent(db: Db, user: SessionUser) {
   const [{ data: p }, caps] = await Promise.all([
     db.from("profiles").select("*").eq("id", user.id).maybeSingle(),
     db.rpc("my_access"),
@@ -129,16 +157,8 @@ export const getCurrentUser = cache(async () => {
     siteRole: base.role,
     access,
   };
-  // Note when they were last active (the database only writes every five
-  // minutes). Never while the site owner is viewing as someone else.
-  after(async () => {
-    try {
-      if (await getViewAs()) return;
-      await (await createSessionClient())?.rpc("touch_last_seen");
-    } catch {}
-  });
   return { user, profile, db };
-});
+}
 
 export async function requireUser(next = "/portal") {
   const current = await getCurrentUser();

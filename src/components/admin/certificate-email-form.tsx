@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useEffect, useMemo, useState } from "react";
-import { Award, Eye, KeyRound, Loader2, Lock, Paperclip, Send, X } from "lucide-react";
+import { Award, Eye, KeyRound, Loader2, Lock, Paperclip, X } from "lucide-react";
 import { listCertificateRecipients, previewCertificateEmail, sendCertificateEmails, type CertEmailRow } from "@/app/admin/certificate-email-actions";
 import type { ActionResult } from "@/app/portal/actions";
 import { ResultBanner } from "@/components/portal/profile-forms";
@@ -10,6 +10,7 @@ import { submitWithoutReset } from "@/lib/use-action-form";
 import { CERT_EMAIL_LEADS, type CertEmailLead } from "@/lib/email/certificate-email";
 import { CERT_KIND_LABEL, type CertKind } from "@/lib/certificates/kinds";
 import { cn } from "@/lib/cn";
+import { SendButtons } from "./send-buttons";
 import { btn } from "./ui";
 
 const LEAD_LABEL = Object.fromEntries(CERT_EMAIL_LEADS.map((l) => [l.id, l.label])) as Record<CertEmailLead, string>;
@@ -257,26 +258,25 @@ export function CertificateEmailForm() {
         )}
       </section>
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-navy/10 pt-5">
-        <button name="intent" value="test" disabled={pending || !all.length} className={btn.secondary}>
-          Send me a test{lead ? ` (${LEAD_LABEL[lead].toLowerCase()})` : ""}
-        </button>
-        {confirming ? (
-          <>
-            <button name="intent" value="send" disabled={pending || !sending.length || !released} className={btn.primary}>
-              {pending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Send aria-hidden className="size-4" />} Yes, send to {sending.length} {sending.length === 1 ? "person" : "people"}
+      <div className="border-t border-navy/10 pt-5">
+        <SendButtons
+          test={
+            <button name="intent" value="test" disabled={pending || !all.length} className={btn.secondary}>
+              Send me a test{lead ? ` (${LEAD_LABEL[lead].toLowerCase()})` : ""}
             </button>
-            <button type="button" onClick={() => setConfirming(false)} className="min-h-11 px-3 text-sm font-medium text-slate-700">
-              Cancel
-            </button>
-          </>
-        ) : (
-          <button type="button" onClick={() => setConfirming(true)} disabled={pending || !sending.length || !released} className={btn.primary}>
-            <Send aria-hidden className="size-4" /> Send to {sending.length} {sending.length === 1 ? "person" : "people"}
-          </button>
-        )}
+          }
+          pending={pending}
+          disabled={!sending.length}
+          sendDisabled={!released}
+          confirming={confirming}
+          setConfirming={setConfirming}
+          sendLabel={`Send to ${sending.length} ${sending.length === 1 ? "person" : "people"}`}
+          confirmLabel={`Yes, send to ${sending.length} ${sending.length === 1 ? "person" : "people"}`}
+          scheduleLabel={`Schedule for ${sending.length} ${sending.length === 1 ? "person" : "people"}`}
+          confirmNote="Emails can't be recalled. Each person gets their own email; nobody sees anyone else's address."
+          state={state}
+        />
       </div>
-      {confirming && <p className="text-sm text-slate-700">Emails can&apos;t be recalled. Each person gets their own email; nobody sees anyone else&apos;s address.</p>}
     </form>
   );
 }

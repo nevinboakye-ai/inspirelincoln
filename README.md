@@ -181,6 +181,7 @@ Other commands: `npm run build`, `npm start`, `npm run lint`, `npm run typecheck
 | Spaceship | DNS for inspirelincoln.uk | Yes | DNS records only |
 | Resend | Sign-up and password emails (via Supabase SMTP), account decisions, feedback, group emails, contact form | Strongly recommended | `RESEND_API_KEY`, `EMAIL_FROM`, `CONTACT_TO_EMAIL` in Vercel; SMTP in Supabase |
 | Unread message emails | Calls `/api/cron/message-emails` every 15 minutes from GitHub Actions, so people hear about messages left unread for 24 hours even when the site is quiet (busy page traffic runs the same check without it) | Recommended | The same random value as `CRON_SECRET` in Vercel and as a GitHub repository secret |
+| Scheduled emails | Calls `/api/cron/scheduled-emails` every 5 minutes from GitHub Actions to send emails scheduled under *Group email*. While anyone is using the site it also checks every minute, so emails go close to their time when GitHub runs late | Needed to schedule emails | The same `CRON_SECRET` in Vercel and as a GitHub repository secret, plus `SUPABASE_SERVICE_ROLE_KEY` in Vercel |
 | Privacy notice | Shows where Supabase stores data | Recommended | `NEXT_PUBLIC_DATA_REGION` in Vercel, e.g. `London (eu-west-2)` |
 | External registration platform | Ticketing, if used | Optional | Paste the link in Admin → Conference settings |
 
@@ -199,6 +200,15 @@ Never commit secrets or paste the service role key anywhere public.
 - **Group emails (president and vice president):** under *Group email*, pick account types and
   statuses, choose "Conference update" or "News or promotion" (promotional emails only go to people
   who opted in, as the law requires), count recipients, send yourself a test, then send.
+- **Scheduling emails:** every email under *Group email* (group emails, an email to one person,
+  deadline reminders and the certificates email) can be scheduled instead of sent: press
+  *Schedule for later*, pick a date and time (UK time), then *Schedule*. It goes within a few minutes
+  of that time, exactly as if you had pressed Send then and signed by you: who gets it is worked
+  out again when it goes, so people who join a group in the meantime get it too and anyone you
+  unticked still doesn't. Under *Scheduled emails* you can preview each person's own email, change
+  the time or wording, send yourself a test, send it now or cancel it, and see what happened to
+  recent ones. Setup file: `supabase/migrations/20270103000000_scheduled_emails.sql`. Needs
+  `SUPABASE_SERVICE_ROLE_KEY` and `CRON_SECRET` (see below).
 - **Programme:** set start/end times in settings to enable the precise countdown and calendar
   files. Add times, rooms and speakers to sessions as they are confirmed; untimed sessions are
   labelled provisional.

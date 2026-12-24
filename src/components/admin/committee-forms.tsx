@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { Loader2, Send } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { giveFeedback, previewRecipients, resetEmailTemplate, reviewAccount, saveEmailTemplate, sendBroadcast, sendDirectEmail, type BroadcastResult, type RecipientRow } from "@/app/admin/committee-actions";
 import { Badge } from "@/components/ui/badge";
 import type { ActionResult } from "@/app/portal/actions";
@@ -14,6 +14,7 @@ import { cn } from "@/lib/cn";
 import { btn } from "./ui";
 import { EMAIL_PRESETS, NOT_ACCEPTED_GROUPS, NOT_ACCEPTED_LABEL, PLACEHOLDER_HELP, type EmailPreset, type NotAcceptedGroup } from "@/lib/email/presets";
 import { useToast } from "@/components/ui/toast";
+import { SendButtons } from "./send-buttons";
 
 const small = "min-h-11 rounded-[3px] border border-navy/15 bg-white px-3 text-sm";
 
@@ -395,22 +396,18 @@ export function BroadcastForm({
           }}
         />
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        <button name="intent" value="test" disabled={pending} className={btn.secondary}>Send me a test</button>
-        {confirming ? (
-          <>
-            <button name="intent" value="send" disabled={pending || !sending.length} className={btn.primary}>
-              {pending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Send aria-hidden className="size-4" />} Yes, send to {sending.length} {sending.length === 1 ? "person" : "people"}
-            </button>
-            <button type="button" onClick={() => setConfirming(false)} className="min-h-11 px-3 text-sm font-medium text-slate-700">Cancel</button>
-          </>
-        ) : (
-          <button type="button" onClick={() => setConfirming(true)} disabled={pending || !sending.length} className={btn.primary}>
-            <Send aria-hidden className="size-4" /> Send to {sending.length} {sending.length === 1 ? "person" : "people"}
-          </button>
-        )}
-      </div>
-      {confirming && <p className="text-sm text-slate-700">Emails can&apos;t be recalled once sent. Check the list of recipients above first.</p>}
+      <SendButtons
+        test={<button name="intent" value="test" disabled={pending} className={btn.secondary}>Send me a test</button>}
+        pending={pending}
+        disabled={!sending.length}
+        confirming={confirming}
+        setConfirming={setConfirming}
+        sendLabel={`Send to ${sending.length} ${sending.length === 1 ? "person" : "people"}`}
+        confirmLabel={`Yes, send to ${sending.length} ${sending.length === 1 ? "person" : "people"}`}
+        scheduleLabel={`Schedule for ${sending.length} ${sending.length === 1 ? "person" : "people"}`}
+        confirmNote="Emails can't be recalled once sent. Check the list of recipients above first."
+        state={state}
+      />
     </form>
   );
 }
@@ -597,21 +594,17 @@ export function DirectEmailForm({
         <textarea id="direct-body" name="body" rows={body.length > 400 ? 16 : 6} maxLength={10000} value={body} onChange={(e) => setBody(e.target.value)} className={inputClass} />
       </Field>
       <LoginToggle checked={includeLogin} onChange={setIncludeLogin} />
-      <div className="flex flex-wrap items-center gap-2">
-        <button name="intent" value="test" disabled={pending} className={btn.secondary}>Send me a test</button>
-        {confirming ? (
-          <>
-            <button name="intent" value="send" disabled={pending || !to} className={btn.primary}>
-              {pending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Send aria-hidden className="size-4" />} Yes, send to {to?.full_name?.split(" ")[0] || "them"}
-            </button>
-            <button type="button" onClick={() => setConfirming(false)} className="min-h-11 px-3 text-sm font-medium text-slate-700">Cancel</button>
-          </>
-        ) : (
-          <button type="button" onClick={() => setConfirming(true)} disabled={pending || !to} className={btn.primary}>
-            <Send aria-hidden className="size-4" /> Send
-          </button>
-        )}
-      </div>
+      <SendButtons
+        test={<button name="intent" value="test" disabled={pending} className={btn.secondary}>Send me a test</button>}
+        pending={pending}
+        disabled={!to}
+        confirming={confirming}
+        setConfirming={setConfirming}
+        sendLabel="Send"
+        confirmLabel={`Yes, send to ${to?.full_name?.split(" ")[0] || "them"}`}
+        scheduleLabel={`Schedule for ${to?.full_name?.split(" ")[0] || "them"}`}
+        state={state}
+      />
     </form>
   );
 }

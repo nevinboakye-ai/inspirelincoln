@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAccess } from "@/lib/auth";
-import { ACCOUNT_TYPES, canApprove, rolesOf, splitRoles } from "@/lib/accounts";
+import { ACCOUNT_STATUS_LABEL, ACCOUNT_TYPE_LABEL, ACCOUNT_TYPES, canApprove, rolesOf, splitRoles } from "@/lib/accounts";
 import { sendBatch, sendEmail } from "@/lib/email/resend";
 import { accountDecisionEmail, feedbackEmail, oralSlotEmail } from "@/lib/email/messages";
 import { escapeHtml, renderEmail } from "@/lib/email/template";
@@ -11,6 +11,7 @@ import { SITE_URL } from "@/lib/site";
 import { EMAIL_PRESETS, NOT_ACCEPTED_GROUPS, NOT_ACCEPTED_LABEL, fillPlaceholders, type NotAcceptedGroup } from "@/lib/email/presets";
 import { loginDetailsAvailable, prepareLogins, type LoginDetails } from "@/lib/accounts/login-details";
 import { serviceClient } from "@/lib/view-as";
+import { saveScheduled } from "@/lib/email/scheduled";
 import type { AccountStatus, AccountType, SubmissionKind } from "@/lib/types";
 import type { ActionResult } from "@/app/portal/actions";
 
@@ -95,7 +96,7 @@ const broadcastSchema = z.object({
   statuses: z.array(z.enum(["pending", "approved", "waitlisted", "declined"])),
   includeSelected: z.boolean(),
   includeLogin: z.boolean(),
-  intent: z.enum(["preview", "test", "send"]),
+  intent: z.enum(["preview", "test", "send", "schedule"]),
 });
 
 export type BroadcastResult = (ActionResult & { count?: number }) | null;
@@ -283,10 +284,20 @@ function buildEmail(o: {
   return { subject, ...rendered };
 }
 
-/** Group email to chosen account types, optionally including selected delegates who haven't joined yet. */
-export async function sendBroadcast(_: BroadcastResult, form: FormData): Promise<BroadcastResult> {
-  const { db, user, profile } = await requireAccess("send_email", "/admin/email");
-  const parsed = broadcastSchema.safeParse({
+/** Who a group email goes to, in words, for the list of scheduled emails. */
+function groupAudience(v: { purpose: "service" | "marketing"; types: AccountType[]; notAccepted: NotAcceptedGroup[]; statuses: AccountStatus[]; includeLogin: boolean }, withSelected: boolean, unticked: number) {
+  const groups = [...v.types.map((t) => ACCOUNT_TYPE_LABEL[t]), ...v.notAccepted.map((g) => NOT_ACCEPTED_LABEL[g].label)];
+  return [
+    `${v.purpose === "marketing" ? "News" : "Conference update"} to ${groups.join(", ")}`,
+    v.statuses.length ? `${v.statuses.map((x) => ACCOUNT_STATUS_LABEL[x].label.toLowerCase()).join(" or ")} accounts` : null,
+    withSelected ? "and people not yet signed up" : null,
+    unticked ? `${unticked} unticked` : null,
+    v.includeLogin && v.purpose === "service" ? "with login details" : null,
+  ].filter(Boolean).join(" · ");
+}
+
+const parseBroadcast = (form: FormData) =>
+  broadcastSchema.safeParse({
     subject: form.get("subject"),
     body: form.get("body"),
     purpose: form.get("purpose"),
@@ -297,6 +308,83 @@ export async function sendBroadcast(_: BroadcastResult, form: FormData): Promise
     includeLogin: form.get("includeLogin") === "on",
     intent: form.get("intent"),
   });
+
+/** One person a scheduled email would go to, for its preview list. */
+export type ScheduledRecipient = { email: string; name: string; detail: string };
+type PreviewResult = { ok: true; subject: string; html: string } | { ok: false; error: string };
+
+/**
+ * Who a scheduled group email or email to one person would go to if it went
+ * now, worked out exactly as sending does (so unticked people are left out).
+ */
+export async function scheduledGroupRecipients(kind: "group" | "direct", fields: [string, string][]): Promise<{ ok: true; people: ScheduledRecipient[] } | { ok: false; error: string }> {
+  const { db } = await requireAccess("send_email", "/admin/email");
+  const form = formFromFields(fields);
+  if (kind === "direct") {
+    const to = String(form.get("to") ?? "").toLowerCase();
+    const { data } = await db.rpc("email_directory");
+    const person = ((data ?? []) as { email: string; full_name: string | null; detail: string; joined: boolean }[]).find((p) => p.email === to);
+    if (!person) return { ok: false, error: "They're no longer on the list of people you can email, so it won't send." };
+    return { ok: true, people: [{ email: person.email, name: person.full_name || person.email, detail: [person.detail, person.joined ? null : "not signed up yet"].filter(Boolean).join(" · ") }] };
+  }
+  const parsed = parseBroadcast(formFromFields(fields, "send"));
+  if (!parsed.success) return { ok: false, error: "This email has a problem. Edit it to see what." };
+  const v = parsed.data;
+  const found = await resolveRecipients(db, v);
+  if (!found.ok) return { ok: false, error: "Could not load the recipients." };
+  const excluded = new Set(form.getAll("exclude").map((e) => String(e).toLowerCase()));
+  return {
+    ok: true,
+    people: found.people
+      .filter((r) => !excluded.has(r.email))
+      .map((r) => ({
+        email: r.email,
+        name: r.full_name || r.email,
+        detail: [r.not_accepted ? NOT_ACCEPTED_LABEL[r.not_accepted].label : ACCOUNT_TYPE_LABEL[r.account_type], r.institution, r.joined ? null : "not signed up yet"].filter(Boolean).join(" · "),
+      })),
+  };
+}
+
+/** One person's copy of a scheduled group email or email to one person, exactly as they'd get it (login details as a sample). */
+export async function previewScheduledGroupEmail(kind: "group" | "direct", fields: [string, string][], email: string): Promise<PreviewResult> {
+  const { db, profile } = await requireAccess("send_email", "/admin/email");
+  const form = formFromFields(fields, "send");
+  const sender = senderLine(profile);
+  const target = email.toLowerCase();
+  if (kind === "direct") {
+    const v = directSchema.safeParse({ ...Object.fromEntries(form), includeLogin: form.get("includeLogin") === "on" });
+    if (!v.success) return { ok: false, error: "This email has a problem. Edit it to see what." };
+    const { data } = await db.rpc("email_directory");
+    const person = ((data ?? []) as { email: string; full_name: string | null; joined: boolean }[]).find((p) => p.email === v.data.to);
+    if (!person) return { ok: false, error: "They're no longer on the list of people you can email." };
+    const title = (await titlesFor(db, [person.email])).get(person.email);
+    const e = buildEmail({ subject: v.data.subject, body: v.data.body, purpose: "direct", sender, name: person.full_name, joined: person.joined, title, login: v.data.includeLogin ? "sample" : null });
+    return { ok: true, subject: e.subject, html: e.html };
+  }
+  const parsed = parseBroadcast(form);
+  if (!parsed.success) return { ok: false, error: "This email has a problem. Edit it to see what." };
+  const v = parsed.data;
+  const found = await resolveRecipients(db, v);
+  if (!found.ok) return { ok: false, error: "Could not load the recipients." };
+  const r = found.people.find((p) => p.email === target);
+  if (!r) return { ok: false, error: "They're no longer in the groups this goes to." };
+  const title = r.abstract_title ?? (await titlesFor(db, [r.email])).get(r.email);
+  const withLogin = v.includeLogin && v.purpose === "service" && !r.no_account;
+  const e = buildEmail({ ...v, sender, name: r.full_name, joined: r.joined || withLogin, title, login: withLogin ? "sample" : null, noAccount: r.no_account });
+  return { ok: true, subject: e.subject, html: e.html };
+}
+
+function formFromFields(fields: [string, string][], intent?: string) {
+  const fd = new FormData();
+  for (const [k, v] of Array.isArray(fields) ? fields : []) if (typeof k === "string" && typeof v === "string") fd.append(k, v);
+  if (intent) fd.set("intent", intent);
+  return fd;
+}
+
+/** Group email to chosen account types, optionally including selected delegates who haven't joined yet. */
+export async function sendBroadcast(_: BroadcastResult, form: FormData): Promise<BroadcastResult> {
+  const { db, user, profile } = await requireAccess("send_email", "/admin/email");
+  const parsed = parseBroadcast(form);
   if (!parsed.success) {
     const fe: Record<string, string> = {};
     for (const i of parsed.error.issues) fe[String(i.path[0])] ??= i.message;
@@ -333,6 +421,14 @@ export async function sendBroadcast(_: BroadcastResult, form: FormData): Promise
   }
 
   if (!recipients.length) return { ok: false, error: found.people.length ? "Everyone in those groups has been unticked." : "Nobody matches those groups." };
+  if (v.intent === "schedule")
+    return saveScheduled({ db, user, profile }, form, {
+      kind: "group",
+      subject: v.subject,
+      audience: groupAudience(v, withSelected, found.people.length - recipients.length),
+      count: recipients.length,
+      sender,
+    });
   const titles = await titlesFor(db, recipients.map((r) => r.email));
   // For "Presentation not accepted", {title} is the abstract they submitted.
   for (const r of recipients) if (r.abstract_title) titles.set(r.email, r.abstract_title);
@@ -368,7 +464,7 @@ const directSchema = z.object({
   subject: z.string().trim().min(3, "Write a subject.").max(160),
   body: z.string().trim().min(10, "Write your message.").max(10000),
   includeLogin: z.boolean(),
-  intent: z.enum(["test", "send"]),
+  intent: z.enum(["test", "send", "schedule"]),
 });
 
 /** Email one delegate. Only people with an account or on the selected list can be chosen. */
@@ -394,6 +490,14 @@ export async function sendDirectEmail(_: ActionResult, form: FormData): Promise<
     const ok = await sendEmail({ to: user.email!, ...e, subject: `[Test] ${e.subject}` });
     return ok ? { ok: true, message: `A test has been sent to ${user.email}.` } : { ok: false, error: "Email isn't set up yet. Add the Resend settings in Vercel first." };
   }
+  if (v.intent === "schedule")
+    return saveScheduled({ db, user, profile }, form, {
+      kind: "direct",
+      subject: v.subject,
+      audience: `To ${person.full_name ? `${person.full_name} (${person.email})` : person.email}${v.includeLogin ? " · with login details" : ""}`,
+      count: 1,
+      sender,
+    });
   const logins = v.includeLogin ? await prepareLogins([{ email: person.email, joined: person.joined, account_type: (person as { account_type?: AccountType }).account_type }]) : null;
   if (v.includeLogin && !logins) return { ok: false, error: "Could not prepare login details. Check SUPABASE_SERVICE_ROLE_KEY in Vercel." };
   const login = logins?.get(person.email) ?? null;

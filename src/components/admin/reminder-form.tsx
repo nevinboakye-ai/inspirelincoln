@@ -1,9 +1,10 @@
 "use client";
 import { useActionState, useEffect, useMemo, useState } from "react";
-import { CalendarClock, Eye, Loader2, Send, X } from "lucide-react";
+import { CalendarClock, Eye, Loader2, X } from "lucide-react";
 import { listReminderRecipients, previewReminder, sendReminders, type ReminderRow } from "@/app/admin/reminder-actions";
 import type { ActionResult } from "@/app/portal/actions";
 import { ResultBanner } from "@/components/portal/profile-forms";
+import { SendButtons } from "./send-buttons";
 import { Field, inputClass } from "@/components/forms/field";
 import { Badge } from "@/components/ui/badge";
 import { submitWithoutReset } from "@/lib/use-action-form";
@@ -123,7 +124,7 @@ export function ReminderForm() {
         <p className="flex items-center gap-2 text-sm font-semibold text-ink">
           <CalendarClock aria-hidden className="size-4 text-gold-700" /> Deadline
         </p>
-        <div className="mt-3 grid grid-cols-[1.4fr_1fr] gap-3 sm:max-w-md">
+        <div className="mt-3 grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-3 sm:max-w-md">
           <label className="block text-sm">
             <span className="mb-1 block text-slate-700">Date</span>
             <input type="date" name="date" required value={date} onChange={(e) => setDate(e.target.value)} className={cn(inputClass, "py-2.5")} aria-invalid={Boolean(state?.fieldErrors?.date)} />
@@ -235,26 +236,20 @@ export function ReminderForm() {
         </button>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-navy/10 pt-5">
-        <button name="intent" value="test" disabled={pending || !date} className={btn.secondary}>Send me a test</button>
-        {confirming ? (
-          <>
-            <button name="intent" value="send" disabled={pending || !sending.length || !date} className={btn.primary}>
-              {pending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Send aria-hidden className="size-4" />} Yes, send to {sending.length} {sending.length === 1 ? "person" : "people"}
-            </button>
-            <button type="button" onClick={() => setConfirming(false)} className="min-h-11 px-3 text-sm font-medium text-slate-700">Cancel</button>
-          </>
-        ) : (
-          <button type="button" onClick={() => setConfirming(true)} disabled={pending || !sending.length || !date} className={btn.primary}>
-            <Send aria-hidden className="size-4" /> Send to {sending.length} {sending.length === 1 ? "person" : "people"}
-          </button>
-        )}
+      <div className="border-t border-navy/10 pt-5">
+        <SendButtons
+          test={<button name="intent" value="test" disabled={pending || !date} className={btn.secondary}>Send me a test</button>}
+          pending={pending}
+          disabled={!sending.length || !date}
+          confirming={confirming}
+          setConfirming={setConfirming}
+          sendLabel={`Send to ${sending.length} ${sending.length === 1 ? "person" : "people"}`}
+          confirmLabel={`Yes, send to ${sending.length} ${sending.length === 1 ? "person" : "people"}`}
+          scheduleLabel={`Schedule for ${sending.length} ${sending.length === 1 ? "person" : "people"}`}
+          confirmNote="Emails can't be recalled. Anyone who hasn't signed in gets their login details, with a new temporary password if they haven't chosen their own, and people on the selected list without an account get one."
+          state={state}
+        />
       </div>
-      {confirming && (
-        <p className="text-sm text-slate-700">
-          Emails can&apos;t be recalled. Anyone who hasn&apos;t signed in gets their login details, with a new temporary password if they haven&apos;t chosen their own, and people on the selected list without an account get one.
-        </p>
-      )}
     </form>
   );
 }
