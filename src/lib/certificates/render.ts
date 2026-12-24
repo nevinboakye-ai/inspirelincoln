@@ -693,4 +693,4 @@ const conferenceNameFor = (ed: CertEdition) => `INSPIRE Lincoln ${ed.year} Natio
  * measured with the certificate's own fonts and, inside drawing() with fonts
  * "outline", every letter a shape.
  */
-export const svgText = { measure, baseline, text, drawing, glyphDefs: () => glyphDefs(), esc };
+export const svgText = { measure, baseline, text, alongPath, drawing, glyphDefs: () => glyphDefs(), esc };

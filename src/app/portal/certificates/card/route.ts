@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 /** Bump when the card's drawing changes, so browsers fetch it again. */
-const CARD_VERSION = "2026-12-v1";
+const CARD_VERSION = "2026-12-v2";
 
 const PUBLIC = path.join(process.cwd(), "public");
 
@@ -57,16 +57,34 @@ async function loadLogo(src: string | null): Promise<CardImages["uniLogo"]> {
   }
 }
 
-async function images(db: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>["db"], card: DelegateCard): Promise<CardImages> {
+type Db = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>["db"];
+
+/**
+ * Their profile photo's bytes, read through their own access: straight from
+ * storage, or failing that through a short-lived signed link, the same way
+ * the website shows it.
+ */
+async function loadPhoto(db: Db, avatarPath: string | null): Promise<Buffer | null> {
+  if (!avatarPath) return null;
+  try {
+    const { data } = await db.storage.from("avatars").download(avatarPath);
+    if (data) return Buffer.from(await data.arrayBuffer());
+  } catch {}
+  try {
+    const { data } = await db.storage.from("avatars").createSignedUrl(avatarPath, 60);
+    if (!data?.signedUrl) return null;
+    const res = await fetch(data.signedUrl, { signal: AbortSignal.timeout(5000) });
+    return res.ok ? Buffer.from(await res.arrayBuffer()) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function images(db: Db, card: DelegateCard): Promise<CardImages> {
   const [white, navy, photo, uniLogo] = await Promise.all([
     fs.readFile(path.join(PUBLIC, "brand", "conference-mark-white.png")),
     fs.readFile(path.join(PUBLIC, "brand", "conference-mark-navy.png")),
-    card.avatarPath
-      ? db.storage
-          .from("avatars")
-          .download(card.avatarPath)
-          .then(async ({ data }) => (data ? Buffer.from(await data.arrayBuffer()) : null), () => null)
-      : null,
+    loadPhoto(db, card.avatarPath),
     loadLogo(card.uniLogo),
   ]);
   const photoType = photo ? typeOf(photo) : null;
@@ -80,22 +98,32 @@ async function images(db: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>
 
 /**
  * The signed-in person's own Delegate Card as an SVG, ?side=front or back,
- * for saving as a picture or printing from the certificate page. Only ever
- * their own card: there is nothing in the link to change whose it is.
+ * for the 3D view and saved pictures on the certificate page; ?side=photo
+ * gives their photo on its own, from this site, so the browser can paint it
+ * onto the card itself (a picture inside an SVG isn't reliably drawn when
+ * the SVG is copied onto a canvas). Only ever their own card: nothing in
+ * the link chooses whose it is.
  */
 export async function GET(req: NextRequest) {
   const current = await getCurrentUser();
   if (!current) return new NextResponse("Please sign in to see your Delegate Card", { status: 401 });
   const card = await getMyDelegateCard(current);
   if (!card) return new NextResponse("You don't have a Delegate Card", { status: 404 });
-  const side = req.nextUrl.searchParams.get("side") === "back" ? "back" : "front";
+  const asked = req.nextUrl.searchParams.get("side");
+  if (asked === "photo") {
+    const photo = await loadPhoto(current.db, card.avatarPath);
+    const type = photo ? typeOf(photo) : null;
+    if (!photo || !type || type === "image/svg+xml") return new NextResponse("No photo", { status: 404 });
+    return new NextResponse(new Uint8Array(photo), { headers: { "Content-Type": type, "Cache-Control": "private, max-age=300", "X-Robots-Tag": "noindex" } });
+  }
+  const side = asked === "back" ? "back" : "front";
   const etag = `"${createHash("sha256")
     .update(JSON.stringify([CARD_VERSION, side, card]))
     .digest("base64url")
     .slice(0, 24)}"`;
   const headers = { "Cache-Control": "private, no-cache", ETag: etag };
   if (req.headers.get("if-none-match") === etag) return new NextResponse(null, { status: 304, headers });
-  const svg = side === "back" ? renderDelegateCardBack(card) : renderDelegateCardFront(card, await images(current.db, card));
+  const svg = side === "back" ? renderDelegateCardBack(card) : renderDelegateCardFront(card, await images(current.db, card), Boolean(card.avatarPath));
   return new NextResponse(svg, {
     headers: {
       ...headers,

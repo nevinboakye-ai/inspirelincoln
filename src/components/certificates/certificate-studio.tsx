@@ -20,13 +20,14 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import type { Certificate3DHandle, ViewerState } from "./certificate-3d";
+import type { Certificate3DHandle, Shown, ViewerState } from "./certificate-3d";
 import { certificateArtUrl, type ArtSource } from "./load-art";
 import { ZoomPan } from "./zoom-pan";
 import { LinkedInMark } from "@/components/ui/social";
 import {
   CardActions,
   CardStage,
+  type Capture,
   type StudioCard,
 } from "./delegate-card-keepsake";
 
@@ -158,11 +159,19 @@ export function CertificateStudio({
 }) {
   const viewOnly = source === "verify";
   const hasCard = Boolean(card) && !viewOnly;
-  const [view, setView] = useState<"certificate" | "card">(
-    hasCard ? initialView : "certificate",
-  );
-  // With no certificate to show, the card is all there is.
-  const onCard = hasCard && (view === "card" || items.length === 0);
+  const hasCert = items.length > 0;
+  // What's on the stage: the certificate, the card, or both together. At
+  // least one is always on.
+  const [showing, setShowing] = useState<Shown>(() => ({
+    certificate: hasCert && !(hasCard && initialView === "card"),
+    card: hasCard && (initialView === "card" || !hasCert),
+  }));
+  const toggle = (which: keyof Shown) =>
+    setShowing((s) => {
+      const next = { ...s, [which]: !s[which] };
+      return next.certificate || next.card ? next : s;
+    });
+  const cardOnly = hasCard && showing.card && !showing.certificate;
   const [index, setIndex] = useState(0);
   const [mode, setMode] = useState<"3d" | "flat" | null>(null);
   const [state, setState] = useState<ViewerState>("loading");
@@ -232,7 +241,14 @@ export function CertificateStudio({
     } catch {}
   };
 
-  if (!cert && !onCard) return null;
+  if (!cert && !hasCard) return null;
+  // The 3D view as a picture, when it's showing; otherwise the card makes a flat one.
+  const capture: Capture = (s) =>
+    shown === "3d" && state === "ready" && handle.current
+      ? handle.current.snapshot(s)
+      : null;
+  // Zoom and turn: once the 3D view is up, or flat with the certificate.
+  const controlsOn = shown === "3d" ? state === "ready" : !cardOnly;
   const pdf = cert
     ? `/certificates/${encodeURIComponent(cert.serial)}/pdf`
     : "";
@@ -253,62 +269,105 @@ export function CertificateStudio({
             "isolate overflow-hidden bg-midnight text-paper",
             big
               ? "fixed inset-0 z-[80] flex flex-col pb-[env(safe-area-inset-bottom)]"
-              : "relative rounded-2xl shadow-[var(--shadow-soft)]",
+              : "relative flex flex-col rounded-2xl shadow-[var(--shadow-soft)]",
           )}
         >
           <div
             aria-hidden
             className="cert-stage-light absolute inset-0 -z-10"
           />
-          {hasCard && items.length > 0 && !big && (
+          {hasCard && hasCert && (
             <div className="flex justify-center px-3 pt-3 sm:pt-4">
               <div
-                role="tablist"
-                aria-label="What to show"
-                className="inline-flex rounded-full bg-white/10 p-1 ring-1 ring-white/15 backdrop-blur"
+                role="group"
+                aria-label="What's on the stage"
+                className="inline-flex gap-1 rounded-full bg-white/10 p-1 ring-1 ring-white/15 backdrop-blur"
               >
                 {(
                   [
                     ["certificate", "Certificate", FileText],
                     ["card", "Delegate Card", IdCard],
                   ] as const
-                ).map(([v, text, Icon]) => (
-                  <button
-                    key={v}
-                    type="button"
-                    role="tab"
-                    aria-selected={view === v}
-                    onClick={() => setView(v)}
-                    className={cn(
-                      "inline-flex min-h-10 items-center gap-2 rounded-full px-4 font-ui text-sm font-semibold transition-colors",
-                      view === v
-                        ? "bg-paper text-ink shadow-sm"
-                        : "text-paper/75 hover:text-paper",
-                    )}
-                  >
-                    <Icon aria-hidden className="size-4" /> {text}
-                  </button>
-                ))}
+                ).map(([k, text, Icon]) => {
+                  const on = showing[k];
+                  const only =
+                    on && !showing[k === "card" ? "certificate" : "card"];
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      role="switch"
+                      aria-checked={on}
+                      aria-disabled={only || undefined}
+                      title={
+                        only
+                          ? "Turn the other one on first"
+                          : on
+                            ? `Hide the ${text.toLowerCase()}`
+                            : `Show the ${text.toLowerCase()}`
+                      }
+                      onClick={() => toggle(k)}
+                      className={cn(
+                        "inline-flex min-h-10 items-center gap-2 rounded-full pl-2 pr-3.5 font-ui text-sm font-semibold transition-colors sm:pr-4",
+                        on
+                          ? "bg-paper text-ink shadow-sm"
+                          : "text-paper/75 hover:bg-white/10 hover:text-paper",
+                      )}
+                    >
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "grid size-5 place-items-center rounded-full transition-colors",
+                          on ? "bg-navy text-paper" : "ring-1 ring-paper/40",
+                        )}
+                      >
+                        {on ? (
+                          <Check className="size-3" />
+                        ) : (
+                          <Icon className="size-3 opacity-70" />
+                        )}
+                      </span>
+                      {text}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
-          {onCard && card ? (
+          {shown === "flat" && cardOnly && card ? (
             <CardStage card={card} />
           ) : (
             <>
               <div
                 className={cn(
                   "relative w-full",
-                  big ? "min-h-0 flex-1" : "aspect-[4/3] sm:aspect-[16/10]",
+                  big
+                    ? "min-h-0 flex-1"
+                    : cn(
+                        cardOnly
+                          ? "aspect-[4/5] sm:aspect-[16/10]"
+                          : "aspect-[4/3] sm:aspect-[16/10]",
+                        // Beside the panel, fill the stage to its height.
+                        !viewOnly &&
+                          "lg:aspect-auto lg:min-h-[27rem] lg:flex-1",
+                      ),
                 )}
               >
                 {shown === "3d" && (
                   <>
                     <Certificate3D
-                      key={cert.serial}
+                      key={cert?.serial ?? "card"}
                       source={source}
-                      serial={cert.serial}
-                      label={`${cert.label}, number ${cert.serial}`}
+                      serial={cert?.serial ?? null}
+                      card={hasCard}
+                      show={showing}
+                      label={
+                        cardOnly || !cert
+                          ? "Your INSPIRE Delegate Card"
+                          : showing.card
+                            ? `${cert.label}, number ${cert.serial}, with your Delegate Card`
+                            : `${cert.label}, number ${cert.serial}`
+                      }
                       onState={setState}
                       onControls={(c) => (handle.current = c)}
                       onZoom={setZoom}
@@ -318,14 +377,26 @@ export function CertificateStudio({
                         aria-hidden
                         className="pointer-events-none absolute inset-0 grid place-items-center"
                       >
-                        <div className="w-[72%] animate-pulse">
-                          <div className="aspect-[297/210] rounded-[3px] bg-white/10" />
+                        <div
+                          className={cn(
+                            "animate-pulse",
+                            cardOnly ? "h-[62%]" : "w-[72%]",
+                          )}
+                        >
+                          <div
+                            className={cn(
+                              "bg-white/10",
+                              cardOnly
+                                ? "aspect-[5/7.6] h-full rounded-[10px]"
+                                : "aspect-[297/210] rounded-[3px]",
+                            )}
+                          />
                         </div>
                       </div>
                     )}
                   </>
                 )}
-                {shown === "flat" && (
+                {shown === "flat" && cert && (
                   <ZoomPan
                     key={cert.serial}
                     max={MAX_ZOOM}
@@ -333,7 +404,12 @@ export function CertificateStudio({
                     serial={cert.serial}
                     label={`${cert.label}, number ${cert.serial}`}
                     onControls={(c) =>
-                      (handle.current = c && { ...c, flip: () => {} })
+                      (handle.current = c && {
+                        ...c,
+                        flip: () => {},
+                        snapshot: () =>
+                          Promise.reject(new Error("3D isn't showing")),
+                      })
                     }
                     onZoom={setZoom}
                     className="absolute inset-0"
@@ -370,7 +446,7 @@ export function CertificateStudio({
                     </button>
                   ))}
                 </div>
-                {(shown === "flat" || state === "ready") && (
+                {controlsOn && (
                   <>
                     {shown === "3d" && (
                       <>
@@ -442,9 +518,7 @@ export function CertificateStudio({
                   title={big ? "Exit full screen (Esc)" : "Full screen"}
                   className={cn(
                     "inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 font-ui text-xs font-semibold text-paper/85 ring-1 ring-white/15 hover:bg-white/10 sm:px-3",
-                    shown === "flat" || state === "ready"
-                      ? "ml-auto xl:ml-0"
-                      : "ml-auto",
+                    controlsOn ? "ml-auto xl:ml-0" : "ml-auto",
                   )}
                 >
                   {big ? (
@@ -464,14 +538,10 @@ export function CertificateStudio({
         {/* What you can do with it */}
         {!viewOnly && (
           <aside
-            aria-label={
-              onCard ? "Save and print your card" : "Download and share"
-            }
+            aria-label={cardOnly ? "Save your card" : "Download and share"}
             className="flex flex-col gap-3 rounded-2xl border border-navy/10 bg-white p-4 sm:p-5"
           >
-            {onCard && card ? (
-              <CardActions card={card} serial={cert?.serial ?? null} />
-            ) : cert ? (
+            {cert && showing.certificate && (
               <>
                 <div>
                   <p className="font-ui text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-gold-700">
@@ -547,18 +617,34 @@ export function CertificateStudio({
                   {admin ? "Public check page" : "How others can check it"}{" "}
                   <ExternalLink aria-hidden className="size-3.5" />
                 </a>
-                <p className="mt-auto text-xs leading-relaxed text-slate">
+                <p className="text-xs leading-relaxed text-slate">
                   Printed in colour on A4 landscape. Anyone can confirm
                   it&apos;s genuine by entering the number at
                   inspirelincoln.uk/verify.
                 </p>
               </>
-            ) : null}
+            )}
+            {card && hasCard && showing.card && (
+              <div
+                className={cn(
+                  "flex flex-col gap-3",
+                  cert &&
+                    showing.certificate &&
+                    "mt-1 border-t border-navy/10 pt-4",
+                )}
+              >
+                <CardActions
+                  card={card}
+                  serial={cert?.serial ?? null}
+                  capture={capture}
+                />
+              </div>
+            )}
           </aside>
         )}
       </div>
 
-      {items.length > 1 && !onCard && (
+      {items.length > 1 && showing.certificate && (
         <nav
           aria-label="Your certificates"
           className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"

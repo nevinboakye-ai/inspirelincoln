@@ -359,7 +359,7 @@ export async function AfterHome({ db, profile, after, thanks = false }: { db: Su
                       icon={IdCard}
                       tone="tone-navy"
                       title="Your Delegate Card"
-                      body="Turn it round in 3D, save it as a picture or print it."
+                      body="Turn it round in 3D beside your certificate, and save it as a picture."
                       href="/portal/certificates?view=card"
                       badge="Keepsake"
                     />
