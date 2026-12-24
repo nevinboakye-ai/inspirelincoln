@@ -50,14 +50,14 @@ export function photoCredit(p: { credit: string; capturedBy?: string | null; min
 export const COMMENT_MAX = 500;
 
 /**
- * Where the INSPIRE logo goes on a downloaded photo: the bottom-right
- * corner, its width about a fifth of the photo's shorter side, so it reads
- * on a phone screen without getting in the way. Never wider than a third of
- * the photo, and never shrunk below the size where its words stop reading.
+ * Where the Inspire Lincoln 2026 logo goes on a downloaded photo: the
+ * bottom-right corner, its width about a third of the photo's shorter side,
+ * so it reads on a phone screen without getting in the way. Never wider than
+ * the photo can spare, and never shrunk below the size where its words read.
  */
 export function watermarkBox(width: number, height: number, logoWidth: number, logoHeight: number) {
   const short = Math.min(width, height);
-  const w = Math.round(Math.min(width / 3, Math.max(short * 0.2, 160)));
+  const w = Math.round(Math.min(width * 0.45, Math.max(short * 0.32, 220)));
   const h = Math.round((w * logoHeight) / logoWidth);
   const margin = Math.round(Math.max(12, short * 0.03));
   return { x: width - w - margin, y: height - h - margin, width: w, height: h };

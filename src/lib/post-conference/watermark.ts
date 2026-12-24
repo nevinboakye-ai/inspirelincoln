@@ -1,7 +1,7 @@
 import { watermarkBox } from "@/lib/post-conference/photos";
 
-/** The white INSPIRE Lincoln logo, drawn on every downloaded photo. */
-const LOGO = "/brand/conference-logo-white.png";
+/** The white Inspire Lincoln 2026 logo (as in the site header), drawn on every downloaded photo. */
+const LOGO = "/brand/conference-lockup-white.png";
 
 let logo: Promise<ImageBitmap> | null = null;
 function loadLogo() {

@@ -183,15 +183,15 @@ describe("shuffled", () => {
 describe("gallery downloads", () => {
   it("puts the logo in the bottom-right corner, small and inside the photo", () => {
     for (const [w, h] of [[2400, 1600], [1600, 2400], [800, 800], [300, 200]]) {
-      const b = watermarkBox(w, h, 710, 272);
+      const b = watermarkBox(w, h, 1200, 175);
       expect(b.x).toBeGreaterThan(w / 2);
       expect(b.y).toBeGreaterThan(h / 2);
       expect(b.x + b.width).toBeLessThan(w);
       expect(b.y + b.height).toBeLessThan(h);
-      expect(b.width).toBeLessThanOrEqual(Math.ceil(w / 3));
-      expect(b.width / b.height).toBeCloseTo(710 / 272, 1);
+      expect(b.width).toBeLessThanOrEqual(Math.ceil(w * 0.45));
+      expect(b.width / b.height).toBeCloseTo(1200 / 175, 0);
     }
-    expect(watermarkBox(2400, 1600, 710, 272).width).toBe(320);
+    expect(watermarkBox(2400, 1600, 1200, 175).width).toBe(512);
   });
 
   it("names a download after the photo", () => {
