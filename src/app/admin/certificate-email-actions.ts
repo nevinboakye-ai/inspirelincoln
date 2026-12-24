@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAccess } from "@/lib/auth";
 import { sendBatch, sendEmail } from "@/lib/email/resend";
-import { certificateEmail, certificateEmailLead, certificateGreeting, isProfessional, type CertEmailCertificate, type CertEmailLead } from "@/lib/email/certificate-email";
+import { certificateEmail, certificateEmailLead, certificateGreeting, isProfessional, prizesToReceive, type CertEmailCertificate, type CertEmailLead } from "@/lib/email/certificate-email";
 import { createAccountFor, loginDetailsAvailable, prepareLogins, type LoginDetails } from "@/lib/accounts/login-details";
 import { getCertEdition, getCertificatesBoard } from "@/lib/certificates/server";
 import { renderCertificatePdf } from "@/lib/certificates/pdf";
@@ -26,6 +26,12 @@ export type CertEmailRow = {
   professional: boolean;
   /** Known only from the website: an account is made for them if login details go. */
   noAccount: boolean;
+  /**
+   * The prizes they're told they'll hear about separately, for example
+   * "Winner, Best Poster". shared: someone else holds the same prize too
+   * (a poster presented by two people, say), so check it's meant.
+   */
+  prizes: { label: string; title: string; shared: string[] }[];
 };
 
 type Person = {
@@ -93,11 +99,31 @@ async function audience() {
 export async function listCertificateRecipients(): Promise<{ ok: true; people: CertEmailRow[]; released: boolean; booklet: boolean; loginAvailable: boolean } | { ok: false; error: string }> {
   const a = await audience();
   if (!a.ok) return a;
+  // Who holds each prize, to flag one held by more than one person.
+  const holders = new Map<string, string[]>();
+  for (const p of a.people)
+    for (const z of prizesToReceive(p.cert.parts)) {
+      const k = `${z.ref}|${z.award}`;
+      holders.set(k, [...(holders.get(k) ?? []), p.name]);
+    }
   return {
     ok: true,
     released: a.released,
     booklet: Boolean(a.booklet),
-    people: a.people.map((p) => ({ email: p.email, name: p.name, lead: certificateEmailLead(p.cert.parts), certificates: [...new Set(p.cert.parts.map((c) => c.kind))], attached: p.attached, professional: p.professional, noAccount: p.noAccount })),
+    people: a.people.map((p) => ({
+      email: p.email,
+      name: p.name,
+      lead: certificateEmailLead(p.cert.parts),
+      certificates: [...new Set(p.cert.parts.map((c) => c.kind))],
+      attached: p.attached,
+      professional: p.professional,
+      noAccount: p.noAccount,
+      prizes: prizesToReceive(p.cert.parts).map((z) => ({
+        label: `${z.place}, ${z.prize}`,
+        title: z.title,
+        shared: (holders.get(`${z.ref}|${z.award}`) ?? []).filter((n) => n !== p.name),
+      })),
+    })),
     loginAvailable: loginDetailsAvailable(),
   };
 }

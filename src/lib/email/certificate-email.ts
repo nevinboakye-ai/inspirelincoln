@@ -58,6 +58,19 @@ export interface CertEmailInput {
 /** Speakers, workshop leads and judges: their certificate is attached, with login details. */
 export const isProfessional = (parts: CertEmailCert[]) => parts.some((c) => c.kind === "speaker" || c.kind === "workshop" || c.kind === "judge");
 
+/**
+ * The prizes someone is to receive: a winner's or a runner-up's, from the
+ * website's own record of winners (Presenters page). Highly Commended is a
+ * commendation without a prize, so it isn't counted.
+ */
+export function prizesToReceive(parts: CertEmailCert[]) {
+  return parts
+    .filter((c) => c.kind === "award")
+    .map((c) => ({ ref: (c as Partial<CertPart>).ref ?? c.detail.presentation ?? "", p: prizeOf(c.detail), title: cleanTitle(c.detail.title) }))
+    .filter((x): x is { ref: string; p: NonNullable<ReturnType<typeof prizeOf>>; title: string } => x.p !== null && x.p.award !== "highly_commended")
+    .map(({ ref, p, title }) => ({ ref, award: p.award, prize: p.prize, place: p.place, title }));
+}
+
 /** The part of someone's day an email leads with. */
 export type CertEmailLead = "award" | "presentation_oral" | "presentation_poster" | "keynote" | "speaker" | "workshop" | "judge" | "committee" | "attendance";
 
@@ -221,6 +234,10 @@ export function certificateEmail(input: CertEmailInput) {
     `Dear ${escapeHtml(input.firstName?.trim() || "colleague")},`,
     // After the committee's own words, thanks for anything else they did on the day, such as judging.
     ...(own ? [...own, ...parts.filter((c) => c.kind !== "committee" && c.kind !== "attendance").map((c) => thanks(c, ed, false, input.cert.positions))] : parts.map((c, i) => thanks(c, ed, i === 0, input.cert.positions))),
+    // Prize winners hear how their prize reaches them.
+    ...(prizesToReceive(input.cert.parts).length
+      ? [`We'll be in touch with you by a separate email at a later date about receiving your ${prizesToReceive(input.cert.parts).length > 1 ? "prizes" : "prize"}, so please keep an eye on your inbox (and your junk folder, just in case).`]
+      : []),
     ...(input.note?.trim() ? [escapeHtml(input.note.trim()).replace(/\n/g, "<br>")] : []),
     input.attached
       ? `Your certificate is attached to this email as a PDF, ready to print or keep.${several ? " It names every part you played on the day." : ""} ${signed}`

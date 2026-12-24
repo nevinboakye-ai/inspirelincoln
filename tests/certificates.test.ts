@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkChar, checkSerial, normaliseSerial } from "@/lib/certificates/serial";
 import { certificateFileName, certificateWording, type CertEdition, type CertPart } from "@/lib/certificates/kinds";
-import { certificateEmail, certificateEmailLead, certificateGreeting, isProfessional } from "@/lib/email/certificate-email";
+import { certificateEmail, certificateEmailLead, prizesToReceive, certificateGreeting, isProfessional } from "@/lib/email/certificate-email";
 import { renderCertificateSvg } from "@/lib/certificates/render";
 
 const ed: CertEdition = { year: 2026, theme: "Digital Health: From Innovation to Evidence", date: "2026-11-21", venueName: "Lincoln Medical School", venueInstitution: "University of Lincoln" };
@@ -181,6 +181,22 @@ describe("login details in the certificate email", () => {
   it("tells someone whose account was just made that it's been set up", () => {
     const e = certificateEmail({ ...base, login: { kind: "temporary", email: "a@b.co", password: "x", isNew: true } });
     expect(e.html).toContain("set up an INSPIRE Lincoln account for you");
+  });
+});
+
+describe("prize winners in the certificate email", () => {
+  const base = { siteUrl: "https://inspirelincoln.uk", ed, firstName: "Amara" };
+  const line = /separate email at a later date about receiving your prize/;
+  it("tells winners and runners-up they'll hear about their prize, and nobody else", () => {
+    const won = [P("attendance"), P("presentation", { presentation: "poster", title: "Triage" }, "poster"), P("award", { presentation: "poster", award: "winner", title: "Triage" }, "poster")];
+    expect(certificateEmail({ ...base, cert: { parts: won, positions: [], serial: null } }).html).toMatch(line);
+    const second = [P("award", { presentation: "oral", award: "runner_up", title: "Sepsis" }, "oral")];
+    expect(certificateEmail({ ...base, cert: { parts: second, positions: [], serial: null } }).html).toMatch(line);
+    expect(prizesToReceive(second)).toEqual([{ ref: "oral", award: "runner_up", prize: "Best Oral Presentation", place: "Runner-up", title: "Sepsis" }]);
+    const hc = [P("award", { presentation: "oral", award: "highly_commended", title: "Sepsis" }, "oral")];
+    expect(certificateEmail({ ...base, cert: { parts: hc, positions: [], serial: null } }).html).not.toMatch(line);
+    for (const parts of [[P("attendance")], [P("presentation", { presentation: "oral", title: "X" }, "oral")], [P("judge")]])
+      expect(certificateEmail({ ...base, cert: { parts, positions: [], serial: null } }).html).not.toMatch(/receiving your prize/);
   });
 });
 

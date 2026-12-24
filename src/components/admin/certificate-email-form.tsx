@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useEffect, useMemo, useState } from "react";
-import { Award, BookOpen, Eye, KeyRound, Loader2, Lock, Paperclip, X } from "lucide-react";
+import { AlertTriangle, Award, BookOpen, Eye, Gift, KeyRound, Loader2, Lock, Paperclip, X } from "lucide-react";
 import { listCertificateRecipients, previewCertificateEmail, sendCertificateEmails, type CertEmailRow } from "@/app/admin/certificate-email-actions";
 import type { ActionResult } from "@/app/portal/actions";
 import { ResultBanner } from "@/components/portal/profile-forms";
@@ -62,6 +62,7 @@ export function CertificateEmailForm() {
   const sending = all.filter((p) => !excluded.has(p.email));
   const pros = sending.filter((p) => p.professional);
   const newAccounts = pros.filter((p) => p.noAccount).length;
+  const winners = all.filter((p) => p.prizes.length);
 
   const show = async (args: { email: string | null; lead?: CertEmailLead }) => {
     setPreviewing(args.email ?? args.lead ?? "sample");
@@ -149,6 +150,43 @@ export function CertificateEmailForm() {
           </div>
           <p className="mt-2 text-xs text-slate-700">People with more than one part (a presenter who also judged, say) are thanked for both, and every certificate they have is listed.</p>
         </fieldset>
+      )}
+
+      {people !== null && !loadError && (
+        <section aria-labelledby="cert-prizes" className="rounded-lg border border-gold-700/25 bg-white p-4">
+          <h3 id="cert-prizes" className="flex items-center gap-2 font-semibold text-ink">
+            <Gift aria-hidden className="size-4 text-gold-700" />
+            {winners.length
+              ? `${winners.length} prize ${winners.length === 1 ? "winner" : "winners"} also read that you'll email them separately about receiving their prize`
+              : "No prize winners yet"}
+          </h3>
+          <p className="mt-1 text-sm text-slate-700">
+            {winners.length
+              ? "Only these people get that line. They're the winners and runners-up set on the Presenters page. Highly Commended has no prize, so it isn't included."
+              : "Winners and runners-up set on the Presenters page are told you'll email them separately about their prize."}
+          </p>
+          {winners.length > 0 && (
+            <ul className="mt-3 divide-y divide-navy/5 rounded-md border border-navy/10">
+              {winners.map((p) => (
+                <li key={p.email} className="px-3 py-2 text-sm">
+                  <p className={cn("font-medium text-ink", excluded.has(p.email) && "text-slate line-through")}>{p.name}</p>
+                  {p.prizes.map((z) => (
+                    <p key={z.label} className="text-slate-700">
+                      {z.label}
+                      {z.title && <span className="text-slate"> · “{z.title}”</span>}
+                      {z.shared.length > 0 && (
+                        <span className="mt-0.5 flex items-start gap-1.5 font-medium text-warning">
+                          <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                          Shared with {z.shared.join(" and ")}. Each will read they&apos;re getting a prize, so check that&apos;s right.
+                        </span>
+                      )}
+                    </p>
+                  ))}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       )}
 
       {all.some((p) => p.professional) && (
