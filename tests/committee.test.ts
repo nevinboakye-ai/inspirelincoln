@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byTeam, committeeOrder, committeeSlug, contributionList, firstName, teamLabel } from "@/lib/committee";
+import { distinctRole, metaLine, yearLabel, byTeam, committeeOrder, committeeSlug, contributionList, firstName, teamLabel } from "@/lib/committee";
 
 describe("committee profiles", () => {
   it("makes a profile address from the name", () => {
@@ -46,5 +46,18 @@ describe("committee profiles", () => {
 
   it("takes the first name, skipping a title", () => {
     expect(firstName("Dr Faiza Tasnim")).toBe("Faiza");
+  });
+
+  it("tidies years and drops a position that only repeats the team", () => {
+    expect(yearLabel("3")).toBe("Year 3");
+    expect(yearLabel("year 2")).toBe("Year 2");
+    expect(yearLabel("Y4")).toBe("Year 4");
+    expect(yearLabel("Intercalating")).toBe("Intercalating");
+    expect(yearLabel(" ")).toBeNull();
+    expect(distinctRole({ role: "Academic team", team: "academic_team" })).toBeNull();
+    expect(distinctRole({ role: "Supporting committee", team: null })).toBeNull();
+    expect(distinctRole({ role: "Publicity Officer", team: "publicity_team" })).toBe("Publicity Officer");
+    expect(metaLine({ institution: "University of Lincoln", yearOfStudy: "3" })).toBe("University of Lincoln · Year 3");
+    expect(metaLine({ institution: null, yearOfStudy: null })).toBe("");
   });
 });
