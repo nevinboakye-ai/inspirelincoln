@@ -63,7 +63,12 @@ const nextConfig: NextConfig = {
     ];
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // The booklet's pages sit under a folder named for that version of the
+      // booklet, so they never change and browsers can keep them for good.
+      { source: "/booklet/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+    ];
   },
 };
 

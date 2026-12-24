@@ -595,6 +595,14 @@ export const getConferenceBundle = cache(async () => {
   return { edition, sessions, speakers, workshops, rooms, announcements };
 });
 
+/** Whether the post-conference booklet is out on the Release page. Off if the switch can't be read. */
+export const getBookletReleased = cache(async (): Promise<boolean> => {
+  const db = createPublicClient();
+  if (!db) return false;
+  const { data, error } = await db.from("site_switches").select("enabled").eq("key", "booklet_release").maybeSingle();
+  return error || !data ? false : data.enabled;
+});
+
 /** Whether the public website is open (the owner's switch). Open if the switch can't be read. */
 export const getSiteOpen = cache(async (): Promise<boolean> => {
   const db = createPublicClient();
