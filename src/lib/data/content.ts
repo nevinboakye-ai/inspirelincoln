@@ -6,6 +6,7 @@ import { signAvatars } from "@/lib/avatar";
 import { isAward } from "@/lib/awards";
 import { previewKind } from "@/lib/judging";
 import { teamLabel } from "@/lib/committee";
+import { withLeads } from "@/lib/workshops/leads";
 import { COMMITTEE_EXTRAS } from "@/content/committee-extras";
 import type {
   AbstractConfig,
@@ -312,8 +313,8 @@ export const getPresentations = cache(async (): Promise<Presentation[]> => {
 
 export const getWorkshops = cache(async (): Promise<Workshop[]> => {
   const db = createPublicClient();
-  if (!db) return seed.seedWorkshops;
-  const edition = await getEdition();
+  if (!db) return withLeads(seed.seedWorkshops, seed.seedSpeakers);
+  const [edition, speakers] = await Promise.all([getEdition(), getSpeakers()]);
   const { data, error } = await db
     .from("workshops")
     .select("*")
@@ -321,7 +322,7 @@ export const getWorkshops = cache(async (): Promise<Workshop[]> => {
     .eq("published", true)
     .order("number");
   if (error) logError("workshops", error);
-  return (data ?? []).map(mapWorkshop);
+  return withLeads((data ?? []).map(mapWorkshop), speakers);
 });
 
 export const getAnnouncements = cache(async (): Promise<Announcement[]> => {

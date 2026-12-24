@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, Clock, MapPin, Target, UserRound, Users } from "lucide-react";
 import { WorkshopMotif } from "@/components/visual/workshop-motif";
-import { WorkshopKey } from "@/components/home/sections";
+import { LeadFaces, WorkshopKey } from "@/components/home/sections";
 import { workshopColour } from "@/lib/workshops/colours";
 import { WorkshopEditButton } from "@/components/conference/workshop-edit-button";
 import { PlaceholderTag } from "@/components/ui/badge";
@@ -35,6 +35,8 @@ export default async function WorkshopPage({ params }: { params: Promise<{ slug:
   const next = workshops[(idx + 1) % workshops.length];
   const c = workshopColour(w.number);
   const nc = workshopColour(next.number);
+  const leads = w.leads ?? [];
+  const hasFaces = leads.some((l) => l.portraitUrl);
   const time = session?.startsAt ? `${formatTime(session.startsAt)}${session.endsAt ? ` to ${formatTime(session.endsAt)}` : ""}` : null;
 
   return (
@@ -57,9 +59,31 @@ export default async function WorkshopPage({ params }: { params: Promise<{ slug:
               <h1 className="mt-3 text-[2rem] font-normal leading-[1.05] sm:text-5xl lg:text-6xl">{w.title}</h1>
               {w.strapline && <p className="mt-3 font-display text-lg italic text-white/85 sm:text-xl">{w.strapline}</p>}
             </Reveal>
+            {hasFaces && (
+              <div className="mt-6 flex items-center gap-4">
+                <LeadFaces w={w} className="size-16 sm:size-20" ring="ring-white/90" />
+                <div>
+                  <p className="font-ui text-xs font-semibold uppercase tracking-[0.16em] text-white/80">Led by</p>
+                  <p className="mt-1 text-lg leading-snug">
+                    {leads.map((l, i) => (
+                      <span key={l.name}>
+                        {i > 0 && (i === leads.length - 1 ? " and " : ", ")}
+                        {l.speakerSlug ? (
+                          <Link href={`/speakers/${l.speakerSlug}`} className="underline decoration-white/40 underline-offset-4 hover:decoration-white">
+                            {l.name}
+                          </Link>
+                        ) : (
+                          l.name
+                        )}
+                      </span>
+                    ))}
+                  </p>
+                </div>
+              </div>
+            )}
             <ul className="mt-5 flex flex-wrap gap-2 text-sm">
               {[
-                { icon: UserRound, v: w.facilitator },
+                { icon: UserRound, v: hasFaces ? null : w.facilitator },
                 { icon: Clock, v: time },
                 { icon: MapPin, v: room?.name },
               ]
