@@ -84,3 +84,21 @@ language sql stable security definer set search_path = public as $$
     left join public.certificate_overrides o on o.holder = g.holder and o.edition_id = (select id from ed)
 $$;
 revoke all on function public.certificate_people() from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------
+-- The two keynote talks' titles
+-- ---------------------------------------------------------------------
+-- The programme still had placeholders ("Keynote speaker 1" and "2"), so the
+-- keynote certificates had no talk title to print. Only a placeholder is
+-- replaced, so a title already set is never overwritten.
+update public.sessions se
+   set title = t.title
+  from (values ('oltunde ashaolu', 'From Bedside to Algorithm'),
+               ('jaspal phull', 'Robotics, AI and Digital Innovation')) as t(k, title),
+       public.session_speakers ss,
+       public.speakers sp
+ where ss.session_id = se.id and sp.id = ss.speaker_id
+   and public.certificate_name_key(sp.full_name) = t.k
+   and se.category = 'keynote'
+   and se.edition_id = public.current_edition_id()
+   and public.certificate_talk_title(se.title) is null;
