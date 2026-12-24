@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-type Tone = "neutral" | "electric" | "cyan" | "violet" | "success" | "warning" | "danger" | "dark";
+type Tone = "neutral" | "electric" | "cyan" | "violet" | "success" | "warning" | "danger" | "dark" | "gold";
 
 const tones: Record<Tone, string> = {
   neutral: "bg-paper-200 text-slate-700 ring-navy/10",
@@ -12,6 +12,7 @@ const tones: Record<Tone, string> = {
   warning: "bg-warning/10 text-[#7a4a00] ring-warning/25",
   danger: "bg-danger/10 text-danger ring-danger/20",
   dark: "bg-white/8 text-paper/85 ring-white/15",
+  gold: "bg-gold/15 text-gold-700 ring-gold/30",
 };
 
 export function Badge({ tone = "neutral", children, className }: { tone?: Tone; children: ReactNode; className?: string }) {

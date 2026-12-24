@@ -14,7 +14,8 @@ import { InstagramMark } from "@/components/ui/social";
 import { UniLogo } from "@/components/ui/uni-logo";
 import { uniKey, type LogoMap } from "@/lib/university-logos";
 import { instagramUrl } from "@/lib/instagram";
-import { Crown, Star } from "lucide-react";
+import { Crown, Star, Stethoscope } from "lucide-react";
+import { isProfessional } from "@/lib/network-professionals";
 import type { AccountType } from "@/lib/types";
 import { MessageButton } from "@/components/messages/message-button";
 import { ManagePerson, type ManagedPerson, type ManageRights } from "@/components/admin/manage-person";
@@ -35,8 +36,17 @@ export type Delegate = {
   instagram?: string | null;
   /** Every role they hold. */
   roles?: AccountType[];
-  /** False for people on the selected list who haven't set up an account yet. Only the committee sees these. */
+  /**
+   * False for people without an account: those on the selected list who haven't set one up
+   * (only the committee sees these), and professionals listed from the Speakers page.
+   */
   joined: boolean;
+  /** Professionals: their job title, from the Speakers page. */
+  position?: string | null;
+  /** Professionals: what they did on the day, e.g. "Keynote speaker · Workshop lead". */
+  pro_label?: string | null;
+  /** Professionals on the Speakers page: their page there. */
+  speaker_slug?: string | null;
 };
 
 type CardProfile = {
@@ -47,6 +57,8 @@ type CardProfile = {
   email: string;
   /** Oral and poster presenters only: whether they're shown on the public Presenters page. */
   publicOralListed?: boolean;
+  /** Speakers, workshop leads and judges, who aren't students. */
+  professional?: boolean;
 };
 
 export function NetworkCardForm({ profile }: { profile: CardProfile }) {
@@ -56,7 +68,7 @@ export function NetworkCardForm({ profile }: { profile: CardProfile }) {
   return (
     <form onSubmit={submitWithoutReset(action)} noValidate className="space-y-5">
       <ResultBanner state={state} />
-      <Field id="bio" label="Short bio" error={fe("bio")} hint={`What you study, what you're working on (research, projects, societies, sport or anything else outside the course), and what you'd like to talk about on the day. ${600 - bio.length} characters left.`}>
+      <Field id="bio" label="Short bio" error={fe("bio")} hint={`${profile.professional ? "Your role and specialty, what you're working on, and how students can get in touch or get involved." : "What you study, what you're working on (research, projects, societies, sport or anything else outside the course), and what you'd like to talk about on the day."} ${600 - bio.length} characters left.`}>
         <textarea
           id="bio"
           name="bio"
@@ -104,7 +116,7 @@ export function NetworkCardForm({ profile }: { profile: CardProfile }) {
         <label className="flex items-start gap-3 text-sm text-slate-700">
           <input type="checkbox" name="showEmail" defaultChecked={profile.networkShowEmail} className="mt-0.5 size-5 shrink-0 accent-navy" />
           <span>
-            Show my email (<span className="break-all">{profile.email}</span>) to other delegates
+            Show my email (<span className="break-all">{profile.email}</span>) to {profile.professional ? "delegates" : "other delegates"}
           </span>
         </label>
         {profile.publicOralListed !== undefined && (
@@ -138,6 +150,8 @@ const TONE_STYLE: Record<string, { band: string; avatar: string }> = {
   poster_presenter: { band: "bg-cyan", avatar: "bg-cyan/20 text-navy" },
   delegate: { band: "bg-navy", avatar: "bg-navy text-cyan" },
   oral_waitlist: { band: "bg-navy", avatar: "bg-navy text-cyan" },
+  speaker: { band: "bg-gold-600", avatar: "bg-midnight text-gold-300" },
+  judge: { band: "bg-gold-600", avatar: "bg-midnight text-gold-300" },
   other: { band: "bg-midnight", avatar: "bg-midnight text-gold-300" },
 };
 const toneFor = (t: AccountType) => TONE_STYLE[t] ?? TONE_STYLE.other;
@@ -152,7 +166,9 @@ const committeeRole = (p: Delegate) => {
   const top = RANK[rankOf(p)];
   return top ? ACCOUNT_TYPE_LABEL[top] : null;
 };
-const roleLabel = (p: Delegate) => p.committee_position || committeeRole(p) || ACCOUNT_TYPE_LABEL[p.account_type];
+const roleLabel = (p: Delegate) => p.committee_position || committeeRole(p) || p.pro_label || ACCOUNT_TYPE_LABEL[p.account_type];
+/** The line under a name: medical school and year for students, job title and organisation for professionals. */
+const metaLine = (p: Delegate) => (isProfessional(p) ? [p.position, p.institution] : [p.institution, p.year_of_study]).filter(Boolean) as string[];
 
 export function NetworkDirectory({
   people,
@@ -180,7 +196,7 @@ export function NetworkDirectory({
       people.filter(
         (p) =>
           (!uni || p.institution === uni) &&
-          (!query || [p.full_name, p.institution, p.bio, p.year_of_study].some((v) => v?.toLowerCase().includes(query))),
+          (!query || [p.full_name, p.institution, p.bio, p.year_of_study, p.position, p.pro_label].some((v) => v?.toLowerCase().includes(query))),
       ),
     [people, uni, query],
   );
@@ -188,7 +204,8 @@ export function NetworkDirectory({
     () => shown.filter(isCommittee).sort((a, b) => rankOf(a) - rankOf(b) || a.full_name.localeCompare(b.full_name)),
     [shown],
   );
-  const delegates = useMemo(() => shown.filter((p) => !isCommittee(p)), [shown]);
+  const pros = useMemo(() => shown.filter((p) => !isCommittee(p) && isProfessional(p)), [shown]);
+  const delegates = useMemo(() => shown.filter((p) => !isCommittee(p) && !isProfessional(p)), [shown]);
   const selected = people.find((p) => p.id === openId) ?? null;
   const close = useCallback(() => setOpenId(null), []);
   /** Whether to offer a Message button: the database has already decided who you can message. */
@@ -197,11 +214,11 @@ export function NetworkDirectory({
   return (
     <section aria-labelledby="people-title" className="space-y-4">
       <h2 id="people-title" className="font-display text-xl text-ink">
-        Delegates <span className="text-slate">({people.length})</span>
+        Who&apos;s on the network <span className="text-slate">({people.length})</span>
       </h2>
       <div className="grid gap-3 sm:grid-cols-[1fr_16rem]">
         <label className="relative block">
-          <span className="sr-only">Search delegates</span>
+          <span className="sr-only">Search the network</span>
           <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate" />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, university or interest" className={`${inputClass} pl-10`} />
         </label>
@@ -216,7 +233,7 @@ export function NetworkDirectory({
         </label>
       </div>
       <p className="sr-only" role="status" aria-live="polite">
-        {shown.length} {shown.length === 1 ? "delegate" : "delegates"} shown
+        {shown.length} {shown.length === 1 ? "person" : "people"} shown
       </p>
 
       {shown.length === 0 ? (
@@ -240,59 +257,35 @@ export function NetworkDirectory({
               </ul>
             </div>
           )}
+          {pros.length > 0 && (
+            <div>
+              <h3 className="mb-3 flex items-center gap-2 font-ui text-xs font-semibold uppercase tracking-[0.18em] text-gold-700">
+                <Stethoscope aria-hidden className="size-4" /> Speakers, workshop leads and judges <span className="font-normal normal-case tracking-normal text-slate">({pros.length})</span>
+              </h3>
+              <ul className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-3">
+                {pros.map((p) => (
+                  <li key={p.id} className="relative">
+                    <PersonCard p={p} me={me} logo={logos[uniKey(p.institution)]} onOpen={() => setOpenId(p.id)} messageable={reachable(p)} />
+                    {reachable(p) && <CardMessage p={p} variant="outline" />}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {delegates.length > 0 && (
             <div>
-              {committee.length > 0 && (
+              {(committee.length > 0 || pros.length > 0) && (
                 <h3 className="mb-3 font-ui text-xs font-semibold uppercase tracking-[0.18em] text-slate">
                   Delegates <span className="font-normal normal-case tracking-normal">({delegates.length})</span>
                 </h3>
               )}
         <ul className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-3">
-          {delegates.map((p) => {
-            const tone = toneFor(p.account_type);
-            return (
+          {delegates.map((p) => (
               <li key={p.id} className="relative">
-                <button
-                  type="button"
-                  onClick={() => setOpenId(p.id)}
-                  aria-haspopup="dialog"
-                  className="group relative flex h-full w-full flex-col overflow-hidden rounded-xl border border-navy/10 bg-white text-left shadow-[0_1px_2px_rgba(12,24,44,0.06)] transition-[transform,box-shadow,border-color] duration-300 ease-[var(--ease-out-expo)] hover:-translate-y-1 hover:border-navy/25 hover:shadow-[0_22px_44px_-26px_rgba(26,49,84,0.55)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-electric-600"
-                >
-                  <span aria-hidden className={`h-1.5 w-full ${tone.band}`} />
-                  <span className="flex flex-1 flex-col p-3 sm:p-5">
-                    <span className={PERSON_ROW}>
-                      <Avatar url={p.avatar_url} name={p.full_name} className="size-14 transition-transform duration-300 group-hover:scale-105 sm:size-12" fallbackClassName={`text-sm ${tone.avatar}`} />
-                      <span className={`w-full min-w-0 sm:w-auto ${reachable(p) ? "sm:pr-9" : ""}`}>
-                        <span className={`${NAME} text-ink`}>
-                          {p.full_name}
-                          {p.id === me && <span className="ml-1.5 text-xs font-normal text-slate">(you)</span>}
-                        </span>
-                        <span className={`${META} text-slate-700`}>
-                          <UniLogo src={logos[uniKey(p.institution)]} name={p.institution} className="size-5 p-0.5" />
-                          <span className="min-w-0 line-clamp-2 sm:line-clamp-1">
-                            {p.institution || (p.year_of_study ? null : " ")}
-                            {p.year_of_study && <span className={p.institution ? "hidden sm:inline" : undefined}>{p.institution ? ` · ${p.year_of_study}` : p.year_of_study}</span>}
-                          </span>
-                        </span>
-                      </span>
-                    </span>
-                    {p.bio && <span className="mt-3 hidden text-sm leading-relaxed text-slate-700 sm:line-clamp-2">{p.bio}</span>}
-                    <span className={FOOT}>
-                      {p.account_type !== "delegate" ? (
-                        <Badge tone={p.account_type.endsWith("presenter") ? "violet" : "neutral"}>{roleLabel(p)}</Badge>
-                      ) : (
-                        <span className="hidden sm:block" />
-                      )}
-                      <span className="hidden items-center gap-1 font-ui text-xs font-semibold text-electric-600 sm:inline-flex">
-                        View profile <ArrowRight aria-hidden className="size-3.5 transition-transform duration-300 group-hover:translate-x-0.5" />
-                      </span>
-                    </span>
-                  </span>
-                </button>
+                <PersonCard p={p} me={me} logo={logos[uniKey(p.institution)]} onOpen={() => setOpenId(p.id)} messageable={reachable(p)} />
                 {reachable(p) && <CardMessage p={p} variant="outline" />}
               </li>
-            );
-          })}
+          ))}
         </ul>
             </div>
           )}
@@ -317,6 +310,53 @@ const PERSON_ROW = "flex flex-col items-center gap-2 text-center sm:flex-row sm:
 const NAME = "line-clamp-2 break-words text-sm font-semibold sm:line-clamp-1 sm:text-base";
 const META = "mt-0.5 flex items-center justify-center gap-1.5 text-xs sm:justify-start sm:text-sm";
 const FOOT = "mt-auto flex flex-col items-center gap-2 pt-3 sm:flex-row sm:justify-between sm:pt-4";
+
+
+/** A delegate's or professional's card. */
+function PersonCard({ p, me, logo, onOpen, messageable }: { p: Delegate; me: string; logo?: string; onOpen: () => void; messageable?: boolean }) {
+  const tone = toneFor(p.account_type);
+  const pro = isProfessional(p);
+  const meta = metaLine(p);
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-haspopup="dialog"
+      className="group relative flex h-full w-full flex-col overflow-hidden rounded-xl border border-navy/10 bg-white text-left shadow-[0_1px_2px_rgba(12,24,44,0.06)] transition-[transform,box-shadow,border-color] duration-300 ease-[var(--ease-out-expo)] hover:-translate-y-1 hover:border-navy/25 hover:shadow-[0_22px_44px_-26px_rgba(26,49,84,0.55)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-electric-600"
+    >
+      <span aria-hidden className={`h-1.5 w-full ${tone.band}`} />
+      <span className="flex flex-1 flex-col p-3 sm:p-5">
+        <span className={PERSON_ROW}>
+          <Avatar url={p.avatar_url} name={p.full_name} className="size-14 transition-transform duration-300 group-hover:scale-105 sm:size-12" fallbackClassName={`text-sm ${tone.avatar}`} />
+          <span className={`w-full min-w-0 sm:w-auto ${messageable ? "sm:pr-9" : ""}`}>
+            <span className={`${NAME} text-ink`}>
+              {p.full_name}
+              {p.id === me && <span className="ml-1.5 text-xs font-normal text-slate">(you)</span>}
+            </span>
+            <span className={`${META} text-slate-700`}>
+              {!pro && <UniLogo src={logo} name={p.institution} className="size-5 p-0.5" />}
+              <span className="min-w-0 line-clamp-2 sm:line-clamp-1">
+                {meta[0] ?? " "}
+                {meta[1] && <span className="hidden sm:inline">{` · ${meta[1]}`}</span>}
+              </span>
+            </span>
+          </span>
+        </span>
+        {p.bio && <span className="mt-3 hidden text-sm leading-relaxed text-slate-700 sm:line-clamp-2">{p.bio}</span>}
+        <span className={FOOT}>
+          {p.account_type !== "delegate" || pro ? (
+            <Badge tone={pro ? "gold" : p.account_type.endsWith("presenter") ? "violet" : "neutral"}>{roleLabel(p)}</Badge>
+          ) : (
+            <span className="hidden sm:block" />
+          )}
+          <span className="hidden items-center gap-1 font-ui text-xs font-semibold text-electric-600 sm:inline-flex">
+            View profile <ArrowRight aria-hidden className="size-3.5 transition-transform duration-300 group-hover:translate-x-0.5" />
+          </span>
+        </span>
+      </span>
+    </button>
+  );
+}
 
 /**
  * The committee's cards stand out from delegates': the executive committee's
@@ -407,6 +447,7 @@ function CardMessage({ p, variant }: { p: Delegate; variant: "outline" | "gold" 
 
 function PersonDetail({ p, me, logo, canMessage }: { p: Delegate; me: string; logo?: string; canMessage?: boolean }) {
   const tone = toneFor(p.account_type);
+  const pro = isProfessional(p);
   return (
     <div>
       <div className="relative overflow-hidden bg-midnight px-6 pb-7 pt-10 text-paper sm:px-8">
@@ -427,11 +468,17 @@ function PersonDetail({ p, me, logo, canMessage }: { p: Delegate; me: string; lo
       </div>
       <span aria-hidden className={`block h-1.5 w-full ${tone.band}`} />
       <dl className="grid gap-5 px-6 py-6 sm:px-8">
+        {pro && p.position && (
+          <div>
+            <dt className="eyebrow text-slate">Role</dt>
+            <dd className="mt-1 text-ink">{p.position}</dd>
+          </div>
+        )}
         {p.institution && (
           <div>
-            <dt className="eyebrow text-slate">Medical school</dt>
+            <dt className="eyebrow text-slate">{pro ? "Organisation" : "Medical school"}</dt>
             <dd className="mt-1.5 flex items-center gap-3 text-ink">
-              <UniLogo src={logo} name={p.institution} fallback className="size-11 text-[0.62rem]" />
+              {!pro && <UniLogo src={logo} name={p.institution} fallback className="size-11 text-[0.62rem]" />}
               {p.institution}
             </dd>
           </div>
@@ -446,6 +493,13 @@ function PersonDetail({ p, me, logo, canMessage }: { p: Delegate; me: string; lo
           <dt className="eyebrow text-slate">About</dt>
           <dd className="mt-1 whitespace-pre-line leading-relaxed text-slate-700">{p.bio || "They haven't added a bio yet."}</dd>
         </div>
+        {p.speaker_slug && (
+          <div>
+            <Link href={`/speakers/${p.speaker_slug}`} className="inline-flex items-center gap-1.5 font-ui text-sm font-semibold text-electric-600 underline underline-offset-4">
+              Their page on the Speakers page <ArrowRight aria-hidden className="size-3.5" />
+            </Link>
+          </div>
+        )}
       </dl>
       {(p.linkedin_url || p.instagram || p.email) && (
         <div className="flex flex-wrap gap-3 border-t border-navy/10 px-6 py-5 sm:px-8">
