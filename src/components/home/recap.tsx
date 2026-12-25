@@ -20,6 +20,7 @@ import type { Edition, Speaker, StudentPresenter } from "@/lib/types";
 import { SnapRow } from "@/components/ui/snap-row";
 import { CountUp } from "@/components/visual/count-up";
 import { GalleryPreview } from "@/components/home/gallery-preview";
+import { BookletBanner } from "@/components/home/booklet-banner";
 import type { GalleryPhoto } from "@/lib/post-conference/gallery";
 import type { FeedbackQuote } from "@/lib/data/content";
 
@@ -42,6 +43,7 @@ export function RecapHero({
   speakers,
   workshopCount,
   photos = [],
+  booklet = false,
 }: {
   edition: Edition;
   dateLabel: string;
@@ -49,6 +51,8 @@ export function RecapHero({
   speakers: Speaker[];
   workshopCount: number;
   photos?: GalleryPhoto[];
+  /** The post-conference booklet is released: a slim banner into it above the thank-you. */
+  booklet?: boolean;
 }) {
   const { lead, rest } = splitTheme(edition.theme);
   const talks = presenters.filter((p) => p.kind === "oral").length;
@@ -77,6 +81,11 @@ export function RecapHero({
       </div>
 
       <div className="container-page">
+        {booklet && (
+          <div className="mb-5 sm:mb-8 lg:max-w-[34rem]">
+            <BookletBanner year={edition.year} />
+          </div>
+        )}
         <div className="grid gap-6 lg:grid-cols-12 lg:items-end lg:gap-10">
           <div className="lg:col-span-7">
             {/* Dateline, set like the masthead of a journal */}
