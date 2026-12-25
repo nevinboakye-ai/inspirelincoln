@@ -81,13 +81,16 @@ export function RecapHero({
       </div>
 
       <div className="container-page">
-        {booklet && (
-          <div className="mb-5 sm:mb-8 lg:max-w-[34rem]">
-            <BookletBanner year={edition.year} />
-          </div>
-        )}
-        <div className="grid gap-6 lg:grid-cols-12 lg:items-end lg:gap-10">
-          <div className="lg:col-span-7">
+        {/* The two columns share a height on desktop: the booklet banner and the gallery
+            line up along the top, the thank-you and the numbers along the bottom. */}
+        <div className="grid gap-6 lg:grid-cols-12 lg:gap-10">
+          <div className="flex flex-col lg:col-span-7">
+            {booklet && (
+              <div className="mb-5 sm:mb-8 lg:max-w-[34rem]">
+                <BookletBanner year={edition.year} />
+              </div>
+            )}
+            <div className="mt-auto">
             {/* Dateline, set like the masthead of a journal */}
             <p className="enter-fade flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-y border-white/15 py-2.5 font-ui text-[0.66rem] font-semibold uppercase tracking-[0.22em] text-paper/75">
               <span>INSPIRE {edition.year} · {dateLabel}</span>
@@ -118,6 +121,7 @@ export function RecapHero({
                 <MessageSquareHeart aria-hidden className="size-4 text-gold-300" /> Feedback
               </Link>
             </div>
+            </div>
           </div>
 
           <div className="flex flex-col gap-6 lg:col-span-5 lg:gap-8">
@@ -126,7 +130,7 @@ export function RecapHero({
           )}
           {stats.length > 0 && (
             /* The day in numbers, set as a ledger: hairline rules, serif figures. */
-            <ul className="enter-up grid grid-cols-6 border-t border-white/15 [animation-delay:380ms]">
+            <ul className="enter-up grid grid-cols-6 border-t border-white/15 [animation-delay:380ms] lg:mt-auto">
               {stats.slice(0, 6).map((s, i) => (
                 <li
                   key={s.label}
