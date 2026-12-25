@@ -18,6 +18,7 @@ import {
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { useScrollLock } from "@/lib/scroll-lock";
+import { trackContent } from "@/lib/metrics/track";
 import type { BookletManifest, Flipbook, FlipbookState, Mode } from "./flipbook-engine";
 
 const MB = (b: number) => `${(b / 1e6).toFixed(b > 1e7 ? 0 : 1)} MB`;
@@ -146,6 +147,23 @@ export function BookletReader({ manifest: m }: { manifest: BookletManifest }) {
   })();
   const pages = phase === "flat" ? flatPages : state.pages;
 
+  // Counted for Release metrics: opening the booklet, and each page the first
+  // time it's in view, to see how far people read.
+  const seen = useRef<Set<number> | null>(null);
+  useEffect(() => {
+    if (phase === "loading") return;
+    if (!seen.current) {
+      seen.current = new Set();
+      trackContent({ item: "booklet", action: "view" });
+    }
+    for (const p of pages) {
+      if (seen.current.has(p)) continue;
+      seen.current.add(p);
+      trackContent({ item: "booklet", action: "page", page: p + 1 });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pages.join(","), phase]);
+
   // Keep the link pointing at the page in view, so it can be shared.
   const label = pageLabel(pages, m.pages);
   useEffect(() => {
@@ -225,7 +243,8 @@ export function BookletReader({ manifest: m }: { manifest: BookletManifest }) {
   const ready = phase === "ready";
   const atStart = phase === "flat" ? flatPages[0] === 0 : state.atStart && (!state.single || pages[0] === 0);
   const atEnd = phase === "flat" ? flatPages[flatPages.length - 1] >= m.pages - 1 : state.atEnd;
-  const pdfHref = `${m.base}/${m.pdf.name}`;
+  // Through /release/download, so downloads are counted.
+  const pdfHref = "/release/download";
 
   return (
     <section
@@ -270,12 +289,12 @@ export function BookletReader({ manifest: m }: { manifest: BookletManifest }) {
         )}
         <a
           href={pdfHref}
-          download
+          download={m.pdf.name}
           className="tap hidden min-h-10 items-center gap-2 rounded-full bg-gold px-4 font-ui text-sm font-semibold text-midnight hover:bg-gold-300 md:inline-flex"
         >
           <Download aria-hidden className="size-4" /> Download <span className="font-normal text-midnight/70">PDF, {MB(m.pdf.bytes)}</span>
         </a>
-        <a href={pdfHref} download aria-label={`Download the booklet (PDF, ${MB(m.pdf.bytes)})`} className="tap grid size-10 place-items-center rounded-full bg-gold text-midnight md:hidden">
+        <a href={pdfHref} download={m.pdf.name} aria-label={`Download the booklet (PDF, ${MB(m.pdf.bytes)})`} className="tap grid size-10 place-items-center rounded-full bg-gold text-midnight md:hidden">
           <Download aria-hidden className="size-[1.1rem]" />
         </a>
       </div>

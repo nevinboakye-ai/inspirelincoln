@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/privacy" },
 };
 
-const UPDATED = "23 December 2026";
+const UPDATED = "25 December 2026";
 const REGION = process.env.NEXT_PUBLIC_DATA_REGION?.trim() || null;
 
 const PURPOSES: { what: string; why: string; basis: string; kept: string }[] = [
@@ -140,6 +140,12 @@ const PURPOSES: { what: string; why: string; basis: string; kept: string }[] = [
     why: "To understand how many people use the website and which pages help them. We don't use cookies for this. Your connection and browser are turned into a one-way code with a key that changes every day and is then deleted, so you can't be recognised across days, and your IP address is never stored. If your browser sends Do Not Track or Global Privacy Control, you aren't counted",
     basis: "Legitimate interests in running and improving the website",
     kept: "13 months",
+  },
+  {
+    what: "Whether you have opened, downloaded or shared your certificate, and anonymous counts of people reading and downloading the conference booklet and checking certificate numbers",
+    why: "So the committee knows the certificates and booklet reached people, and can remind anyone who hasn't collected their certificate. Booklet reading and certificate checks are counted the same anonymous way as visits. Your certificate use is linked to your account. If your browser sends Do Not Track or Global Privacy Control, none of this is recorded",
+    basis: "Legitimate interests in running the conference and supporting attendees",
+    kept: "13 months, or until you delete your account",
   },
 ];
 

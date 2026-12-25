@@ -543,7 +543,7 @@ function BookletOut({ preview }: { preview: boolean }) {
             <Link href="/release" className="tap inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-gold px-3.5 font-ui text-sm font-semibold text-ink hover:bg-gold-300">
               Read the booklet <ArrowRight aria-hidden className="size-4" />
             </Link>
-            <a href={`${m.base}/${m.pdf.name}`} download className="tap inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-white/25 px-3.5 font-ui text-sm font-semibold hover:bg-white/10">
+            <a href="/release/download" download={m.pdf.name} className="tap inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-white/25 px-3.5 font-ui text-sm font-semibold hover:bg-white/10">
               <Download aria-hidden className="size-4" /> PDF, {mb} MB
             </a>
           </div>

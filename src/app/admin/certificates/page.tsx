@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Download, Mail, ShieldCheck } from "lucide-react";
+import { Download, LineChart, Mail, ShieldCheck } from "lucide-react";
 import { requireAccess } from "@/lib/auth";
 import { AdminHeader, btn } from "@/components/admin/ui";
 import { Notice } from "@/components/ui/notice";
@@ -67,6 +67,9 @@ export default async function CertificatesAdminPage() {
         }
         actions={
           <>
+            <Link href="/admin/release-metrics" className={btn.secondary}>
+              <LineChart aria-hidden className="size-4" /> Who&apos;s opened them
+            </Link>
             <Link href="/admin/email#certificates" className={btn.secondary}>
               <Mail aria-hidden className="size-4" /> Email everyone
             </Link>
